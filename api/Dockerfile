@@ -8,6 +8,8 @@ RUN npm ci
 
 COPY . .
 
+RUN npm run prisma:generate
+
 RUN npm run build
 
 FROM node:26-alpine AS production
