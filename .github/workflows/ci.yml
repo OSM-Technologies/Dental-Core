@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        working-directory: [web, api]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: ${{ matrix.working-directory }}/package-lock.json
+
+      - name: Install dependencies
+        working-directory: ${{ matrix.working-directory }}
+        run: npm ci
+
+      - name: Lint
+        working-directory: ${{ matrix.working-directory }}
+        run: npm run lint
+
+      - name: Test (backend only)
+        if: matrix.working-directory == 'api'
+        working-directory: api
+        run: npm test
+
+      # - name: Test (frontend)
+      #   if: matrix.working-directory == 'web'
+      #   working-directory: web
+      #   run: npm test
+      #   continue-on-error: true
+
+      - name: Build
+        working-directory: ${{ matrix.working-directory }}
+        run: npm run build
+
+      # Prisma aún no está instalado. Activar cuando se configure:
+      # - name: Validate Prisma schema
+      #   if: matrix.working-directory == 'api'
+      #   working-directory: api
+      #   run: npx prisma validate
