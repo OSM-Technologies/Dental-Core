@@ -29,6 +29,10 @@ services:
       POSTGRES_USERNAME: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DATABASE: dental-core
+      JWT_ACCESS_SECRET: dev-access-secret-change-me
+      JWT_REFRESH_SECRET: dev-refresh-secret-change-me
+      JWT_ACCESS_EXPIRES: 15m
+      JWT_REFRESH_EXPIRES: 7d
     volumes:
       # Mount the whole api folder to sync config files (nest-cli.json, tsconfig.json, package.json, prisma.config.ts, etc.)
       - ./api:/app

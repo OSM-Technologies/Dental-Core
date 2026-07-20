@@ -47,6 +47,23 @@ class EnvironmentVariables {
   @IsString()
   @IsNotEmpty()
   POSTGRES_DATABASE: string;
+
+  // ===== JWT =====
+  @IsString()
+  @IsNotEmpty()
+  JWT_ACCESS_SECRET: string;
+
+  @IsString()
+  @IsNotEmpty()
+  JWT_REFRESH_SECRET: string;
+
+  @IsString()
+  @IsNotEmpty()
+  JWT_ACCESS_EXPIRES: string;
+
+  @IsString()
+  @IsNotEmpty()
+  JWT_REFRESH_EXPIRES: string;
 }
 
 export function validate(config: Record<string, unknown>) {
