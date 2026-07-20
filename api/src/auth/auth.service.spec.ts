@@ -2,6 +2,14 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { AuthService } from './auth.service';
+
+// ─── Mocks ───
+
+// Mock PrismaService before any imports resolve the generated client
+jest.mock('../infrastructure/database/prisma/prisma.service', () => ({
+  PrismaService: jest.fn(),
+}));
+
 import { PrismaService } from '../infrastructure/database/prisma/prisma.service';
 
 // ─── Mocks ───
