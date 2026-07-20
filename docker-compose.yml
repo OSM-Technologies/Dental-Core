@@ -1,15 +1,4 @@
 services:
-  api:
-    build:
-      context: ./api
-      target: builder
-    ports:
-      - "3000:3000"
-    volumes:
-      - ./api/src:/app/src
-    command: >
-      sh -c "npm run start:dev"
-
   web:
     build:
       context: ./web
@@ -17,6 +6,56 @@ services:
     ports:
       - "5173:5173"
     volumes:
-      - ./web/src:/app/src
+      # Mount the whole web folder to sync config files (vite.config.ts, tsconfig.json, package.json, etc.)
+      - ./web:/app
+      # Exclude node_modules so the container uses its own internal dependencies
+      - /app/node_modules
     command: >
       sh -c "npm run dev -- --host 0.0.0.0"
+    depends_on:
+      - api
+
+  api:
+    build:
+      context: ./api
+      target: builder
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      POSTGRES_HOST: postgres_database
+      POSTGRES_PORT: 5432
+      POSTGRES_USERNAME: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DATABASE: dental-core
+    volumes:
+      # Mount the whole api folder to sync config files (nest-cli.json, tsconfig.json, package.json, prisma.config.ts, etc.)
+      - ./api:/app
+      # Exclude node_modules so the container uses its own internal dependencies
+      - /app/node_modules
+    # Auto-generate the Prisma Client and push schema migrations to database on startup
+    command: >
+      sh -c "npx prisma db push && npm run start:dev"
+    depends_on:
+      postgres_database:
+        condition: service_healthy
+
+  postgres_database:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: dental-core
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:

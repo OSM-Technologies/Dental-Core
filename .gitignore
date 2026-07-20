@@ -1,0 +1,74 @@
+# ##############################################################################
+# DentalCore - Root .gitignore
+# ##############################################################################
+
+# Dependencias (Dependencies)
+node_modules/
+/api/node_modules/
+/web/node_modules/
+
+# Directorios de compilación (Build Outputs)
+dist/
+dist-ssr/
+build/
+/api/dist/
+/api/build/
+/web/dist/
+/web/dist-ssr/
+
+# Prisma Client Generado (NestJS Backend)
+/api/src/generated/prisma/
+
+# Archivos de entorno y configuración (Environment & Config Files)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+*.local
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+
+# Cobertura y pruebas (Tests & Coverage)
+coverage/
+/api/coverage/
+.nyc_output/
+/api/.nyc_output/
+
+# Archivos temporales y de ejecución (Temp & Runtime Data)
+.temp/
+.tmp/
+pids/
+*.pid
+*.seed
+*.pid.lock
+report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+
+# Configuración de editores e IDEs (OS & Editor/IDE Files)
+.DS_Store
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Configuración de VS Code
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
