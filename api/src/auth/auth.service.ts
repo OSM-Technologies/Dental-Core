@@ -172,13 +172,13 @@ export class AuthService {
     const accessToken = await this.jwtService.signAsync(payload, {
       secret: process.env.JWT_ACCESS_SECRET,
       expiresIn: process.env.JWT_ACCESS_EXPIRES || '15m',
-    });
+    } as any);
 
     const refreshPayload = { sub: userId, type: 'refresh' };
     const refreshToken = await this.jwtService.signAsync(refreshPayload, {
       secret: process.env.JWT_REFRESH_SECRET,
       expiresIn: process.env.JWT_REFRESH_EXPIRES || '7d',
-    });
+    } as any);
 
     // Consistent bcrypt rounds (12)
     const refreshHash = await bcrypt.hash(refreshToken, 12);
