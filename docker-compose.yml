@@ -40,7 +40,7 @@ services:
       - /app/node_modules
     # Auto-generate the Prisma Client and push schema migrations to database on startup
     command: >
-      sh -c "npx prisma db push && npm run start:dev"
+      sh -c "npx prisma generate && npx prisma db push && npm run start:dev"
     depends_on:
       postgres_database:
         condition: service_healthy
