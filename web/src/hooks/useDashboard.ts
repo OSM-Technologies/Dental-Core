@@ -1,0 +1,34 @@
+import { gql } from '@apollo/client';
+import { useQuery } from '@apollo/client/react';
+
+const DASHBOARD_QUERY = gql`
+  query DashboardSummary($input: DashboardFilterInput!) {
+    dashboardSummary(input: $input) {
+      totalPatients newPatients todayAppointments upcomingAppointmentsCount
+      completedAppointments cancelledAppointments
+      estimatedRevenue confirmedRevenue
+      dentistOccupancy { staffId staffName occupancyPercent occupiedMinutes availableMinutes }
+      mostUsedTreatments { treatmentName count revenue }
+      upcomingAppointments { id patientName staffName treatmentName startAt endAt status }
+    }
+  }
+`;
+
+export interface DashboardData {
+  totalPatients: number; newPatients: number; todayAppointments: number;
+  upcomingAppointmentsCount: number; completedAppointments: number;
+  cancelledAppointments: number; estimatedRevenue: number; confirmedRevenue: number;
+  dentistOccupancy: { staffId: string; staffName: string; occupancyPercent: number; occupiedMinutes: number; availableMinutes: number }[];
+  mostUsedTreatments: { treatmentName: string; count: number; revenue: number }[];
+  upcomingAppointments: { id: string; patientName: string; staffName: string; treatmentName?: string; startAt: string; endAt: string; status: string }[];
+}
+
+export function useDashboard(startDate: string, endDate: string) {
+  const { data, loading, error, refetch } = useQuery<any>(DASHBOARD_QUERY, {
+    variables: { input: { startDate, endDate } },
+  });
+  return {
+    dashboard: data?.dashboardSummary as DashboardData | undefined,
+    loading, error: error?.message || null, refetch,
+  };
+}
