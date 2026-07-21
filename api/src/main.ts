@@ -13,8 +13,7 @@ async function bootstrap() {
   app.use(helmet());
 
   const config = app.get(ConfigService);
-  const corsOrigin = config.get('app.corsOrigin');
-  app.enableCors(corsOrigin ? { origin: corsOrigin, credentials: true } : { origin: false });
+  app.enableCors();
 
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }));
   app.useGlobalFilters(new PrismaExceptionFilter());
