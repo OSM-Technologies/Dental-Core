@@ -355,5 +355,77 @@ model StaffMember {
   clinic Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
   user   User   @relation(fields: [userId], references: [id])
 
+  appointments Appointment[]
+
   @@map("staff_members")
+model Treatment {
+  id                String   @id @default(uuid()) @db.Uuid
+  name              String   @unique
+  description       String
+  price             Float
+  estimatedDuration Int
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@map("treatments")
+}
+
+model Patient {
+  id                          String    @id @default(uuid()) @db.Uuid
+  firstName                   String
+  lastName                    String
+  email                       String?   @unique
+  phone                       String    @unique
+  dateOfBirth                 DateTime
+  gender                      String?
+  address                     String?
+  allergies                   String?
+  emergencyContactName        String
+  emergencyContactPhone       String
+  emergencyContactRelationship String?
+  isActive                    Boolean   @default(true)
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
+  deletedAt                   DateTime?
+
+  appointments Appointment[]
+
+  @@index([firstName, lastName])
+  @@index([phone])
+  @@index([email])
+  @@index([isActive])
+  @@index([deletedAt])
+  @@map("patients")
+}
+
+model Appointment {
+  id                String    @id @default(uuid()) @db.Uuid
+  patientId         String    @db.Uuid
+  staffId           String    @db.Uuid
+  treatmentId       String?   @db.Uuid
+  startAt           DateTime
+  endAt             DateTime
+  durationMinutes   Int
+  status            String    @default("SCHEDULED")
+  reason            String?
+  notes             String?
+  cancellationReason String?
+  createdById       String    @db.Uuid
+  updatedById       String?   @db.Uuid
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  cancelledAt       DateTime?
+  completedAt       DateTime?
+
+  patient    Patient     @relation(fields: [patientId], references: [id])
+  staff      StaffMember @relation(fields: [staffId], references: [id])
+  treatment  Treatment?  @relation(fields: [treatmentId], references: [id])
+
+  @@index([startAt])
+  @@index([staffId, startAt])
+  @@index([patientId])
+  @@index([status])
+  @@index([staffId, status, startAt])
+  @@map("appointments")
 }
