@@ -5,6 +5,7 @@ import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import ClinicSettingsPage from './pages/ClinicSettingsPage';
 import StaffManagementPage from './pages/StaffManagementPage';
+import TreatmentCatalogPage from './pages/TreatmentCatalogPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 
 function App() {
@@ -16,6 +17,7 @@ function App() {
           <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
           <Route path="/settings" element={<ProtectedRoute><ClinicSettingsPage /></ProtectedRoute>} />
           <Route path="/staff" element={<ProtectedRoute><StaffManagementPage /></ProtectedRoute>} />
+          <Route path="/treatments" element={<ProtectedRoute><TreatmentCatalogPage /></ProtectedRoute>} />
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
       </BrowserRouter>
