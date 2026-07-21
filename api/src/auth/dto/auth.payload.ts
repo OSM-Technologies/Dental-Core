@@ -1,18 +1,6 @@
 import { ObjectType, Field, ID } from '@nestjs/graphql';
 
 @ObjectType()
-export class AuthPayload {
-  @Field()
-  accessToken: string;
-
-  @Field()
-  refreshToken: string;
-
-  @Field(() => UserPayload)
-  user: UserPayload;
-}
-
-@ObjectType()
 export class UserPayload {
   @Field(() => ID)
   id: string;
@@ -31,6 +19,18 @@ export class UserPayload {
 
   @Field(() => [String])
   permissions: string[];
+}
+
+@ObjectType()
+export class AuthPayload {
+  @Field()
+  accessToken: string;
+
+  @Field()
+  refreshToken: string;
+
+  @Field(() => UserPayload)
+  user: UserPayload;
 }
 
 @ObjectType()

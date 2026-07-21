@@ -1,8 +1,10 @@
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from 'src/generated/prisma/client';
+import { PrismaClient } from '../src/generated/prisma/client';
 import * as bcrypt from 'bcrypt';
 
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
+const POSTGRES_URL = `postgresql://${process.env.POSTGRES_USERNAME}:${process.env.POSTGRES_PASSWORD}@${process.env.POSTGRES_HOST}:${process.env.POSTGRES_PORT}/${process.env.POSTGRES_DATABASE}`;
+
+const adapter = new PrismaPg({ connectionString: POSTGRES_URL });
 const prisma = new PrismaClient({ adapter });
 
 async function main() {
@@ -53,7 +55,9 @@ async function main() {
 
   for (const h of hours) {
     await prisma.businessHours.upsert({
-      where: { clinicId_dayOfWeek: { clinicId: clinic.id, dayOfWeek: h.dayOfWeek } },
+      where: {
+        clinicId_dayOfWeek: { clinicId: clinic.id, dayOfWeek: h.dayOfWeek },
+      },
       update: h,
       create: { ...h, clinicId: clinic.id },
     });

@@ -15,12 +15,53 @@ import {
   DeactivateClinicCard,
 } from '@/components/clinic-settings/ClinicSettingsCards';
 
+interface BusinessHour {
+  id: string;
+  dayOfWeek: number;
+  openTime: string;
+  closeTime: string;
+  isClosed: boolean;
+}
+
+interface StaffMember {
+  id: string;
+  role: string;
+  isActive: boolean;
+  userId: string;
+  userName: string;
+  userEmail: string;
+}
+
+interface ClinicSettings {
+  id: string;
+  name: string;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  zipCode: string | null;
+  phone: string | null;
+  email: string | null;
+  website: string | null;
+  logoUrl: string | null;
+  timezone: string | null;
+  smsEnabled: boolean;
+  autoSyncEnabled: boolean;
+  theme: string;
+  isActive: boolean;
+  businessHours: BusinessHour[];
+  staffMembers: StaffMember[];
+}
+
+interface ClinicSettingsData {
+  clinicSettings: ClinicSettings;
+}
+
 export default function ClinicSettingsPage() {
-  const { data, loading, error, refetch } = useQuery<any>(CLINIC_SETTINGS_QUERY);
+  const { data, loading, error, refetch } = useQuery<ClinicSettingsData>(CLINIC_SETTINGS_QUERY);
   const [editingHours, setEditingHours] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
   const [profile, setProfile] = useState<Record<string, string>>({});
-  const [hours, setHours] = useState<any[]>([]);
+  const [hours, setHours] = useState<BusinessHour[]>([]);
 
   const [updateClinic, { loading: saving }] = useMutation(UPDATE_CLINIC_MUTATION, { onCompleted: () => refetch() });
   const [updateHours, { loading: savingHours }] = useMutation(UPDATE_HOURS_MUTATION, { onCompleted: () => refetch() });
@@ -41,11 +82,11 @@ export default function ClinicSettingsPage() {
   const handleProfileChange = (field: string, value: string) => setProfile((p) => ({ ...p, [field]: value }));
   const handleProfileSave = () => { updateClinic({ variables: { input: profile } }); setEditingProfile(false); };
 
-  const initHours = () => { setHours(clinic.businessHours.map((h: any) => ({ ...h }))); setEditingHours(true); };
+  const initHours = () => { setHours(clinic.businessHours.map((h: BusinessHour) => ({ ...h }))); setEditingHours(true); };
   const handleHoursChange = (idx: number, field: string, value: string | boolean) => {
-    setHours((h) => h.map((item: any, i: number) => i === idx ? { ...item, [field]: value } : item));
+    setHours((h) => h.map((item: BusinessHour, i: number) => i === idx ? { ...item, [field]: value } : item));
   };
-  const handleHoursSave = () => { updateHours({ variables: { input: hours.map((h: any) => ({ dayOfWeek: h.dayOfWeek, openTime: h.openTime, closeTime: h.closeTime, isClosed: h.isClosed })) } }); setEditingHours(false); };
+  const handleHoursSave = () => { updateHours({ variables: { input: hours.map((h: BusinessHour) => ({ dayOfWeek: h.dayOfWeek, openTime: h.openTime, closeTime: h.closeTime, isClosed: h.isClosed })) } }); setEditingHours(false); };
 
   const handlePrefToggle = (key: string, value: boolean | string) => updatePrefs({ variables: { input: { [key]: value } } });
 

@@ -2,8 +2,10 @@ import { ApolloProvider } from '@apollo/client/react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { apolloClient } from './lib/apollo';
 import Login from './pages/Login';
+import Dashboard from './pages/Dashboard';
 import ClinicSettingsPage from './pages/ClinicSettingsPage';
 import StaffManagementPage from './pages/StaffManagementPage';
+import { ProtectedRoute } from './components/ProtectedRoute';
 
 function App() {
   return (
@@ -11,9 +13,10 @@ function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
-          <Route path="/settings" element={<ClinicSettingsPage />} />
-          <Route path="/staff" element={<StaffManagementPage />} />
-          <Route path="/" element={<Navigate to="/login" replace />} />
+          <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+          <Route path="/settings" element={<ProtectedRoute><ClinicSettingsPage /></ProtectedRoute>} />
+          <Route path="/staff" element={<ProtectedRoute><StaffManagementPage /></ProtectedRoute>} />
+          <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
       </BrowserRouter>
     </ApolloProvider>
