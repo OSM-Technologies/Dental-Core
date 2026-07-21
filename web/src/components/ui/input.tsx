@@ -6,7 +6,7 @@ export function Input({
 }: React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
-      className={`w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent disabled:opacity-50 disabled:pointer-events-none ${className}`}
+      className={`w-full rounded-[10px] border border-[rgba(29,43,46,0.16)] bg-white px-3 py-2 text-sm font-sans text-[#1D2B2E] placeholder:text-[rgba(29,43,46,0.70)] transition-colors outline-none focus-visible:border-[#4FC3F7] focus-visible:ring-[3px] focus-visible:ring-[rgba(79,195,247,0.42)] disabled:opacity-40 disabled:pointer-events-none ${className}`}
       {...props}
     />
   );

@@ -74,7 +74,7 @@ export default function Login() {
       <Card className="w-full max-w-lg">
         <CardHeader>
           <div className="mx-auto mb-2 flex items-center justify-center">
-            <div className="h-14 w-14 rounded-full bg-teal-500 flex items-center justify-center text-white text-xl font-bold">
+            <div className="h-14 w-14 rounded-full bg-[#4DB6AC] flex items-center justify-center text-[#1D2B2E] text-xl font-bold font-heading">
               DC
             </div>
           </div>
