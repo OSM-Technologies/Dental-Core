@@ -7,7 +7,7 @@ import { DashboardSummary, DentistOccupancy, TreatmentUsage, UpcomingAppointment
 export class DashboardService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async getSummary(input: DashboardFilterInput, showRevenue: boolean): Promise<DashboardSummary> {
+  async getSummary(input: DashboardFilterInput): Promise<DashboardSummary> {
     const start = new Date(input.startDate);
     const end = new Date(input.endDate);
     if (isNaN(start.getTime()) || isNaN(end.getTime())) throw new BadRequestException('Invalid date format');
@@ -25,8 +25,8 @@ export class DashboardService {
       this.prisma.appointment.findMany({ where: { startAt: { gte: new Date() }, status: { notIn: ['CANCELLED', 'COMPLETED'] }, ...staffWhere }, orderBy: { startAt: 'asc' }, take: 10, include: { patient: true, staff: { include: { user: true } }, treatment: true } }),
       this.prisma.appointment.count({ where: { status: 'COMPLETED', completedAt: { gte: start, lte: end }, ...staffWhere } }),
       this.prisma.appointment.count({ where: { status: 'CANCELLED', cancelledAt: { gte: start, lte: end }, ...staffWhere } }),
-      this.prisma.appointment.findMany({ where: { startAt: { gte: start, lte: end }, ...staffWhere }, include: { treatment: true, staff: { include: { user: true } } }),
-      this.prisma.staffMember.findMany({ where: { isActive: true }, include: { user: true, appointments: { where: { startAt: { gte: start, lte: end } } } }),
+      this.prisma.appointment.findMany({ where: { startAt: { gte: start, lte: end }, ...staffWhere }, include: { treatment: true, staff: { include: { user: true } } } }),
+      this.prisma.staffMember.findMany({ where: { isActive: true }, include: { user: true, appointments: { where: { startAt: { gte: start, lte: end } } } } }),
       this.prisma.businessHours.findMany(),
     ]);
 
@@ -49,10 +49,10 @@ export class DashboardService {
       }
     }
 
-    const mostUsedTreatments: TreatmentUsage[] = Object.values(treatmentCount)
-      .sort((a, b) => b.count - a.count)
+    const mostUsedTreatments: TreatmentUsage[] = Object.entries(treatmentCount)
+      .sort(([, a], [, b]) => b.count - a.count)
       .slice(0, 10)
-      .map(t => ({ treatmentId: '', treatmentName: t.name, count: t.count, revenue: Math.round(t.revenue * 100) / 100 }));
+      .map(([key, t]) => ({ treatmentId: key, treatmentName: t.name, count: t.count, revenue: Math.round(t.revenue * 100) / 100 }));
 
     // Dentist occupancy
     const dentistOccupancy: DentistOccupancy[] = allStaff.map(s => {
@@ -88,8 +88,8 @@ export class DashboardService {
       totalPatients, newPatients, todayAppointments: todayAppts,
       upcomingAppointmentsCount: upcoming.length, completedAppointments: completedAppts,
       cancelledAppointments: cancelledAppts,
-      estimatedRevenue: showRevenue ? Math.round(estimatedRevenue * 100) / 100 : 0,
-      confirmedRevenue: showRevenue ? Math.round(confirmedRevenue * 100) / 100 : 0,
+      estimatedRevenue: Math.round(estimatedRevenue * 100) / 100,
+      confirmedRevenue: Math.round(confirmedRevenue * 100) / 100,
       dentistOccupancy, mostUsedTreatments, upcomingAppointments: upcoming,
     };
   }

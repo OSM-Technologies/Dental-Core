@@ -37,19 +37,19 @@ describe('DashboardService', () => {
   });
 
   it('returns total patients', async () => {
-    const r = await service.getSummary({ startDate: '2026-08-01T00:00:00Z', endDate: '2026-08-31T23:59:59Z' }, true);
+    const r = await service.getSummary({ startDate: '2026-08-01T00:00:00Z', endDate: '2026-08-31T23:59:59Z' });
     expect(r.totalPatients).toBe(50);
   });
 
   it('throws if endDate is before startDate', async () => {
     await expect(
-      service.getSummary({ startDate: '2026-09-01T00:00:00Z', endDate: '2026-08-01T00:00:00Z' }, true),
+      service.getSummary({ startDate: '2026-09-01T00:00:00Z', endDate: '2026-08-01T00:00:00Z' }),
     ).rejects.toThrow(BadRequestException);
   });
 
   it('throws on invalid date', async () => {
     await expect(
-      service.getSummary({ startDate: 'invalid', endDate: 'invalid' }, true),
+      service.getSummary({ startDate: 'invalid', endDate: 'invalid' }),
     ).rejects.toThrow(BadRequestException);
   });
 
@@ -66,7 +66,7 @@ describe('DashboardService', () => {
       // upcoming appointments
       return Promise.resolve([]);
     });
-    const r = await service.getSummary({ startDate: '2026-08-01T00:00:00Z', endDate: '2026-08-31T23:59:59Z' }, true);
+    const r = await service.getSummary({ startDate: '2026-08-01T00:00:00Z', endDate: '2026-08-31T23:59:59Z' });
     expect(r.estimatedRevenue).toBe(240);
     expect(r.confirmedRevenue).toBe(0);
   });
@@ -79,7 +79,7 @@ describe('DashboardService', () => {
         { id: 'a3', status: 'CANCELLED', durationMinutes: 120 },
       ]},
     ]);
-    const r = await service.getSummary({ startDate: '2026-08-01T00:00:00Z', endDate: '2026-08-31T23:59:59Z' }, true);
+    const r = await service.getSummary({ startDate: '2026-08-03T08:00:00', endDate: '2026-08-03T20:00:00' });
     expect(r.dentistOccupancy[0].occupiedMinutes).toBe(90);
   });
 });

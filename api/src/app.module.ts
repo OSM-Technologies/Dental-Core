@@ -18,10 +18,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
     ConfigModule, DatabaseModule, AuthModule,
     ClinicSettingsModule, StaffModule, TreatmentCatalogModule,
     PatientManagementModule, AppointmentSchedulingModule,
-<<<<<<< HEAD
-=======
     DashboardModule,
->>>>>>> feature/dashboard
     GraphQLModule.forRoot<ApolloDriverConfig>({
       driver: ApolloDriver,
       autoSchemaFile: true,

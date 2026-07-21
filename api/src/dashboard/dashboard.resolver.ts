@@ -12,6 +12,6 @@ export class DashboardResolver {
 
   @Query(() => DashboardSummary)
   dashboardSummary(@Args('input') input: DashboardFilterInput): Promise<DashboardSummary> {
-    return this.service.getSummary(input, true);
+    return this.service.getSummary(input);
   }
 }
