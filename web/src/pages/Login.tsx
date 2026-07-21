@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { gql } from '@apollo/client';
 import { useMutation } from '@apollo/client/react';
+import { apolloClient } from '@/lib/apollo';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -52,7 +53,9 @@ export default function Login() {
       localStorage.setItem('accessToken', data.login.accessToken);
       localStorage.setItem('refreshToken', data.login.refreshToken);
       localStorage.setItem('user', JSON.stringify(data.login.user));
-      window.location.href = '/dashboard';
+      apolloClient.clearStore().then(() => {
+        window.location.href = '/dashboard';
+      });
     },
     onError: () => {
       setError('Credenciales inválidas. Verifica tu email y contraseña.');

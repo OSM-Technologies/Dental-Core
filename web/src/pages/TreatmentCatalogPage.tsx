@@ -142,7 +142,7 @@ function TreatmentDialog({
 
 export default function TreatmentCatalogPage() {
   const navigate = useNavigate();
-  const { treatments, loading, search, create, update, deactivate } = useTreatments();
+  const { treatments, loading, error, search, create, update, deactivate } = useTreatments();
   const [query, setQuery] = useState('');
   const [activeTab, setActiveTab] = useState<Tab>('catalog');
   const [showDialog, setShowDialog] = useState(false);
@@ -213,8 +213,11 @@ export default function TreatmentCatalogPage() {
             {loading && (
               <p className="text-center py-8 text-[rgba(29,43,46,0.70)]">Searching...</p>
             )}
+            {error && (
+              <p className="text-center py-8 text-red-500">Error: {error}</p>
+            )}
 
-            {!loading && treatments.length === 0 && (
+            {!loading && !error && treatments.length === 0 && (
               <Card>
                 <CardContent className="text-center py-12 text-[rgba(29,43,46,0.70)]">
                   <p className="mb-2">No treatments found</p>

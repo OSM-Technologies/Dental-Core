@@ -8,7 +8,7 @@ export class TreatmentCatalogService {
   constructor(private readonly prisma: PrismaService) {}
 
   async findAll(search?: string): Promise<TreatmentPayload[]> {
-    const where: any = {};
+    const where: Record<string, unknown> = {};
     if (search) {
       where.OR = [
         { name: { contains: search, mode: 'insensitive' } },

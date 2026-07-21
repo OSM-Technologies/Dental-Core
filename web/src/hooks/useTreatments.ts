@@ -2,7 +2,7 @@ import { gql } from '@apollo/client';
 import { useQuery, useMutation } from '@apollo/client/react';
 
 // ─── Types ───
-export interface Treatment {
+export type Treatment = {
   id: string;
   name: string;
   description: string;
@@ -11,9 +11,9 @@ export interface Treatment {
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
-}
+};
 
-export interface TreatmentInput {
+export type TreatmentInput = {
   name: string;
   description: string;
   price: number;
@@ -55,9 +55,9 @@ const DEACTIVATE_MUTATION = gql`
 
 // ─── Hook ───
 export function useTreatments() {
-  const { data, loading, error, refetch } = useQuery<any>(TREATMENTS_QUERY);
-  const [createMutation] = useMutation(CREATE_MUTATION);
-  const [updateMutation] = useMutation(UPDATE_MUTATION);
+  const { data, loading, error, refetch } = useQuery<{ treatments: Treatment[] }>(TREATMENTS_QUERY);
+  const [createMutation, { loading: creating }] = useMutation(CREATE_MUTATION);
+  const [updateMutation, { loading: updating }] = useMutation(UPDATE_MUTATION);
   const [deactivateMutation] = useMutation(DEACTIVATE_MUTATION);
 
   const treatments: Treatment[] = data?.treatments || [];
@@ -78,5 +78,5 @@ export function useTreatments() {
     deactivateMutation({ variables: { id } }).then(() => refetch());
   };
 
-  return { treatments, loading, error: error?.message || null, search, create, update, deactivate };
+  return { treatments, loading: loading || creating || updating, error: error?.message || null, search, create, update, deactivate };
 }
