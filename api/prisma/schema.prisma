@@ -341,11 +341,16 @@ model BusinessHours {
 }
 
 model StaffMember {
-  id       String  @id @default(uuid()) @db.Uuid
-  clinicId String  @db.Uuid
-  userId   String  @db.Uuid
-  role     String
-  isActive Boolean @default(true)
+  id        String  @id @default(uuid()) @db.Uuid
+  clinicId  String  @db.Uuid
+  userId    String  @unique @db.Uuid
+  role      String
+  specialty String?
+  status    String  @default("ACTIVE")
+  isActive  Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   clinic Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
   user   User   @relation(fields: [userId], references: [id])
