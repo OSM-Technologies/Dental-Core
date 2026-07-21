@@ -8,9 +8,9 @@ import { PrismaExceptionFilter } from './infrastructure/database/prisma/prisma-e
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
-  app.useGlobalFilters(
-    new PrismaExceptionFilter(),
-  );
+  app.enableCors();
+
+  app.useGlobalFilters(new PrismaExceptionFilter());
 
   const config = app.get(ConfigService);
   const port = config.get('app.port');

@@ -3,12 +3,20 @@ import { JwtService } from '@nestjs/jwt';
 import { ExecutionContext } from '@nestjs/common';
 import { GqlExecutionContext } from '@nestjs/graphql';
 import { JwtAuthGuard } from './jwt-auth.guard';
+import { ConfigService } from '../../config/config.service';
 
 jest.mock('@nestjs/graphql', () => ({
   GqlExecutionContext: {
     create: jest.fn(),
   },
 }));
+
+const mockConfigService = {
+  get: jest.fn((key: string) => {
+    if (key === 'jwt') return { accessSecret: 'test-secret' };
+    return {};
+  }),
+};
 
 describe('JwtAuthGuard', () => {
   let guard: JwtAuthGuard;
@@ -18,11 +26,14 @@ describe('JwtAuthGuard', () => {
     jwtService = { verifyAsync: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [JwtAuthGuard, { provide: JwtService, useValue: jwtService }],
+      providers: [
+        JwtAuthGuard,
+        { provide: JwtService, useValue: jwtService },
+        { provide: ConfigService, useValue: mockConfigService },
+      ],
     }).compile();
 
     guard = module.get<JwtAuthGuard>(JwtAuthGuard);
-    process.env.JWT_ACCESS_SECRET = 'test-secret';
   });
 
   function mockContext(authorization?: string): ExecutionContext {

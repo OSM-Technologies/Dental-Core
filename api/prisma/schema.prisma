@@ -68,8 +68,8 @@ model User {
   failedLoginCount Int       @default(0)
   lockedUntil      DateTime?
 
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
   deletedAt DateTime?
 
   credential          Credential?
@@ -80,12 +80,14 @@ model User {
   passwordResetTokens PasswordResetToken[]
   auditLogs           AuditLog[]
 
-  createdById String? @db.Uuid
-  createdBy   User?   @relation("UserCreatedBy", fields: [createdById], references: [id])
-  createdUsers User[] @relation("UserCreatedBy")
+  createdById  String? @db.Uuid
+  createdBy    User?   @relation("UserCreatedBy", fields: [createdById], references: [id])
+  createdUsers User[]  @relation("UserCreatedBy")
 
-  assignedUserRoles      UserRole[]       @relation("UserRoleAssignedBy")
+  assignedUserRoles       UserRole[]       @relation("UserRoleAssignedBy")
   assignedUserPermissions UserPermission[] @relation("UserPermissionAssignedBy")
+
+  staffMembers StaffMember[]
 
   @@index([status])
   @@index([deletedAt])
@@ -97,7 +99,7 @@ model Credential {
   userId       String @unique @db.Uuid
   passwordHash String
 
-  passwordChangedAt DateTime @default(now())
+  passwordChangedAt  DateTime @default(now())
   mustChangePassword Boolean  @default(false)
 
   createdAt DateTime @default(now())
@@ -177,8 +179,8 @@ model UserRole {
   userId String @db.Uuid
   roleId String @db.Uuid
 
-  assignedAt   DateTime @default(now())
-  assignedById String?  @db.Uuid
+  assignedAt   DateTime  @default(now())
+  assignedById String?   @db.Uuid
   expiresAt    DateTime?
 
   user       User  @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -215,8 +217,8 @@ model UserPermission {
 
   allowed Boolean @default(true)
 
-  assignedAt   DateTime @default(now())
-  assignedById String?  @db.Uuid
+  assignedAt   DateTime  @default(now())
+  assignedById String?   @db.Uuid
   expiresAt    DateTime?
 
   user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -254,7 +256,7 @@ model PasswordResetToken {
 
   userId String @db.Uuid
 
-  tokenHash String @unique
+  tokenHash String    @unique
   expiresAt DateTime
   usedAt    DateTime?
 
@@ -270,7 +272,7 @@ model PasswordResetToken {
 model AuditLog {
   id String @id @default(uuid()) @db.Uuid
 
-  userId String?    @db.Uuid
+  userId String?     @db.Uuid
   action AuditAction
 
   resourceType String?
@@ -290,6 +292,83 @@ model AuditLog {
   @@index([createdAt])
   @@index([resourceType, resourceId])
   @@map("audit_logs")
+}
+
+// ═══════════════════════════════════════════
+// CLINIC SETTINGS
+// ═══════════════════════════════════════════
+
+model Clinic {
+  id      String  @id @default(uuid()) @db.Uuid
+  name    String
+  address String?
+  city    String?
+  state   String?
+  zipCode String?
+  phone   String?
+  email   String?
+  website String?
+  logoUrl String?
+
+  timezone String @default("America/Mexico_City")
+
+  smsEnabled      Boolean @default(false)
+  autoSyncEnabled Boolean @default(false)
+  theme           String  @default("light")
+  isActive        Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  businessHours BusinessHours[]
+  staffMembers  StaffMember[]
+
+  @@map("clinics")
+}
+
+model BusinessHours {
+  id        String  @id @default(uuid()) @db.Uuid
+  clinicId  String  @db.Uuid
+  dayOfWeek Int
+  openTime  String
+  closeTime String
+  isClosed  Boolean @default(false)
+
+  clinic Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  @@unique([clinicId, dayOfWeek])
+  @@map("business_hours")
+}
+
+model StaffMember {
+  id        String  @id @default(uuid()) @db.Uuid
+  clinicId  String  @db.Uuid
+  userId    String  @unique @db.Uuid
+  role      String
+  specialty String?
+  status    String  @default("ACTIVE")
+  isActive  Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  clinic Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@map("staff_members")
+}
+
+model Treatment {
+  id                String   @id @default(uuid()) @db.Uuid
+  name              String   @unique
+  description       String
+  price             Float
+  estimatedDuration Int
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@map("treatments")
 }
 
 model Patient {

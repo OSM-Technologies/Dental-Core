@@ -1,16 +1,16 @@
 import { ApolloClient, InMemoryCache, createHttpLink } from '@apollo/client';
 import { setContext } from '@apollo/client/link/context';
 
-const httpLink = createHttpLink({
-  uri: 'http://localhost:3000/graphql',
-});
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/graphql';
+
+const httpLink = createHttpLink({ uri: API_URL });
 
 const authLink = setContext((_, { headers }) => {
   const token = localStorage.getItem('accessToken');
   return {
     headers: {
       ...headers,
-      ...(token ? { authorization: `*** ${token}` } : {}),
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
     },
   };
 });

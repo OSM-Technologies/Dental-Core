@@ -3,6 +3,9 @@ import { ConfigModule as NestConfigModule } from '@nestjs/config';
 
 import appConfig from './app.config';
 import databaseConfig from './database.config';
+import jwtConfig from './jwt.config';
+import securityConfig from './security.config';
+import clinicConfig from './clinic.config';
 import { validate } from './env.validation';
 import { ConfigService } from './config.service';
 
@@ -11,7 +14,7 @@ import { ConfigService } from './config.service';
   imports: [
     NestConfigModule.forRoot({
       validate,
-      load: [appConfig, databaseConfig],
+      load: [appConfig, databaseConfig, jwtConfig, securityConfig, clinicConfig],
     }),
   ],
   providers: [ConfigService],

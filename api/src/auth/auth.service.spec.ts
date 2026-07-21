@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { AuthService } from './auth.service';
+import { ConfigService } from '../config/config.service';
 
 // ─── Mocks ───
 
@@ -34,6 +35,53 @@ const mockJwt = {
   signAsync: jest.fn(),
   verifyAsync: jest.fn(),
 };
+
+const mockConfigService = {
+  get: jest.fn((key: string) => {
+    const configs: Record<string, unknown> = {
+      jwt: {
+        accessSecret: 'test-access-secret',
+        refreshSecret: 'test-refresh-secret',
+        accessExpires: '15m',
+        refreshExpires: '7d',
+      },
+      security: {
+        maxLoginAttempts: 5,
+        lockoutDurationMinutes: 15,
+      },
+    };
+    return configs[key];
+  }),
+};
+
+async function createService(configOverrides?: {
+  refreshExpires?: string;
+}): Promise<{ service: AuthService; prisma: typeof mockPrisma; jwt: typeof mockJwt }> {
+  jest.clearAllMocks();
+
+  const configGet = jest.fn((key: string) => {
+    const base = mockConfigService.get(key) as Record<string, unknown>;
+    if (key === 'jwt' && configOverrides?.refreshExpires) {
+      return { ...base, refreshExpires: configOverrides.refreshExpires };
+    }
+    return base;
+  });
+
+  const module: TestingModule = await Test.createTestingModule({
+    providers: [
+      AuthService,
+      { provide: PrismaService, useValue: mockPrisma },
+      { provide: JwtService, useValue: mockJwt },
+      { provide: ConfigService, useValue: { get: configGet } },
+    ],
+  }).compile();
+
+  return {
+    service: module.get<AuthService>(AuthService),
+    prisma: module.get(PrismaService),
+    jwt: module.get(JwtService),
+  };
+}
 
 // ─── Helpers ───
 
@@ -74,23 +122,10 @@ describe('AuthService', () => {
   let jwt: typeof mockJwt;
 
   beforeEach(async () => {
-    jest.clearAllMocks();
-    process.env.JWT_ACCESS_SECRET = 'test-access-secret';
-    process.env.JWT_REFRESH_SECRET = 'test-refresh-secret';
-    process.env.JWT_ACCESS_EXPIRES = '15m';
-    process.env.JWT_REFRESH_EXPIRES = '7d';
-
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        AuthService,
-        { provide: PrismaService, useValue: mockPrisma },
-        { provide: JwtService, useValue: mockJwt },
-      ],
-    }).compile();
-
-    service = module.get<AuthService>(AuthService);
-    prisma = module.get(PrismaService);
-    jwt = module.get(JwtService);
+    const result = await createService();
+    service = result.service;
+    prisma = result.prisma;
+    jwt = result.jwt;
   });
 
   // ══════════════════════════════════════════════════════════
@@ -375,14 +410,16 @@ describe('AuthService', () => {
     });
 
     it('excludes expired role assignments', () => {
-      const user = mockUser();
-      // Override to add expired role
-      (user as any).userRoles = [
-        {
-          role: user.userRoles[0].role,
-          expiresAt: new Date(Date.now() - 1000),
-        },
-      ];
+      const original = mockUser();
+      const user = {
+        ...original,
+        userRoles: [
+          {
+            role: original.userRoles[0].role,
+            expiresAt: new Date(Date.now() - 1000),
+          },
+        ],
+      };
       prisma.user.findUnique.mockResolvedValue(user);
       jwt.signAsync.mockResolvedValueOnce('AT').mockResolvedValueOnce('RT');
 
@@ -395,12 +432,125 @@ describe('AuthService', () => {
   });
 
   // ══════════════════════════════════════════════════════════
+  // TOKEN REJECTION
+  // ══════════════════════════════════════════════════════════
+
+  describe('token rejection', () => {
+    it('throws "Invalid refresh token" when JWT verification fails', async () => {
+      jwt.verifyAsync.mockRejectedValue(new Error('jwt expired'));
+
+      await expect(
+        service.refresh({ refreshToken: 'expired-token' }),
+      ).rejects.toThrow('Invalid refresh token');
+    });
+
+    it('throws "Invalid token type" when token is not refresh type', async () => {
+      jwt.verifyAsync.mockResolvedValue({ sub: 'user-1', type: 'access' });
+
+      await expect(
+        service.refresh({ refreshToken: 'access-token' }),
+      ).rejects.toThrow('Invalid token type');
+    });
+
+    it('throws "Invalid token type" when token type is missing', async () => {
+      jwt.verifyAsync.mockResolvedValue({ sub: 'user-1' });
+
+      await expect(
+        service.refresh({ refreshToken: 'no-type-token' }),
+      ).rejects.toThrow('Invalid token type');
+    });
+  });
+
+  // ══════════════════════════════════════════════════════════
+  // LOGOUT EDGE CASES
+  // ══════════════════════════════════════════════════════════
+
+  describe('logout edge cases', () => {
+    it('succeeds even if no active sessions found', async () => {
+      prisma.session.updateMany.mockResolvedValue({ count: 0 });
+
+      const result = await service.logout('user-1');
+      expect(result).toBe(true);
+    });
+
+    it('creates audit log on logout', async () => {
+      await service.logout('user-1');
+      expect(prisma.auditLog.create).toHaveBeenCalledWith({
+        data: { userId: 'user-1', action: 'LOGOUT' },
+      });
+    });
+  });
+
+  // ══════════════════════════════════════════════════════════
+  // PBAC ADDITIONAL
+  // ══════════════════════════════════════════════════════════
+
+  describe('PBAC additional', () => {
+    it('handles user with no roles and no permissions', async () => {
+      const user = mockUser({
+        userRoles: [],
+        directPermissions: [],
+      });
+      prisma.user.findUnique.mockResolvedValue(user);
+      jwt.signAsync.mockResolvedValueOnce('AT').mockResolvedValueOnce('RT');
+
+      const result = await service.login({
+        email: 'dentist@dentalcore.com',
+        password: 'Password123!',
+      });
+      expect(result.user.roles).toHaveLength(0);
+      expect(result.user.permissions).toHaveLength(0);
+    });
+
+    it('handles user with only direct permissions (no roles)', async () => {
+      const user = mockUser({
+        userRoles: [],
+        directPermissions: [
+          { allowed: true, permission: { code: 'treatment.read' } },
+        ],
+      });
+      prisma.user.findUnique.mockResolvedValue(user);
+      jwt.signAsync.mockResolvedValueOnce('AT').mockResolvedValueOnce('RT');
+
+      const result = await service.login({
+        email: 'dentist@dentalcore.com',
+        password: 'Password123!',
+      });
+      expect(result.user.permissions).toContain('treatment.read');
+    });
+
+    it('resets failedLoginCount to 0 on successful login', async () => {
+      const user = mockUser({ failedLoginCount: 3, lockedUntil: null });
+      prisma.user.findUnique.mockResolvedValue(user);
+      jwt.signAsync.mockResolvedValueOnce('AT').mockResolvedValueOnce('RT');
+
+      await service.login({
+        email: 'dentist@dentalcore.com',
+        password: 'Password123!',
+      });
+
+      expect(prisma.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            failedLoginCount: 0,
+            lockedUntil: null,
+          }),
+        }),
+      );
+    });
+  });
+
+  // ══════════════════════════════════════════════════════════
   // PARSE DURATION
   // ══════════════════════════════════════════════════════════
 
   describe('session expiry calculation', () => {
     it('creates session with correct expiry from duration', async () => {
-      process.env.JWT_REFRESH_EXPIRES = '30d';
+      const result = await createService({ refreshExpires: '30d' });
+      service = result.service;
+      prisma = result.prisma;
+      jwt = result.jwt;
+
       const user = mockUser();
       prisma.user.findUnique.mockResolvedValue(user);
       jwt.signAsync.mockResolvedValueOnce('AT').mockResolvedValueOnce('RT');
@@ -419,7 +569,11 @@ describe('AuthService', () => {
     });
 
     it('defaults to 7 days for invalid duration string', async () => {
-      process.env.JWT_REFRESH_EXPIRES = 'invalid';
+      const result = await createService({ refreshExpires: 'invalid' });
+      service = result.service;
+      prisma = result.prisma;
+      jwt = result.jwt;
+
       const user = mockUser();
       prisma.user.findUnique.mockResolvedValue(user);
       jwt.signAsync.mockResolvedValueOnce('AT').mockResolvedValueOnce('RT');
