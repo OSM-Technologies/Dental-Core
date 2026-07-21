@@ -15,23 +15,21 @@ import {
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
 @Resolver()
+@UseGuards(JwtAuthGuard)
 export class ClinicSettingsResolver {
   constructor(private readonly service: ClinicSettingsService) {}
 
   @Query(() => ClinicPayload)
-  @UseGuards(JwtAuthGuard)
   clinicSettings(): Promise<ClinicPayload> {
     return this.service.getClinic();
   }
 
   @Query(() => [StaffMemberPayload])
-  @UseGuards(JwtAuthGuard)
   staffMembers(): Promise<StaffMemberPayload[]> {
     return this.service.getClinic().then((c) => c.staffMembers);
   }
 
   @Mutation(() => ClinicPayload)
-  @UseGuards(JwtAuthGuard)
   updateClinicSettings(
     @Args('input') input: UpdateClinicInput,
   ): Promise<ClinicPayload> {
@@ -39,7 +37,6 @@ export class ClinicSettingsResolver {
   }
 
   @Mutation(() => [BusinessHoursPayload])
-  @UseGuards(JwtAuthGuard)
   updateBusinessHours(
     @Args('input', { type: () => [UpdateHoursInput] })
     input: UpdateHoursInput[],
@@ -48,7 +45,6 @@ export class ClinicSettingsResolver {
   }
 
   @Mutation(() => StaffMemberPayload)
-  @UseGuards(JwtAuthGuard)
   addStaffMember(
     @Args('input') input: AddStaffInput,
   ): Promise<StaffMemberPayload> {
@@ -56,13 +52,11 @@ export class ClinicSettingsResolver {
   }
 
   @Mutation(() => Boolean)
-  @UseGuards(JwtAuthGuard)
   removeStaffMember(@Args('id') id: string): Promise<boolean> {
     return this.service.removeStaffMember(id);
   }
 
   @Mutation(() => ClinicPayload)
-  @UseGuards(JwtAuthGuard)
   updateAppPreferences(
     @Args('input') input: AppPreferencesInput,
   ): Promise<ClinicPayload> {
@@ -70,7 +64,6 @@ export class ClinicSettingsResolver {
   }
 
   @Mutation(() => ClinicPayload)
-  @UseGuards(JwtAuthGuard)
   deactivateClinic(): Promise<ClinicPayload> {
     return this.service.deactivateClinic();
   }

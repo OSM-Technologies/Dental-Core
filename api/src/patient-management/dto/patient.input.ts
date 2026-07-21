@@ -25,6 +25,7 @@ export class CreatePatientInput {
 
   @Field()
   @IsString()
+  @IsPhoneNumber()
   @MinLength(7)
   @MaxLength(20)
   phone: string;
@@ -57,6 +58,7 @@ export class CreatePatientInput {
 
   @Field()
   @IsString()
+  @IsPhoneNumber()
   @MinLength(7)
   @MaxLength(20)
   emergencyContactPhone: string;
