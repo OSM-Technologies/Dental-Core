@@ -32,7 +32,7 @@ function StaffCard({ member, onEdit, onDeactivate }: { member: StaffMember; onEd
           className="h-12 w-12 rounded-full flex items-center justify-center text-white font-bold font-heading text-lg shrink-0"
           style={{ backgroundColor: getAvatarColor(member.userName) }}
         >
-          {member.userName.split(' ').map((n) => n[0]).join('').slice(0, 2)}
+          {member?.userName?.split(' ').map((n) => n[0]).join('').slice(0, 2)}
         </div>
         <div className="flex-1 min-w-0">
           <div className="font-semibold text-sm">{member.userName}</div>
@@ -109,7 +109,7 @@ export default function StaffManagementPage() {
   const [showAddDialog, setShowAddDialog] = useState(false);
 
   const { data, loading, error, refetch } = useQuery<StaffQueryResult>(STAFF_QUERY, {
-    variables: { status: statusFilter, search: search || undefined },
+    variables: { status: statusFilter, role: undefined, search: search || undefined },
   });
 
   const [createStaff] = useMutation(CREATE_STAFF_MUTATION, { onCompleted: () => refetch() });
@@ -121,7 +121,8 @@ export default function StaffManagementPage() {
   };
 
   const handleUpdate = (data: { role: string; specialty: string }) => {
-    updateStaff({ variables: { id: editingMember!.id, input: { role: data.role, specialty: data.specialty || undefined } } });
+    if (!editingMember) return;
+    updateStaff({ variables: { id: editingMember.id, input: { role: data.role, specialty: data.specialty || undefined } } });
     setEditingMember(undefined);
   };
 
@@ -177,20 +178,24 @@ export default function StaffManagementPage() {
         {error && <p className="text-center py-8 text-red-500">Error loading staff</p>}
 
         <div className="space-y-2">
-          {(data?.staff || []).map((m) => (
-            <StaffCard
-              key={m.id}
-              member={m}
-              onEdit={() => setEditingMember(m)}
-              onDeactivate={() => handleDeactivate(m)}
-            />
-          ))}
-          {data?.staff.length === 0 && (
-            <Card>
-              <CardContent className="text-center py-12 text-[rgba(29,43,46,0.70)]">
-                No staff members found
-              </CardContent>
-            </Card>
+          {!loading && !error && (
+            <>
+              {(data?.staff || []).map((m) => (
+                <StaffCard
+                  key={m.id}
+                  member={m}
+                  onEdit={() => setEditingMember(m)}
+                  onDeactivate={() => handleDeactivate(m)}
+                />
+              ))}
+              {(!data?.staff || data.staff.length === 0) && (
+                <Card>
+                  <CardContent className="text-center py-12 text-[rgba(29,43,46,0.70)]">
+                    No staff members found
+                  </CardContent>
+                </Card>
+              )}
+            </>
           )}
         </div>
       </div>
