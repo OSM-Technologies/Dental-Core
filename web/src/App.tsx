@@ -7,6 +7,7 @@ import PatientDirectoryPage from './pages/PatientDirectoryPage';
 import ClinicSettingsPage from './pages/ClinicSettingsPage';
 import StaffManagementPage from './pages/StaffManagementPage';
 import TreatmentCatalogPage from './pages/TreatmentCatalogPage';
+import AppointmentCalendarPage from './pages/AppointmentCalendarPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
@@ -22,6 +23,7 @@ function App() {
             <Route path="/settings" element={<ProtectedRoute><ClinicSettingsPage /></ProtectedRoute>} />
             <Route path="/staff" element={<ProtectedRoute><StaffManagementPage /></ProtectedRoute>} />
             <Route path="/treatments" element={<ProtectedRoute><TreatmentCatalogPage /></ProtectedRoute>} />
+            <Route path="/schedule" element={<ProtectedRoute><AppointmentCalendarPage /></ProtectedRoute>} />
             <Route path="*" element={<Navigate to="/login" replace />} />
           </Routes>
         </BrowserRouter>

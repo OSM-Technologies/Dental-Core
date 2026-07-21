@@ -6,9 +6,7 @@ services:
     ports:
       - "5173:5173"
     volumes:
-      # Mount the whole web folder to sync config files (vite.config.ts, tsconfig.json, package.json, etc.)
       - ./web:/app
-      # Exclude node_modules so the container uses its own internal dependencies
       - /app/node_modules
     command: >
       sh -c "npm install && npm run dev -- --host 0.0.0.0"
