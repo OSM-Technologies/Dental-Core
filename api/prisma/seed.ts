@@ -1,8 +1,15 @@
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from '../src/generated/prisma/client';
 import * as bcrypt from 'bcrypt';
 
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
+const adapter = new PrismaPg({
+  host: process.env.POSTGRES_HOST!,
+  port: Number(process.env.POSTGRES_PORT) || 5432,
+  user: process.env.POSTGRES_USERNAME!,
+  password: process.env.POSTGRES_PASSWORD!,
+  database: process.env.POSTGRES_DATABASE!,
+});
+
 const prisma = new PrismaClient({ adapter });
 
 async function main() {
