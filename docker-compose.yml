@@ -11,7 +11,7 @@ services:
       # Exclude node_modules so the container uses its own internal dependencies
       - /app/node_modules
     command: >
-      sh -c "npm run dev -- --host 0.0.0.0"
+      sh -c "npm install && npm run dev -- --host 0.0.0.0"
     depends_on:
       - api
 
@@ -34,13 +34,10 @@ services:
       JWT_ACCESS_EXPIRES: 15m
       JWT_REFRESH_EXPIRES: 7d
     volumes:
-      # Mount the whole api folder to sync config files (nest-cli.json, tsconfig.json, package.json, prisma.config.ts, etc.)
       - ./api:/app
-      # Exclude node_modules so the container uses its own internal dependencies
       - /app/node_modules
-    # Auto-generate the Prisma Client and push schema migrations to database on startup
     command: >
-      sh -c "npx prisma db push && npm run start:dev"
+      sh -c "npm install && npx prisma generate && npx prisma db push && npx prisma db seed && npm run start:dev"
     depends_on:
       postgres_database:
         condition: service_healthy
