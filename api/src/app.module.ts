@@ -12,6 +12,7 @@ import { TreatmentCatalogModule } from './treatment-catalog/treatment-catalog.mo
 import { PatientManagementModule } from './patient-management/patient-management.module';
 import { AppointmentSchedulingModule } from './appointment-scheduling/appointment-scheduling.module';
 import { DashboardModule } from './dashboard/dashboard.module';
+import { HealthController } from './health.controller';
 
 @Module({
   imports: [
@@ -24,8 +25,10 @@ import { DashboardModule } from './dashboard/dashboard.module';
       autoSchemaFile: true,
       sortSchema: true,
       playground: false,
+      introspection: false,
       context: ({ req }: { req: Request }) => ({ req }),
     }),
   ],
+  controllers: [HealthController],
 })
 export class AppModule {}

@@ -8,5 +8,6 @@ export default registerAs(
   (): AppConfig => ({
     port: +process.env.PORT!,
     nodeEnv: process.env.NODE_ENV as Environment,
+    corsOrigin: process.env.CORS_ORIGIN || undefined,
   }),
 );

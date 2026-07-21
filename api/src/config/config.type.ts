@@ -3,6 +3,7 @@ import { Environment } from './env.validation';
 export type AppConfig = {
   port: number;
   nodeEnv: Environment;
+  corsOrigin?: string;
 };
 
 export type DatabaseConfig = {
