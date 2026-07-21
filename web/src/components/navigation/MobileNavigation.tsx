@@ -11,9 +11,13 @@ interface Props {
 export function MobileNavigation({ open, onClose }: Props) {
   const location = useLocation();
   const drawerRef = useRef<HTMLDivElement>(null);
+  const mounted = useRef(false);
 
   // Close on navigate
-  useEffect(() => { onClose(); }, [location.pathname]);
+  useEffect(() => {
+    if (!mounted.current) { mounted.current = true; return; }
+    if (open) onClose();
+  }, [location.pathname]);
 
   // Close on Escape
   useEffect(() => {

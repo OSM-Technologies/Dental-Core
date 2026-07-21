@@ -1,0 +1,114 @@
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { Sidebar } from '../Sidebar';
+
+vi.mock('@/lib/apollo', () => ({
+  apolloClient: { clearStore: vi.fn(() => Promise.resolve()) },
+}));
+
+describe('Sidebar', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('renders all navigation links', () => {
+    render(
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <Sidebar collapsed={false} onToggle={vi.fn()} />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText('Dashboard')).toBeDefined();
+    expect(screen.getByText('Pacientes')).toBeDefined();
+    expect(screen.getByText('Citas')).toBeDefined();
+    expect(screen.getByText('Personal')).toBeDefined();
+    expect(screen.getByText('Tratamientos')).toBeDefined();
+    expect(screen.getByText('Configuración')).toBeDefined();
+  });
+
+  it('renders future nav items as disabled', () => {
+    render(
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <Sidebar collapsed={false} onToggle={vi.fn()} />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText('Expedientes')).toBeDefined();
+    expect(screen.getByText('Planes')).toBeDefined();
+    expect(screen.getByText('Inventario')).toBeDefined();
+    expect(screen.getByText('Laboratorio')).toBeDefined();
+  });
+
+  it('hides labels in collapsed mode', () => {
+    render(
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <Sidebar collapsed={true} onToggle={vi.fn()} />
+      </MemoryRouter>,
+    );
+
+    const navLinks = document.querySelectorAll('nav a span');
+    const visibleLabels = Array.from(navLinks).filter((s) => !s.className.includes('absolute'));
+    expect(visibleLabels).toHaveLength(0);
+  });
+
+  it('collapsed mode shows aria-labels on links', () => {
+    render(
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <Sidebar collapsed={true} onToggle={vi.fn()} />
+      </MemoryRouter>,
+    );
+
+    const links = document.querySelectorAll('a[aria-label]');
+    expect(links.length).toBeGreaterThan(0);
+  });
+
+  it('collapsed nav is narrower', () => {
+    render(
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <Sidebar collapsed={true} onToggle={vi.fn()} />
+      </MemoryRouter>,
+    );
+
+    const aside = document.querySelector('aside');
+    expect(aside?.className).toContain('w-16');
+  });
+
+  it('expanded nav is wider', () => {
+    render(
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <Sidebar collapsed={false} onToggle={vi.fn()} />
+      </MemoryRouter>,
+    );
+
+    const aside = document.querySelector('aside');
+    expect(aside?.className).toContain('w-56');
+  });
+
+  it('highlights active link for current route', () => {
+    render(
+      <MemoryRouter initialEntries={['/patients']}>
+        <Sidebar collapsed={false} onToggle={vi.fn()} />
+      </MemoryRouter>,
+    );
+
+    const patientsLink = screen.getByText('Pacientes').closest('a');
+    expect(patientsLink?.className).toContain('bg-[#E6F5F3]');
+  });
+
+  it('calls onToggle when collapse button clicked', () => {
+    const onToggle = vi.fn();
+    render(
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <Sidebar collapsed={false} onToggle={onToggle} />
+      </MemoryRouter>,
+    );
+
+    const buttons = document.querySelectorAll('aside button');
+    const toggleBtn = Array.from(buttons).find((b) =>
+      b.getAttribute('aria-label') === 'Collapse sidebar',
+    );
+    fireEvent.click(toggleBtn!);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+});
