@@ -2,13 +2,14 @@ import { Injectable, NotFoundException, ConflictException, BadRequestException }
 import { PrismaService } from '../infrastructure/database/prisma/prisma.service';
 import { CreatePatientInput, UpdatePatientInput, PatientFilterInput } from './dto/patient.input';
 import { PatientPayload, PatientPagePayload } from './dto/patient.payload';
+import type { Patient } from '../generated/prisma/client';
 
 @Injectable()
 export class PatientManagementService {
   constructor(private readonly prisma: PrismaService) {}
 
   async findAll(filter?: PatientFilterInput, skip?: number, take?: number): Promise<PatientPagePayload> {
-    const where: any = {};
+    const where: Record<string, unknown> = {};
     if (filter?.isActive !== undefined) where.isActive = filter.isActive;
     if (filter?.search) {
       const s = filter.search;
@@ -23,21 +24,22 @@ export class PatientManagementService {
       this.prisma.patient.findMany({ where, skip: skip || 0, take: take || 20, orderBy: { createdAt: 'desc' } }),
       this.prisma.patient.count({ where }),
     ]);
-    return { items, total, skip: skip || 0, take: take || 20 };
+    return { items: items.map((p) => this.map(p)), total, skip: skip || 0, take: take || 20 };
   }
 
   async findOne(id: string): Promise<PatientPayload> {
     const patient = await this.prisma.patient.findUnique({ where: { id } });
     if (!patient || patient.deletedAt) throw new NotFoundException('Patient not found');
-    return patient;
+    return this.map(patient);
   }
 
   async create(input: CreatePatientInput): Promise<PatientPayload> {
-    const normalized = this.normalize(input);
+    const normalized = this.normalize(input as Record<string, any>);
     this.validateDateOfBirth(normalized.dateOfBirth);
 
     await this.checkDuplicates(normalized.email, normalized.phone);
-    return this.prisma.patient.create({ data: { ...normalized, dateOfBirth: new Date(normalized.dateOfBirth) } });
+    const result = await this.prisma.patient.create({ data: { ...normalized, dateOfBirth: new Date(normalized.dateOfBirth as string) } as any });
+    return this.map(result);
   }
 
   async update(id: string, input: UpdatePatientInput): Promise<PatientPayload> {
@@ -45,7 +47,7 @@ export class PatientManagementService {
     if (!patient || patient.deletedAt) throw new NotFoundException('Patient not found');
     if (!patient.isActive) throw new BadRequestException('Cannot update a deactivated patient');
 
-    const normalized = this.normalize(input);
+    const normalized = this.normalize(input as Record<string, any>);
     if (normalized.dateOfBirth) this.validateDateOfBirth(normalized.dateOfBirth);
     if (normalized.email && normalized.email !== patient.email) {
       await this.checkDuplicateField('email', normalized.email);
@@ -53,22 +55,45 @@ export class PatientManagementService {
     if (normalized.phone && normalized.phone !== patient.phone) {
       await this.checkDuplicateField('phone', normalized.phone);
     }
-    return this.prisma.patient.update({
+    const result = await this.prisma.patient.update({
       where: { id },
-      data: normalized.dateOfBirth ? { ...normalized, dateOfBirth: new Date(normalized.dateOfBirth) } : normalized,
+      data: (normalized.dateOfBirth ? { ...normalized, dateOfBirth: new Date(normalized.dateOfBirth as string) } : normalized) as any,
     });
+    return this.map(result);
   }
 
   async deactivate(id: string): Promise<PatientPayload> {
     const patient = await this.prisma.patient.findUnique({ where: { id } });
     if (!patient || patient.deletedAt) throw new NotFoundException('Patient not found');
-    return this.prisma.patient.update({ where: { id }, data: { isActive: false } });
+    const result = await this.prisma.patient.update({ where: { id }, data: { isActive: false } });
+    return this.map(result);
   }
 
   async reactivate(id: string): Promise<PatientPayload> {
     const patient = await this.prisma.patient.findUnique({ where: { id } });
     if (!patient || patient.deletedAt) throw new NotFoundException('Patient not found');
-    return this.prisma.patient.update({ where: { id }, data: { isActive: true } });
+    const result = await this.prisma.patient.update({ where: { id }, data: { isActive: true } });
+    return this.map(result);
+  }
+
+  private map(p: Patient): PatientPayload {
+    return {
+      id: p.id,
+      firstName: p.firstName,
+      lastName: p.lastName,
+      email: p.email ?? undefined,
+      phone: p.phone,
+      address: p.address ?? undefined,
+      dateOfBirth: p.dateOfBirth,
+      gender: p.gender ?? undefined,
+      allergies: p.allergies ?? undefined,
+      emergencyContactName: p.emergencyContactName,
+      emergencyContactPhone: p.emergencyContactPhone,
+      emergencyContactRelationship: p.emergencyContactRelationship ?? undefined,
+      isActive: p.isActive,
+      createdAt: p.createdAt,
+      updatedAt: p.updatedAt,
+    };
   }
 
   private normalize(input: Record<string, any>): Record<string, any> {
