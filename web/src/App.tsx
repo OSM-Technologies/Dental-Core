@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { apolloClient } from './lib/apollo';
 import Login from './pages/Login';
 import ClinicSettingsPage from './pages/ClinicSettingsPage';
+import StaffManagementPage from './pages/StaffManagementPage';
 
 function App() {
   return (
@@ -11,6 +12,7 @@ function App() {
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/settings" element={<ClinicSettingsPage />} />
+          <Route path="/staff" element={<StaffManagementPage />} />
           <Route path="/" element={<Navigate to="/login" replace />} />
         </Routes>
       </BrowserRouter>
