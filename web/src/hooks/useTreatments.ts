@@ -1,4 +1,5 @@
-import { useState, useCallback } from 'react';
+import { gql } from '@apollo/client';
+import { useQuery, useMutation } from '@apollo/client/react';
 
 // ─── Types ───
 export interface Treatment {
@@ -19,79 +20,63 @@ export interface TreatmentInput {
   estimatedDuration: number;
 }
 
-// ─── Mock data (remove when GraphQL backend exists) ───
-const MOCK: Treatment[] = [
-  {
-    id: '1', name: 'Prophylaxis Cleaning',
-    description: 'Routine dental cleaning to remove plaque and tartar, polish teeth, and prevent gum disease.',
-    price: 120, estimatedDuration: 45, isActive: true,
-    createdAt: '2026-06-01T08:00:00Z', updatedAt: '2026-06-01T08:00:00Z',
-  },
-  {
-    id: '2', name: 'Composite Filling',
-    description: 'Tooth-colored resin filling used to restore decayed or damaged teeth with a natural appearance.',
-    price: 210, estimatedDuration: 60, isActive: true,
-    createdAt: '2026-06-02T08:00:00Z', updatedAt: '2026-06-02T08:00:00Z',
-  },
-  {
-    id: '3', name: 'Endodontic Therapy',
-    description: 'Root canal treatment to remove infected pulp, clean the canal, and seal the tooth.',
-    price: 850, estimatedDuration: 120, isActive: true,
-    createdAt: '2026-06-03T08:00:00Z', updatedAt: '2026-06-03T08:00:00Z',
-  },
-  {
-    id: '4', name: 'Teeth Whitening',
-    description: 'Professional bleaching treatment to lighten teeth and remove stains for a brighter smile.',
-    price: 350, estimatedDuration: 90, isActive: true,
-    createdAt: '2026-06-04T08:00:00Z', updatedAt: '2026-06-04T08:00:00Z',
-  },
-  {
-    id: '5', name: 'Dental Implant',
-    description: 'Surgical placement of a titanium post to replace a missing tooth root, followed by crown.',
-    price: 2500, estimatedDuration: 180, isActive: false,
-    createdAt: '2026-06-05T08:00:00Z', updatedAt: '2026-06-05T08:00:00Z',
-  },
-];
+// ─── GraphQL ───
+const TREATMENTS_QUERY = gql`
+  query Treatments($search: String) {
+    treatments(search: $search) {
+      id name description price estimatedDuration isActive createdAt updatedAt
+    }
+  }
+`;
+
+const CREATE_MUTATION = gql`
+  mutation CreateTreatment($input: CreateTreatmentInput!) {
+    createTreatment(input: $input) {
+      id name description price estimatedDuration isActive createdAt updatedAt
+    }
+  }
+`;
+
+const UPDATE_MUTATION = gql`
+  mutation UpdateTreatment($id: String!, $input: UpdateTreatmentInput!) {
+    updateTreatment(id: $id, input: $input) {
+      id name description price estimatedDuration isActive createdAt updatedAt
+    }
+  }
+`;
+
+const DEACTIVATE_MUTATION = gql`
+  mutation DeactivateTreatment($id: String!) {
+    deactivateTreatment(id: $id) {
+      id isActive
+    }
+  }
+`;
 
 // ─── Hook ───
 export function useTreatments() {
-  const [treatments, setTreatments] = useState<Treatment[]>(MOCK);
-  const [loading, setLoading] = useState(false);
+  const { data, loading, error, refetch } = useQuery<any>(TREATMENTS_QUERY);
+  const [createMutation] = useMutation(CREATE_MUTATION);
+  const [updateMutation] = useMutation(UPDATE_MUTATION);
+  const [deactivateMutation] = useMutation(DEACTIVATE_MUTATION);
 
-  const search = useCallback((query: string) => {
-    setLoading(true);
-    setTimeout(() => {
-      const q = query.toLowerCase();
-      const filtered = MOCK.filter(
-        (t) => t.name.toLowerCase().includes(q) || t.description.toLowerCase().includes(q),
-      );
-      setTreatments(filtered);
-      setLoading(false);
-    }, 200);
-  }, []);
+  const treatments: Treatment[] = data?.treatments || [];
 
-  const create = useCallback((input: TreatmentInput) => {
-    const novo: Treatment = {
-      id: String(Date.now()),
-      ...input,
-      isActive: true,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-    setTreatments((prev) => [novo, ...prev]);
-  }, []);
+  const search = (query: string) => {
+    refetch({ search: query || undefined });
+  };
 
-  const update = useCallback((id: string, input: Partial<TreatmentInput>) => {
-    setTreatments((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, ...input, updatedAt: new Date().toISOString() } : t)),
-    );
-  }, []);
+  const create = (input: TreatmentInput) => {
+    createMutation({ variables: { input } }).then(() => refetch());
+  };
 
-  const deactivate = useCallback((id: string) => {
-    setTreatments((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, isActive: false } : t)),
-    );
-  }, []);
+  const update = (id: string, input: Partial<TreatmentInput>) => {
+    updateMutation({ variables: { id, input } }).then(() => refetch());
+  };
 
-  return { treatments, loading, search, create, update, deactivate };
+  const deactivate = (id: string) => {
+    deactivateMutation({ variables: { id } }).then(() => refetch());
+  };
+
+  return { treatments, loading, error: error?.message || null, search, create, update, deactivate };
 }
