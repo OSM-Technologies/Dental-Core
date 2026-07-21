@@ -1,6 +1,13 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ConflictException,
+} from '@nestjs/common';
 import { PrismaService } from '../infrastructure/database/prisma/prisma.service';
-import { CreateTreatmentInput, UpdateTreatmentInput } from './dto/treatment.input';
+import {
+  CreateTreatmentInput,
+  UpdateTreatmentInput,
+} from './dto/treatment.input';
 import { TreatmentPayload } from './dto/treatment.payload';
 
 @Injectable()
@@ -28,17 +35,28 @@ export class TreatmentCatalogService {
   }
 
   async create(input: CreateTreatmentInput): Promise<TreatmentPayload> {
-    const existing = await this.prisma.treatment.findUnique({ where: { name: input.name } });
-    if (existing) throw new ConflictException('A treatment with this name already exists');
+    const existing = await this.prisma.treatment.findUnique({
+      where: { name: input.name },
+    });
+    if (existing)
+      throw new ConflictException('A treatment with this name already exists');
     return this.prisma.treatment.create({ data: input });
   }
 
-  async update(id: string, input: UpdateTreatmentInput): Promise<TreatmentPayload> {
+  async update(
+    id: string,
+    input: UpdateTreatmentInput,
+  ): Promise<TreatmentPayload> {
     const treatment = await this.prisma.treatment.findUnique({ where: { id } });
     if (!treatment) throw new NotFoundException('Treatment not found');
     if (input.name && input.name !== treatment.name) {
-      const dup = await this.prisma.treatment.findUnique({ where: { name: input.name } });
-      if (dup) throw new ConflictException('A treatment with this name already exists');
+      const dup = await this.prisma.treatment.findUnique({
+        where: { name: input.name },
+      });
+      if (dup)
+        throw new ConflictException(
+          'A treatment with this name already exists',
+        );
     }
     return this.prisma.treatment.update({ where: { id }, data: input });
   }
@@ -46,6 +64,9 @@ export class TreatmentCatalogService {
   async deactivate(id: string): Promise<TreatmentPayload> {
     const treatment = await this.prisma.treatment.findUnique({ where: { id } });
     if (!treatment) throw new NotFoundException('Treatment not found');
-    return this.prisma.treatment.update({ where: { id }, data: { isActive: false } });
+    return this.prisma.treatment.update({
+      where: { id },
+      data: { isActive: false },
+    });
   }
 }

@@ -27,20 +27,6 @@ export const UPDATE_HOURS_MUTATION = gql`
   }
 `;
 
-export const ADD_STAFF_MUTATION = gql`
-  mutation AddStaffMember($input: AddStaffInput!) {
-    addStaffMember(input: $input) {
-      id role isActive userId userName userEmail
-    }
-  }
-`;
-
-export const REMOVE_STAFF_MUTATION = gql`
-  mutation RemoveStaffMember($id: String!) {
-    removeStaffMember(id: $id)
-  }
-`;
-
 export const UPDATE_PREFERENCES_MUTATION = gql`
   mutation UpdateAppPreferences($input: AppPreferencesInput!) {
     updateAppPreferences(input: $input) {

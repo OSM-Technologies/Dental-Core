@@ -1,7 +1,11 @@
 import { Resolver, Query, Mutation, Args } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { StaffService } from './staff.service';
-import { CreateStaffInput, UpdateStaffInput, StaffStatus } from './dto/staff.input';
+import {
+  CreateStaffInput,
+  UpdateStaffInput,
+  StaffStatus,
+} from './dto/staff.input';
 import { StaffPayload } from './dto/staff.payload';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
@@ -25,7 +29,9 @@ export class StaffResolver {
   }
 
   @Mutation(() => StaffPayload)
-  createStaffMember(@Args('input') input: CreateStaffInput): Promise<StaffPayload> {
+  createStaffMember(
+    @Args('input') input: CreateStaffInput,
+  ): Promise<StaffPayload> {
     return this.service.create(input);
   }
 

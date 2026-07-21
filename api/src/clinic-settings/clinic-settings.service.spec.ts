@@ -1,10 +1,19 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ClinicSettingsService } from './clinic-settings.service';
 import { PrismaService } from '../infrastructure/database/prisma/prisma.service';
+import { ConfigService } from '../config/config.service';
 
 jest.mock('../infrastructure/database/prisma/prisma.service', () => ({
   PrismaService: jest.fn(),
 }));
+
+const mockConfigService = {
+  get: jest.fn((key: string) => {
+    if (key === 'clinic')
+      return { defaultTimezone: 'America/Mexico_City', defaultName: 'DentalCore Clinic' };
+    return {};
+  }),
+};
 
 const mockClinic = {
   id: 'clinic-1',
@@ -79,6 +88,7 @@ describe('ClinicSettingsService', () => {
       providers: [
         ClinicSettingsService,
         { provide: PrismaService, useValue: mockPrisma },
+        { provide: ConfigService, useValue: mockConfigService },
       ],
     }).compile();
     service = module.get(ClinicSettingsService);
@@ -189,6 +199,66 @@ describe('ClinicSettingsService', () => {
       });
       expect(result.smsEnabled).toBe(true);
       expect(result.theme).toBe('dark');
+    });
+
+    it('throws if no clinic exists', async () => {
+      mockPrisma.clinic.findFirst.mockResolvedValue(null);
+      await expect(
+        service.updateAppPreferences({ theme: 'dark' }),
+      ).rejects.toThrow('Clinic not configured');
+    });
+  });
+
+  describe('removeStaffMember', () => {
+    it('deletes staff member from clinic settings', async () => {
+      mockPrisma.staffMember.delete.mockResolvedValue({});
+      const result = await service.removeStaffMember('s1');
+      expect(result).toBe(true);
+      expect(mockPrisma.staffMember.delete).toHaveBeenCalledWith({
+        where: { id: 's1' },
+      });
+    });
+  });
+
+  describe('deactivateClinic', () => {
+    it('throws if clinic not configured', async () => {
+      mockPrisma.clinic.findFirst.mockResolvedValue(null);
+      await expect(service.deactivateClinic()).rejects.toThrow(
+        'Clinic not configured',
+      );
+    });
+  });
+
+  describe('addStaffMember edge cases', () => {
+    it('throws if clinic not configured', async () => {
+      mockPrisma.clinic.findFirst.mockResolvedValue(null);
+      await expect(
+        service.addStaffMember({ userId: 'u2', role: 'HYGIENIST' }),
+      ).rejects.toThrow('Clinic not configured');
+    });
+  });
+
+  describe('updateBusinessHours edge cases', () => {
+    it('throws if clinic not configured', async () => {
+      mockPrisma.clinic.findFirst.mockResolvedValue(null);
+      await expect(
+        service.updateBusinessHours([
+          {
+            dayOfWeek: 1,
+            openTime: '09:00',
+            closeTime: '17:00',
+            isClosed: false,
+          },
+        ]),
+      ).rejects.toThrow('Clinic not configured');
+    });
+
+    it('handles empty hours array', async () => {
+      mockPrisma.clinic.findFirst.mockResolvedValue(mockClinic);
+      mockPrisma.businessHours.findMany.mockResolvedValue([]);
+      const result = await service.updateBusinessHours([]);
+      expect(result).toHaveLength(0);
+      expect(mockPrisma.businessHours.deleteMany).toHaveBeenCalled();
     });
   });
 });

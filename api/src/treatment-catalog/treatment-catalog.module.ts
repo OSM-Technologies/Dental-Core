@@ -1,12 +1,11 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { AuthModule } from '../auth/auth.module';
 import { DatabaseModule } from '../infrastructure/database/database.module';
 import { TreatmentCatalogResolver } from './treatment-catalog.resolver';
 import { TreatmentCatalogService } from './treatment-catalog.service';
 
 @Module({
-  imports: [DatabaseModule, JwtModule.register({})],
+  imports: [DatabaseModule, AuthModule],
   providers: [TreatmentCatalogResolver, TreatmentCatalogService],
-  exports: [TreatmentCatalogService],
 })
 export class TreatmentCatalogModule {}

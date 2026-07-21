@@ -126,16 +126,13 @@ export function BusinessHoursCard({ hours, editing, onChange, onSave, loading }:
   );
 }
 
-export function StaffManagementCard({ staff, onAdd, onRemove }: {
+export function StaffManagementCard({ staff }: {
   staff: { id: string; role: string; isActive: boolean; userName: string; userEmail: string }[];
-  onAdd?: () => void;
-  onRemove?: (id: string) => void;
 }) {
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
+      <CardHeader>
         <CardTitle>Staff Management</CardTitle>
-        <Button variant="outline" className="text-xs h-7 px-2" onClick={onAdd}>Add Member</Button>
       </CardHeader>
       <CardContent className="space-y-2">
         {staff.map((s) => (
@@ -144,14 +141,9 @@ export function StaffManagementCard({ staff, onAdd, onRemove }: {
               <div className="font-medium">{s.userName}</div>
               <div className="text-xs text-[rgba(29,43,46,0.70)]">{s.role}</div>
             </div>
-            <div className="flex items-center gap-2">
-              <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${s.isActive ? 'bg-[#E6F5F3] text-[#4DB6AC]' : 'bg-gray-100 text-gray-400'}`}>
-                {s.isActive ? 'ACTIVE' : 'INACTIVE'}
-              </span>
-              {onRemove && (
-                <button onClick={() => onRemove(s.id)} className="text-xs text-red-500 hover:text-red-700">Remove</button>
-              )}
-            </div>
+            <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${s.isActive ? 'bg-[#E6F5F3] text-[#4DB6AC]' : 'bg-gray-100 text-gray-400'}`}>
+              {s.isActive ? 'ACTIVE' : 'INACTIVE'}
+            </span>
           </div>
         ))}
         {staff.length === 0 && <p className="text-sm text-[rgba(29,43,46,0.70)] text-center py-4">No staff members</p>}

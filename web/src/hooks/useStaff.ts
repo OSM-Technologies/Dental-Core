@@ -23,9 +23,3 @@ export const UPDATE_STAFF_MUTATION = gql`
     }
   }
 `;
-
-export const REMOVE_STAFF_MUTATION = gql`
-  mutation RemoveStaffMember($id: String!) {
-    removeStaffMember(id: $id)
-  }
-`;

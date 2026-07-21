@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../infrastructure/database/prisma/prisma.service';
+import { ConfigService } from '../config/config.service';
 import {
   UpdateClinicInput,
   UpdateHoursInput,
@@ -50,7 +51,17 @@ interface ClinicRecord {
 
 @Injectable()
 export class ClinicSettingsService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly defaultTimezone: string;
+  private readonly defaultName: string;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly configService: ConfigService,
+  ) {
+    const clinic = this.configService.get('clinic');
+    this.defaultTimezone = clinic.defaultTimezone;
+    this.defaultName = clinic.defaultName;
+  }
 
   async getClinic(): Promise<ClinicPayload> {
     const clinic = await this.prisma.clinic.findFirst({
@@ -75,7 +86,7 @@ export class ClinicSettingsService {
           },
         })
       : await this.prisma.clinic.create({
-          data: { name: input.name || 'DentalCore Clinic', ...input },
+          data: { name: input.name || this.defaultName, ...input },
           include: {
             businessHours: true,
             staffMembers: { include: { user: true } },
@@ -178,7 +189,7 @@ export class ClinicSettingsService {
       email: c.email ?? undefined,
       website: c.website ?? undefined,
       logoUrl: c.logoUrl ?? undefined,
-      timezone: c.timezone ?? 'America/Mexico_City',
+      timezone: c.timezone ?? this.defaultTimezone,
       smsEnabled: c.smsEnabled,
       autoSyncEnabled: c.autoSyncEnabled,
       theme: c.theme,

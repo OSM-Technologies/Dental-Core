@@ -63,19 +63,25 @@ export function useTreatments() {
   const treatments: Treatment[] = data?.treatments || [];
 
   const search = (query: string) => {
-    refetch({ search: query || undefined });
+    refetch({ search: query || undefined }).catch(() => {});
   };
 
   const create = (input: TreatmentInput) => {
-    createMutation({ variables: { input } }).then(() => refetch());
+    createMutation({ variables: { input } })
+      .then(() => refetch())
+      .catch(() => {});
   };
 
   const update = (id: string, input: Partial<TreatmentInput>) => {
-    updateMutation({ variables: { id, input } }).then(() => refetch());
+    updateMutation({ variables: { id, input } })
+      .then(() => refetch())
+      .catch(() => {});
   };
 
   const deactivate = (id: string) => {
-    deactivateMutation({ variables: { id } }).then(() => refetch());
+    deactivateMutation({ variables: { id } })
+      .then(() => refetch())
+      .catch(() => {});
   };
 
   return { treatments, loading: loading || creating || updating, error: error?.message || null, search, create, update, deactivate };

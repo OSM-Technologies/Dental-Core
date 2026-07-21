@@ -43,7 +43,7 @@ interface ClinicSettings {
   email: string | null;
   website: string | null;
   logoUrl: string | null;
-  timezone: string | null;
+  timezone: string;
   smsEnabled: boolean;
   autoSyncEnabled: boolean;
   theme: string;

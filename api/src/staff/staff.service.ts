@@ -1,16 +1,32 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ConflictException,
+} from '@nestjs/common';
 import { PrismaService } from '../infrastructure/database/prisma/prisma.service';
-import { CreateStaffInput, UpdateStaffInput, StaffStatus } from './dto/staff.input';
+import {
+  CreateStaffInput,
+  UpdateStaffInput,
+  StaffStatus,
+} from './dto/staff.input';
 import { StaffPayload } from './dto/staff.payload';
+import type { StaffMember, User } from '../generated/prisma/client';
+
+type StaffWithUser = StaffMember & { user: User };
 
 @Injectable()
 export class StaffService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll(filters?: { status?: string; role?: string; search?: string }): Promise<StaffPayload[]> {
-    const where: any = {};
+  async findAll(filters?: {
+    status?: string;
+    role?: string;
+    search?: string;
+  }): Promise<StaffPayload[]> {
+    const where: Record<string, unknown> = {};
     if (filters?.status) where.status = filters.status;
-    if (filters?.role) where.role = { contains: filters.role, mode: 'insensitive' };
+    if (filters?.role)
+      where.role = { contains: filters.role, mode: 'insensitive' };
     if (filters?.search) {
       where.user = {
         OR: [
@@ -38,7 +54,9 @@ export class StaffService {
   }
 
   async create(input: CreateStaffInput): Promise<StaffPayload> {
-    const existing = await this.prisma.staffMember.findUnique({ where: { userId: input.userId } });
+    const existing = await this.prisma.staffMember.findUnique({
+      where: { userId: input.userId },
+    });
     if (existing) throw new ConflictException('User is already a staff member');
 
     const clinic = await this.prisma.clinic.findFirst();
@@ -60,7 +78,7 @@ export class StaffService {
     const member = await this.prisma.staffMember.findUnique({ where: { id } });
     if (!member) throw new NotFoundException('Staff member not found');
 
-    const data: any = {};
+    const data: Record<string, unknown> = {};
     if (input.role) data.role = input.role;
     if (input.specialty !== undefined) data.specialty = input.specialty;
     if (input.status) {
@@ -84,14 +102,14 @@ export class StaffService {
     return true;
   }
 
-  private map(m: any): StaffPayload {
+  private map(m: StaffWithUser): StaffPayload {
     return {
       id: m.id,
       userId: m.userId,
       userName: m.user ? `${m.user.firstName} ${m.user.lastName}` : '',
       userEmail: m.user?.email || '',
       role: m.role,
-      specialty: m.specialty,
+      specialty: m.specialty ?? undefined,
       status: m.status,
       isActive: m.isActive,
       createdAt: m.createdAt,

@@ -1,5 +1,13 @@
 import { InputType, Field, Float, Int } from '@nestjs/graphql';
-import { IsString, IsNumber, IsInt, IsPositive, MinLength, Min, IsOptional } from 'class-validator';
+import {
+  IsString,
+  IsNumber,
+  IsInt,
+  IsPositive,
+  MinLength,
+  Min,
+  IsOptional,
+} from 'class-validator';
 
 @InputType()
 export class CreateTreatmentInput {

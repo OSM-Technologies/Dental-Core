@@ -1,7 +1,15 @@
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 
+function getUserFromStorage() {
+  try {
+    return JSON.parse(localStorage.getItem('user') || '{}');
+  } catch {
+    return {};
+  }
+}
+
 export default function Dashboard() {
-  const user = JSON.parse(localStorage.getItem('user') || '{}');
+  const user = getUserFromStorage();
 
   return (
     <div className="flex min-h-svh items-center justify-center bg-[#F5F7F8] p-4">

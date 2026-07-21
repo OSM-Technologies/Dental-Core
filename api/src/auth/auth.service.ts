@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import type { JwtSignOptions } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../infrastructure/database/prisma/prisma.service';
+import { ConfigService } from '../config/config.service';
 import { LoginInput, RefreshInput } from './dto/auth.input';
 import { AuthPayload } from './dto/auth.payload';
 
@@ -31,10 +32,28 @@ interface UserWithPermissions {
 
 @Injectable()
 export class AuthService {
+  private readonly jwtAccessSecret: string;
+  private readonly jwtRefreshSecret: string;
+  private readonly jwtAccessExpires: string;
+  private readonly jwtRefreshExpires: string;
+  private readonly maxLoginAttempts: number;
+  private readonly lockoutDurationMs: number;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
-  ) {}
+    private readonly configService: ConfigService,
+  ) {
+    const jwt = this.configService.get('jwt');
+    this.jwtAccessSecret = jwt.accessSecret;
+    this.jwtRefreshSecret = jwt.refreshSecret;
+    this.jwtAccessExpires = jwt.accessExpires;
+    this.jwtRefreshExpires = jwt.refreshExpires;
+
+    const security = this.configService.get('security');
+    this.maxLoginAttempts = security.maxLoginAttempts;
+    this.lockoutDurationMs = security.lockoutDurationMinutes * 60 * 1000;
+  }
 
   async login(input: LoginInput): Promise<AuthPayload> {
     const user = await this.prisma.user.findUnique({
@@ -52,16 +71,13 @@ export class AuthService {
       },
     });
 
-    // Prevent user enumeration — same message for all failures
     if (!user?.credential)
       throw new UnauthorizedException('Invalid credentials');
 
-    // Check lockout before anything else
     if (user.lockedUntil && user.lockedUntil > new Date()) {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    // Unified message — don't leak account status
     if (user.status !== 'ACTIVE')
       throw new UnauthorizedException('Invalid credentials');
 
@@ -74,9 +90,8 @@ export class AuthService {
         where: { id: user.id },
         data: {
           failedLoginCount: { increment: 1 },
-          // Lock after 5 failed attempts for 15 minutes
-          ...(user.failedLoginCount >= 4
-            ? { lockedUntil: new Date(Date.now() + 15 * 60 * 1000) }
+          ...(user.failedLoginCount >= this.maxLoginAttempts - 1
+            ? { lockedUntil: new Date(Date.now() + this.lockoutDurationMs) }
             : {}),
         },
       });
@@ -106,7 +121,7 @@ export class AuthService {
     let payload: { sub: string; type: string };
     try {
       payload = await this.jwtService.verifyAsync(input.refreshToken, {
-        secret: process.env.JWT_REFRESH_SECRET,
+        secret: this.jwtRefreshSecret,
       });
     } catch {
       throw new UnauthorizedException('Invalid refresh token');
@@ -120,7 +135,6 @@ export class AuthService {
     });
     if (!session) throw new UnauthorizedException('Session revoked');
 
-    // Check session expiration
     if (session.expiresAt < new Date()) {
       await this.prisma.session.update({
         where: { id: session.id },
@@ -141,7 +155,6 @@ export class AuthService {
       throw new UnauthorizedException('Token mismatch — session revoked');
     }
 
-    // Revoke old session (rotation)
     await this.prisma.session.update({
       where: { id: session.id },
       data: { status: 'REVOKED', revokedAt: new Date() },
@@ -183,8 +196,6 @@ export class AuthService {
     return true;
   }
 
-  // ─── private ───
-
   private async generateTokens(
     userId: string,
     email: string,
@@ -194,21 +205,18 @@ export class AuthService {
     const payload = { sub: userId, email, roles, permissions };
 
     const accessToken = await this.jwtService.signAsync(payload, {
-      secret: process.env.JWT_ACCESS_SECRET,
-      expiresIn: process.env.JWT_ACCESS_EXPIRES || '15m',
+      secret: this.jwtAccessSecret,
+      expiresIn: this.jwtAccessExpires,
     } as JwtSignOptions);
 
     const refreshPayload = { sub: userId, type: 'refresh' };
     const refreshToken = await this.jwtService.signAsync(refreshPayload, {
-      secret: process.env.JWT_REFRESH_SECRET,
-      expiresIn: process.env.JWT_REFRESH_EXPIRES || '7d',
+      secret: this.jwtRefreshSecret,
+      expiresIn: this.jwtRefreshExpires,
     } as JwtSignOptions);
 
-    // Consistent bcrypt rounds (12)
     const refreshHash = await bcrypt.hash(refreshToken, 12);
-
-    // Session expiry matches JWT_REFRESH_EXPIRES
-    const ttlMs = this.parseDuration(process.env.JWT_REFRESH_EXPIRES || '7d');
+    const ttlMs = this.parseDuration(this.jwtRefreshExpires);
 
     await this.prisma.session.create({
       data: {
@@ -280,10 +288,9 @@ export class AuthService {
     return { roles, perms: [...effective] };
   }
 
-  // Parse duration strings like "15m", "7d", "2h" to milliseconds
   private parseDuration(duration: string): number {
     const match = duration.match(/^(\d+)([smhd])$/);
-    if (!match) return 7 * 24 * 60 * 60 * 1000; // default 7d
+    if (!match) return 7 * 24 * 60 * 60 * 1000;
 
     const value = parseInt(match[1], 10);
     const unit = match[2];

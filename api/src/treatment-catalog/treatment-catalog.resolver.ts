@@ -1,7 +1,10 @@
 import { Resolver, Query, Mutation, Args } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { TreatmentCatalogService } from './treatment-catalog.service';
-import { CreateTreatmentInput, UpdateTreatmentInput } from './dto/treatment.input';
+import {
+  CreateTreatmentInput,
+  UpdateTreatmentInput,
+} from './dto/treatment.input';
 import { TreatmentPayload } from './dto/treatment.payload';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
@@ -11,7 +14,9 @@ export class TreatmentCatalogResolver {
   constructor(private readonly service: TreatmentCatalogService) {}
 
   @Query(() => [TreatmentPayload])
-  treatments(@Args('search', { nullable: true, type: () => String }) search?: string): Promise<TreatmentPayload[]> {
+  treatments(
+    @Args('search', { nullable: true, type: () => String }) search?: string,
+  ): Promise<TreatmentPayload[]> {
     return this.service.findAll(search);
   }
 
@@ -21,7 +26,9 @@ export class TreatmentCatalogResolver {
   }
 
   @Mutation(() => TreatmentPayload)
-  createTreatment(@Args('input') input: CreateTreatmentInput): Promise<TreatmentPayload> {
+  createTreatment(
+    @Args('input') input: CreateTreatmentInput,
+  ): Promise<TreatmentPayload> {
     return this.service.create(input);
   }
 
