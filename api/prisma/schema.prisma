@@ -87,6 +87,8 @@ model User {
   assignedUserRoles      UserRole[]       @relation("UserRoleAssignedBy")
   assignedUserPermissions UserPermission[] @relation("UserPermissionAssignedBy")
 
+  staffMembers StaffMember[]
+
   @@index([status])
   @@index([deletedAt])
   @@map("users")
@@ -290,4 +292,63 @@ model AuditLog {
   @@index([createdAt])
   @@index([resourceType, resourceId])
   @@map("audit_logs")
+}
+
+// ═══════════════════════════════════════════
+// CLINIC SETTINGS
+// ═══════════════════════════════════════════
+
+model Clinic {
+  id      String @id @default(uuid()) @db.Uuid
+  name    String
+  address String?
+  city    String?
+  state   String?
+  zipCode String?
+  phone   String?
+  email   String?
+  website String?
+  logoUrl String?
+
+  timezone String @default("America/Mexico_City")
+
+  smsEnabled      Boolean @default(false)
+  autoSyncEnabled Boolean @default(false)
+  theme           String  @default("light")
+  isActive        Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  businessHours BusinessHours[]
+  staffMembers  StaffMember[]
+
+  @@map("clinics")
+}
+
+model BusinessHours {
+  id        String  @id @default(uuid()) @db.Uuid
+  clinicId  String  @db.Uuid
+  dayOfWeek Int
+  openTime  String
+  closeTime String
+  isClosed  Boolean @default(false)
+
+  clinic Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  @@unique([clinicId, dayOfWeek])
+  @@map("business_hours")
+}
+
+model StaffMember {
+  id       String  @id @default(uuid()) @db.Uuid
+  clinicId String  @db.Uuid
+  userId   String  @db.Uuid
+  role     String
+  isActive Boolean @default(true)
+
+  clinic Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@map("staff_members")
 }
