@@ -1,9 +1,33 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import type { JwtSignOptions } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../infrastructure/database/prisma/prisma.service';
 import { LoginInput, RefreshInput } from './dto/auth.input';
 import { AuthPayload } from './dto/auth.payload';
+
+interface UserRoleEntry {
+  role: {
+    code: string;
+    isActive: boolean;
+    rolePermissions: Array<{ permission: { code: string } }>;
+  };
+  expiresAt: Date | null;
+}
+
+interface UserPermissionEntry {
+  allowed: boolean;
+  permission: { code: string };
+}
+
+interface UserWithPermissions {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  userRoles: UserRoleEntry[];
+  directPermissions: UserPermissionEntry[];
+}
 
 @Injectable()
 export class AuthService {
@@ -172,13 +196,13 @@ export class AuthService {
     const accessToken = await this.jwtService.signAsync(payload, {
       secret: process.env.JWT_ACCESS_SECRET,
       expiresIn: process.env.JWT_ACCESS_EXPIRES || '15m',
-    } as any);
+    } as JwtSignOptions);
 
     const refreshPayload = { sub: userId, type: 'refresh' };
     const refreshToken = await this.jwtService.signAsync(refreshPayload, {
       secret: process.env.JWT_REFRESH_SECRET,
       expiresIn: process.env.JWT_REFRESH_EXPIRES || '7d',
-    } as any);
+    } as JwtSignOptions);
 
     // Consistent bcrypt rounds (12)
     const refreshHash = await bcrypt.hash(refreshToken, 12);
@@ -199,7 +223,7 @@ export class AuthService {
 
   private buildPayload(
     tokens: { accessToken: string; refreshToken: string },
-    user: any,
+    user: UserWithPermissions,
     perms: { roles: string[]; perms: string[] },
   ): AuthPayload {
     return {
@@ -216,45 +240,44 @@ export class AuthService {
     };
   }
 
-  private computeEffectivePermissions(user: any): {
+  private computeEffectivePermissions(user: UserWithPermissions): {
     roles: string[];
     perms: string[];
   } {
-    // Filter out inactive roles and expired assignments
     const roles: string[] = user.userRoles
       .filter(
-        (ur: any) =>
+        (ur: UserRoleEntry) =>
           (!ur.expiresAt || ur.expiresAt > new Date()) && ur.role.isActive,
       )
-      .map((ur: any) => ur.role.code as string);
+      .map((ur: UserRoleEntry) => ur.role.code);
 
     const rolePerms = new Set(
       user.userRoles
         .filter(
-          (ur: any) =>
+          (ur: UserRoleEntry) =>
             (!ur.expiresAt || ur.expiresAt > new Date()) && ur.role.isActive,
         )
-        .flatMap((ur: any) =>
-          ur.role.rolePermissions.map((rp: any) => rp.permission.code),
+        .flatMap((ur: UserRoleEntry) =>
+          ur.role.rolePermissions.map((rp) => rp.permission.code),
         ),
     );
 
     const denied = new Set(
       user.directPermissions
-        .filter((up: any) => !up.allowed)
-        .map((up: any) => up.permission.code),
+        .filter((up: UserPermissionEntry) => !up.allowed)
+        .map((up: UserPermissionEntry) => up.permission.code),
     );
 
     const extra = new Set(
       user.directPermissions
-        .filter((up: any) => up.allowed)
-        .map((up: any) => up.permission.code),
+        .filter((up: UserPermissionEntry) => up.allowed)
+        .map((up: UserPermissionEntry) => up.permission.code),
     );
 
     const effective = new Set([...rolePerms, ...extra]);
     for (const d of denied) effective.delete(d);
 
-    return { roles, perms: [...effective] as string[] };
+    return { roles, perms: [...effective] };
   }
 
   // Parse duration strings like "15m", "7d", "2h" to milliseconds

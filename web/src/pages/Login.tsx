@@ -70,7 +70,7 @@ export default function Login() {
   };
 
   return (
-    <div className="flex min-h-svh items-center justify-center bg-gray-50 p-4">
+    <div className="flex min-h-svh items-center justify-center bg-white p-4">
       <Card className="w-full max-w-lg">
         <CardHeader>
           <div className="mx-auto mb-2 flex items-center justify-center">

@@ -6,7 +6,47 @@ import {
   AddStaffInput,
   AppPreferencesInput,
 } from './dto/clinic.input';
-import { ClinicPayload, BusinessHoursPayload, StaffMemberPayload } from './dto/clinic.payload';
+import {
+  ClinicPayload,
+  BusinessHoursPayload,
+  StaffMemberPayload,
+} from './dto/clinic.payload';
+
+interface BusinessHoursRecord {
+  id: string;
+  dayOfWeek: number;
+  openTime: string;
+  closeTime: string;
+  isClosed: boolean;
+}
+
+interface StaffMemberRecord {
+  id: string;
+  role: string;
+  isActive: boolean;
+  userId: string;
+  user: { firstName: string; lastName: string; email: string } | null;
+}
+
+interface ClinicRecord {
+  id: string;
+  name: string;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  zipCode: string | null;
+  phone: string | null;
+  email: string | null;
+  website: string | null;
+  logoUrl: string | null;
+  timezone: string | null;
+  smsEnabled: boolean;
+  autoSyncEnabled: boolean;
+  theme: string;
+  isActive: boolean;
+  businessHours: BusinessHoursRecord[];
+  staffMembers: StaffMemberRecord[];
+}
 
 @Injectable()
 export class ClinicSettingsService {
@@ -14,34 +54,45 @@ export class ClinicSettingsService {
 
   async getClinic(): Promise<ClinicPayload> {
     const clinic = await this.prisma.clinic.findFirst({
-      include: { businessHours: true, staffMembers: { include: { user: true } } },
+      include: {
+        businessHours: true,
+        staffMembers: { include: { user: true } },
+      },
     });
     if (!clinic) throw new NotFoundException('Clinic not configured');
     return this.mapClinic(clinic);
   }
 
   async updateClinic(input: UpdateClinicInput): Promise<ClinicPayload> {
-    let clinic = await this.prisma.clinic.findFirst();
-    if (!clinic) {
-      clinic = await this.prisma.clinic.create({
-        data: { name: input.name || 'DentalCore Clinic', ...input },
-        include: { businessHours: true, staffMembers: { include: { user: true } } },
-      });
-    } else {
-      clinic = await this.prisma.clinic.update({
-        where: { id: clinic.id },
-        data: input,
-        include: { businessHours: true, staffMembers: { include: { user: true } } },
-      });
-    }
+    const existing = await this.prisma.clinic.findFirst();
+    const clinic = existing
+      ? await this.prisma.clinic.update({
+          where: { id: existing.id },
+          data: input,
+          include: {
+            businessHours: true,
+            staffMembers: { include: { user: true } },
+          },
+        })
+      : await this.prisma.clinic.create({
+          data: { name: input.name || 'DentalCore Clinic', ...input },
+          include: {
+            businessHours: true,
+            staffMembers: { include: { user: true } },
+          },
+        });
     return this.mapClinic(clinic);
   }
 
-  async updateBusinessHours(input: UpdateHoursInput[]): Promise<BusinessHoursPayload[]> {
+  async updateBusinessHours(
+    input: UpdateHoursInput[],
+  ): Promise<BusinessHoursPayload[]> {
     const clinic = await this.prisma.clinic.findFirst();
     if (!clinic) throw new NotFoundException('Clinic not configured');
 
-    await this.prisma.businessHours.deleteMany({ where: { clinicId: clinic.id } });
+    await this.prisma.businessHours.deleteMany({
+      where: { clinicId: clinic.id },
+    });
     await this.prisma.businessHours.createMany({
       data: input.map((h) => ({ ...h, clinicId: clinic.id })),
     });
@@ -83,14 +134,19 @@ export class ClinicSettingsService {
     return true;
   }
 
-  async updateAppPreferences(input: AppPreferencesInput): Promise<ClinicPayload> {
+  async updateAppPreferences(
+    input: AppPreferencesInput,
+  ): Promise<ClinicPayload> {
     const clinic = await this.prisma.clinic.findFirst();
     if (!clinic) throw new NotFoundException('Clinic not configured');
 
     const updated = await this.prisma.clinic.update({
       where: { id: clinic.id },
       data: input,
-      include: { businessHours: true, staffMembers: { include: { user: true } } },
+      include: {
+        businessHours: true,
+        staffMembers: { include: { user: true } },
+      },
     });
     return this.mapClinic(updated);
   }
@@ -102,36 +158,39 @@ export class ClinicSettingsService {
     const updated = await this.prisma.clinic.update({
       where: { id: clinic.id },
       data: { isActive: false },
-      include: { businessHours: true, staffMembers: { include: { user: true } } },
+      include: {
+        businessHours: true,
+        staffMembers: { include: { user: true } },
+      },
     });
     return this.mapClinic(updated);
   }
 
-  private mapClinic(c: any): ClinicPayload {
+  private mapClinic(c: ClinicRecord): ClinicPayload {
     return {
       id: c.id,
       name: c.name,
-      address: c.address,
-      city: c.city,
-      state: c.state,
-      zipCode: c.zipCode,
-      phone: c.phone,
-      email: c.email,
-      website: c.website,
-      logoUrl: c.logoUrl,
-      timezone: c.timezone,
+      address: c.address ?? undefined,
+      city: c.city ?? undefined,
+      state: c.state ?? undefined,
+      zipCode: c.zipCode ?? undefined,
+      phone: c.phone ?? undefined,
+      email: c.email ?? undefined,
+      website: c.website ?? undefined,
+      logoUrl: c.logoUrl ?? undefined,
+      timezone: c.timezone ?? 'America/Mexico_City',
       smsEnabled: c.smsEnabled,
       autoSyncEnabled: c.autoSyncEnabled,
       theme: c.theme,
       isActive: c.isActive,
-      businessHours: (c.businessHours || []).map((h: any) => ({
+      businessHours: (c.businessHours || []).map((h: BusinessHoursRecord) => ({
         id: h.id,
         dayOfWeek: h.dayOfWeek,
         openTime: h.openTime,
         closeTime: h.closeTime,
         isClosed: h.isClosed,
       })),
-      staffMembers: (c.staffMembers || []).map((s: any) => ({
+      staffMembers: (c.staffMembers || []).map((s: StaffMemberRecord) => ({
         id: s.id,
         role: s.role,
         isActive: s.isActive,

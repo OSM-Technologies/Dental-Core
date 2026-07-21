@@ -80,11 +80,11 @@ model User {
   passwordResetTokens PasswordResetToken[]
   auditLogs           AuditLog[]
 
-  createdById String? @db.Uuid
-  createdBy   User?   @relation("UserCreatedBy", fields: [createdById], references: [id])
-  createdUsers User[] @relation("UserCreatedBy")
+  createdById  String? @db.Uuid
+  createdBy    User?   @relation("UserCreatedBy", fields: [createdById], references: [id])
+  createdUsers User[]  @relation("UserCreatedBy")
 
-  assignedUserRoles      UserRole[]       @relation("UserRoleAssignedBy")
+  assignedUserRoles       UserRole[]       @relation("UserRoleAssignedBy")
   assignedUserPermissions UserPermission[] @relation("UserPermissionAssignedBy")
 
   staffMembers StaffMember[]
@@ -99,7 +99,7 @@ model Credential {
   userId       String @unique @db.Uuid
   passwordHash String
 
-  passwordChangedAt DateTime @default(now())
+  passwordChangedAt  DateTime @default(now())
   mustChangePassword Boolean  @default(false)
 
   createdAt DateTime @default(now())
@@ -179,8 +179,8 @@ model UserRole {
   userId String @db.Uuid
   roleId String @db.Uuid
 
-  assignedAt   DateTime @default(now())
-  assignedById String?  @db.Uuid
+  assignedAt   DateTime  @default(now())
+  assignedById String?   @db.Uuid
   expiresAt    DateTime?
 
   user       User  @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -217,8 +217,8 @@ model UserPermission {
 
   allowed Boolean @default(true)
 
-  assignedAt   DateTime @default(now())
-  assignedById String?  @db.Uuid
+  assignedAt   DateTime  @default(now())
+  assignedById String?   @db.Uuid
   expiresAt    DateTime?
 
   user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -256,7 +256,7 @@ model PasswordResetToken {
 
   userId String @db.Uuid
 
-  tokenHash String @unique
+  tokenHash String    @unique
   expiresAt DateTime
   usedAt    DateTime?
 
@@ -272,7 +272,7 @@ model PasswordResetToken {
 model AuditLog {
   id String @id @default(uuid()) @db.Uuid
 
-  userId String?    @db.Uuid
+  userId String?     @db.Uuid
   action AuditAction
 
   resourceType String?
@@ -299,7 +299,7 @@ model AuditLog {
 // ═══════════════════════════════════════════
 
 model Clinic {
-  id      String @id @default(uuid()) @db.Uuid
+  id      String  @id @default(uuid()) @db.Uuid
   name    String
   address String?
   city    String?

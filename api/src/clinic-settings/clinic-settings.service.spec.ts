@@ -23,8 +23,20 @@ const mockClinic = {
   theme: 'light',
   isActive: true,
   businessHours: [
-    { id: 'h1', dayOfWeek: 1, openTime: '08:00', closeTime: '18:00', isClosed: false },
-    { id: 'h7', dayOfWeek: 0, openTime: '00:00', closeTime: '00:00', isClosed: true },
+    {
+      id: 'h1',
+      dayOfWeek: 1,
+      openTime: '08:00',
+      closeTime: '18:00',
+      isClosed: false,
+    },
+    {
+      id: 'h7',
+      dayOfWeek: 0,
+      openTime: '00:00',
+      closeTime: '00:00',
+      isClosed: true,
+    },
   ],
   staffMembers: [
     {
@@ -32,7 +44,11 @@ const mockClinic = {
       role: 'CHIEF ADMINISTRATOR',
       isActive: true,
       userId: 'u1',
-      user: { firstName: 'Admin', lastName: 'DentalCore', email: 'admin@dentalcore.com' },
+      user: {
+        firstName: 'Admin',
+        lastName: 'DentalCore',
+        email: 'admin@dentalcore.com',
+      },
     },
   ],
 };
@@ -79,7 +95,9 @@ describe('ClinicSettingsService', () => {
 
     it('throws if no clinic configured', async () => {
       mockPrisma.clinic.findFirst.mockResolvedValue(null);
-      await expect(service.getClinic()).rejects.toThrow('Clinic not configured');
+      await expect(service.getClinic()).rejects.toThrow(
+        'Clinic not configured',
+      );
     });
   });
 
@@ -119,9 +137,16 @@ describe('ClinicSettingsService', () => {
         role: 'HYGIENIST',
         isActive: true,
         userId: 'u2',
-        user: { firstName: 'Elena', lastName: 'Rodriguez', email: 'elena@dc.com' },
+        user: {
+          firstName: 'Elena',
+          lastName: 'Rodriguez',
+          email: 'elena@dc.com',
+        },
       });
-      const result = await service.addStaffMember({ userId: 'u2', role: 'HYGIENIST' });
+      const result = await service.addStaffMember({
+        userId: 'u2',
+        role: 'HYGIENIST',
+      });
       expect(result.role).toBe('HYGIENIST');
       expect(result.userName).toBe('Elena Rodriguez');
     });
@@ -131,10 +156,21 @@ describe('ClinicSettingsService', () => {
     it('replaces all hours', async () => {
       mockPrisma.clinic.findFirst.mockResolvedValue(mockClinic);
       mockPrisma.businessHours.findMany.mockResolvedValue([
-        { id: 'h1', dayOfWeek: 1, openTime: '09:00', closeTime: '17:00', isClosed: false },
+        {
+          id: 'h1',
+          dayOfWeek: 1,
+          openTime: '09:00',
+          closeTime: '17:00',
+          isClosed: false,
+        },
       ]);
       const result = await service.updateBusinessHours([
-        { dayOfWeek: 1, openTime: '09:00', closeTime: '17:00', isClosed: false },
+        {
+          dayOfWeek: 1,
+          openTime: '09:00',
+          closeTime: '17:00',
+          isClosed: false,
+        },
       ]);
       expect(result).toHaveLength(1);
       expect(mockPrisma.businessHours.deleteMany).toHaveBeenCalled();
@@ -147,7 +183,10 @@ describe('ClinicSettingsService', () => {
       mockPrisma.clinic.findFirst.mockResolvedValue(mockClinic);
       const prefs = { ...mockClinic, smsEnabled: true, theme: 'dark' };
       mockPrisma.clinic.update.mockResolvedValue(prefs);
-      const result = await service.updateAppPreferences({ smsEnabled: true, theme: 'dark' });
+      const result = await service.updateAppPreferences({
+        smsEnabled: true,
+        theme: 'dark',
+      });
       expect(result.smsEnabled).toBe(true);
       expect(result.theme).toBe('dark');
     });

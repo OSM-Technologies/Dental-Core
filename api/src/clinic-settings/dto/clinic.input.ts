@@ -1,5 +1,13 @@
 import { InputType, Field, Int } from '@nestjs/graphql';
-import { IsString, IsOptional, IsBoolean, IsEmail, IsInt, Min, Max } from 'class-validator';
+import {
+  IsString,
+  IsOptional,
+  IsBoolean,
+  IsEmail,
+  IsInt,
+  Min,
+  Max,
+} from 'class-validator';
 
 @InputType()
 export class UpdateClinicInput {

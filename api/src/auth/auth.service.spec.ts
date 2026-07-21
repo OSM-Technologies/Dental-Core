@@ -375,14 +375,16 @@ describe('AuthService', () => {
     });
 
     it('excludes expired role assignments', () => {
-      const user = mockUser();
-      // Override to add expired role
-      (user as any).userRoles = [
-        {
-          role: user.userRoles[0].role,
-          expiresAt: new Date(Date.now() - 1000),
-        },
-      ];
+      const original = mockUser();
+      const user = {
+        ...original,
+        userRoles: [
+          {
+            role: original.userRoles[0].role,
+            expiresAt: new Date(Date.now() - 1000),
+          },
+        ],
+      };
       prisma.user.findUnique.mockResolvedValue(user);
       jwt.signAsync.mockResolvedValueOnce('AT').mockResolvedValueOnce('RT');
 

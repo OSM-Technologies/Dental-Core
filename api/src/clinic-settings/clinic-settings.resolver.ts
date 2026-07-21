@@ -32,21 +32,26 @@ export class ClinicSettingsResolver {
 
   @Mutation(() => ClinicPayload)
   @UseGuards(JwtAuthGuard)
-  updateClinicSettings(@Args('input') input: UpdateClinicInput): Promise<ClinicPayload> {
+  updateClinicSettings(
+    @Args('input') input: UpdateClinicInput,
+  ): Promise<ClinicPayload> {
     return this.service.updateClinic(input);
   }
 
   @Mutation(() => [BusinessHoursPayload])
   @UseGuards(JwtAuthGuard)
   updateBusinessHours(
-    @Args('input', { type: () => [UpdateHoursInput] }) input: UpdateHoursInput[],
+    @Args('input', { type: () => [UpdateHoursInput] })
+    input: UpdateHoursInput[],
   ): Promise<BusinessHoursPayload[]> {
     return this.service.updateBusinessHours(input);
   }
 
   @Mutation(() => StaffMemberPayload)
   @UseGuards(JwtAuthGuard)
-  addStaffMember(@Args('input') input: AddStaffInput): Promise<StaffMemberPayload> {
+  addStaffMember(
+    @Args('input') input: AddStaffInput,
+  ): Promise<StaffMemberPayload> {
     return this.service.addStaffMember(input);
   }
 
@@ -58,7 +63,9 @@ export class ClinicSettingsResolver {
 
   @Mutation(() => ClinicPayload)
   @UseGuards(JwtAuthGuard)
-  updateAppPreferences(@Args('input') input: AppPreferencesInput): Promise<ClinicPayload> {
+  updateAppPreferences(
+    @Args('input') input: AppPreferencesInput,
+  ): Promise<ClinicPayload> {
     return this.service.updateAppPreferences(input);
   }
 

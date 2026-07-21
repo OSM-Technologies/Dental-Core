@@ -6,125 +6,161 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* ═══ DentalCore Design System — Light-first ═══ */
 :root {
-  /* ═══ DentalCore Design System — Light-first ═══ */
-
-  /* 60% — Base surfaces */
-  --color-base: #FFFFFF;
-  --color-ink: #1D2B2E;
-  --color-ink-muted: rgba(29, 43, 46, 0.70);
-  --color-border: rgba(29, 43, 46, 0.16);
+  /* 60% — Base */
+  --dc-base: #FFFFFF;
+  --dc-ink: #1D2B2E;
+  --dc-ink-muted: rgba(29, 43, 46, 0.70);
+  --dc-border: rgba(29, 43, 46, 0.16);
 
   /* 30% — Secondary / navigation */
-  --color-secondary: #4DB6AC;
-  --surface-secondary: #E6F5F3;
+  --dc-secondary: #4DB6AC;
+  --dc-surface-secondary: #E6F5F3;
 
   /* 10% — Primary / actions */
-  --color-primary: #4FC3F7;
-  --surface-primary: #EAF8FE;
+  --dc-primary: #4FC3F7;
+  --dc-surface-primary: #EAF8FE;
+  --dc-focus-ring: rgba(79, 195, 247, 0.42);
 
-  --focus-ring: rgba(79, 195, 247, 0.42);
-  --radius: 0.75rem;
+  --dc-radius: 0.75rem;
 
   /* Typography */
-  --font-sans: 'Inter Variable', system-ui, sans-serif;
-  --font-heading: 'Manrope Variable', system-ui, sans-serif;
-  --font-mono: ui-monospace, Consolas, monospace;
+  --dc-font-sans: "Inter Variable", system-ui, sans-serif;
+  --dc-font-heading: "Manrope Variable", system-ui, sans-serif;
+  --dc-font-mono: ui-monospace, Consolas, monospace;
 
-  font: 16px/150% var(--font-sans);
+  font: 16px/1.5 var(--dc-font-sans);
   color-scheme: light;
-  color: var(--color-ink);
-  background: var(--color-base);
+  color: var(--dc-ink);
+  background: var(--dc-base);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-body {
+/* El canvas global siempre ocupa toda la ventana */
+html,
+body,
+#root {
+  width: 100%;
+  min-height: 100%;
   margin: 0;
-  background: var(--color-base);
-  color: var(--color-ink);
 }
 
+body {
+  background: var(--dc-base);
+  color: var(--dc-ink);
+}
+
+/* Nunca limitar #root: evita el cuadro central en cualquier pantalla */
 #root {
+  max-width: none;
+  min-height: 100svh;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--dc-base);
+}
+
+/* Úsalo dentro de las páginas para limitar solo el contenido, no el fondo */
+.page-content {
   width: 100%;
   max-width: 1126px;
   margin: 0 auto;
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
+  padding: 2rem;
 }
 
 /* ═══ Typography ═══ */
-h1, h2, h3 {
-  font-family: var(--font-heading);
+h1,
+h2,
+h3 {
+  font-family: var(--dc-font-heading);
   font-weight: 700;
-  color: var(--color-ink);
   line-height: 1.25;
+  color: var(--dc-ink);
 }
-h1 { font-size: 2rem; }       /* 32px */
-h2 { font-size: 1.5rem; }     /* 24px */
-h3 { font-size: 1.25rem; }    /* 20px */
+
+h1 {
+  font-size: 2rem;
+}
+
+h2 {
+  font-size: 1.5rem;
+}
+
+h3 {
+  font-size: 1.25rem;
+}
 
 /* ═══ shadcn theme mapping ═══ */
 @theme inline {
-  --font-sans: 'Inter Variable', sans-serif;
-  --font-heading: 'Manrope Variable', sans-serif;
+  --font-sans: var(--dc-font-sans);
+  --font-heading: var(--dc-font-heading);
+  --font-mono: var(--dc-font-mono);
 
-  --color-background: var(--color-base);
-  --color-foreground: var(--color-ink);
-  --color-card: var(--color-base);
-  --color-card-foreground: var(--color-ink);
-  --color-popover: var(--color-base);
-  --color-popover-foreground: var(--color-ink);
+  --color-background: var(--dc-base);
+  --color-foreground: var(--dc-ink);
 
-  --color-primary: var(--color-primary);
-  --color-primary-foreground: var(--color-ink);
-  --color-secondary: var(--color-secondary);
-  --color-secondary-foreground: var(--color-ink);
+  --color-card: var(--dc-base);
+  --color-card-foreground: var(--dc-ink);
 
-  --color-muted: var(--surface-secondary);
-  --color-muted-foreground: var(--color-ink-muted);
-  --color-accent: var(--color-secondary);
-  --color-accent-foreground: var(--color-ink);
+  --color-popover: var(--dc-base);
+  --color-popover-foreground: var(--dc-ink);
+
+  --color-primary: var(--dc-primary);
+  --color-primary-foreground: var(--dc-ink);
+
+  --color-secondary: var(--dc-secondary);
+  --color-secondary-foreground: var(--dc-ink);
+
+  --color-muted: var(--dc-surface-secondary);
+  --color-muted-foreground: var(--dc-ink-muted);
+
+  --color-accent: var(--dc-secondary);
+  --color-accent-foreground: var(--dc-ink);
 
   --color-destructive: oklch(0.577 0.245 27.325);
-  --color-border: var(--color-border);
-  --color-input: var(--color-base);
-  --color-ring: var(--focus-ring);
+  --color-border: var(--dc-border);
+  --color-input: var(--dc-base);
+  --color-ring: var(--dc-focus-ring);
 
-  --color-sidebar: var(--surface-secondary);
-  --color-sidebar-foreground: var(--color-ink);
-  --color-sidebar-primary: var(--color-primary);
-  --color-sidebar-primary-foreground: var(--color-ink);
-  --color-sidebar-accent: var(--color-secondary);
-  --color-sidebar-accent-foreground: var(--color-ink);
-  --color-sidebar-border: var(--color-border);
-  --color-sidebar-ring: var(--focus-ring);
+  --color-sidebar: var(--dc-surface-secondary);
+  --color-sidebar-foreground: var(--dc-ink);
+  --color-sidebar-primary: var(--dc-primary);
+  --color-sidebar-primary-foreground: var(--dc-ink);
+  --color-sidebar-accent: var(--dc-secondary);
+  --color-sidebar-accent-foreground: var(--dc-ink);
+  --color-sidebar-border: var(--dc-border);
+  --color-sidebar-ring: var(--dc-focus-ring);
 
-  --color-chart-1: var(--color-primary);
-  --color-chart-2: var(--color-secondary);
+  --color-chart-1: var(--dc-primary);
+  --color-chart-2: var(--dc-secondary);
   --color-chart-3: oklch(0.609 0.126 221.723);
   --color-chart-4: oklch(0.52 0.105 223.128);
   --color-chart-5: oklch(0.45 0.085 224.283);
 
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-sm: calc(var(--dc-radius) * 0.6);
+  --radius-md: calc(var(--dc-radius) * 0.8);
+  --radius-lg: var(--dc-radius);
+  --radius-xl: calc(var(--dc-radius) * 1.4);
 }
 
 @layer base {
   * {
+    box-sizing: border-box;
     @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-foreground;
-  }
+
   html {
     @apply font-sans;
   }
-  button:not(:disabled), [role="button"]:not(:disabled) {
+
+  body {
+    @apply bg-background text-foreground;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
     cursor: pointer;
   }
 }
