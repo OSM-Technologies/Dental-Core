@@ -64,7 +64,7 @@
     "typescript": "^5.7.3"
   },
   "prisma": {
-    "seed": "ts-node -r tsconfig-paths/register prisma/seed.ts"
+    "seed": "npx tsx prisma/seed.ts"
   },
   "jest": {
     "moduleFileExtensions": [
