@@ -291,3 +291,29 @@ model AuditLog {
   @@index([resourceType, resourceId])
   @@map("audit_logs")
 }
+
+model Patient {
+  id                          String    @id @default(uuid()) @db.Uuid
+  firstName                   String
+  lastName                    String
+  email                       String?   @unique
+  phone                       String    @unique
+  dateOfBirth                 DateTime
+  gender                      String?
+  address                     String?
+  allergies                   String?
+  emergencyContactName        String
+  emergencyContactPhone       String
+  emergencyContactRelationship String?
+  isActive                    Boolean   @default(true)
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
+  deletedAt                   DateTime?
+
+  @@index([firstName, lastName])
+  @@index([phone])
+  @@index([email])
+  @@index([isActive])
+  @@index([deletedAt])
+  @@map("patients")
+}
