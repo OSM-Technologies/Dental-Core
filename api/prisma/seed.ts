@@ -1,9 +1,5 @@
 import { PrismaPg } from '@prisma/adapter-pg';
-<<<<<<< HEAD
 import { PrismaClient } from '../src/generated/prisma/client';
-=======
-import { PrismaClient } from '@prisma/client';
->>>>>>> feature/dashboard
 import * as bcrypt from 'bcrypt';
 
 const adapter = new PrismaPg({
