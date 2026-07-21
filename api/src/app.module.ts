@@ -6,12 +6,16 @@ import type { Request } from 'express';
 import { ConfigModule } from './config/config.module';
 import { DatabaseModule } from './infrastructure/database/database.module';
 import { AuthModule } from './auth/auth.module';
+import { ClinicSettingsModule } from './clinic-settings/clinic-settings.module';
+import { StaffModule } from './staff/staff.module';
 
 @Module({
   imports: [
     ConfigModule,
     DatabaseModule,
     AuthModule,
+    ClinicSettingsModule,
+    StaffModule,
     GraphQLModule.forRoot<ApolloDriverConfig>({
       driver: ApolloDriver,
       autoSchemaFile: true,
