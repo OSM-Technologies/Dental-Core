@@ -127,7 +127,7 @@ export class ClinicalRecordsService {
     });
     if (dup) throw new ConflictException(`Active allergy "${input.allergen}" already exists`);
     const a = await this.prisma.patientAllergy.create({
-      data: { clinicalRecordId: input.clinicalRecordId, allergen: input.allergen.trim(), reaction: input.reaction?.trim() || undefined, severity: input.severity || 'UNKNOWN', notes: input.notes?.trim() || undefined, createdById: userId, updatedById: userId },
+      data: { clinicalRecordId: input.clinicalRecordId, allergen: input.allergen.trim(), reaction: input.reaction?.trim() || undefined, severity: (input.severity as any) || 'UNKNOWN', notes: input.notes?.trim() || undefined, createdById: userId, updatedById: userId },
     });
     return this.mapAllergy(a);
   }
@@ -240,7 +240,7 @@ export class ClinicalRecordsService {
       data: { isCurrent: false, supersededAt: new Date() },
     });
     const t = await this.prisma.toothRecord.create({
-      data: { odontogramId: o.id, toothNumber: input.toothNumber, condition: input.condition, notes: input.notes?.trim() || undefined, createdById: userId },
+      data: { odontogramId: o.id, toothNumber: input.toothNumber, condition: input.condition as any, notes: input.notes?.trim() || undefined, createdById: userId },
     });
     return this.mapTooth(t);
   }
