@@ -16,11 +16,11 @@ export const NAVIGATION: NavItem[] = [
   { label: 'Citas',        path: '/schedule',    icon: Calendar,        enabled: true,  permission: 'appointment.read' },
   { label: 'Personal',     path: '/staff',       icon: UserCog,         enabled: true,  permission: 'staff.read' },
   { label: 'Tratamientos', path: '/treatments',  icon: Stethoscope,     enabled: true,  permission: 'treatment.read' },
+  { label: 'Expedientes',  path: '/patients',    icon: FileText,        enabled: true,  permission: 'clinical_record.read' },
   { label: 'Configuración',path: '/settings',    icon: Settings,        enabled: true,  permission: 'clinic.read' },
 ];
 
 export const FUTURE_NAV: NavItem[] = [
-  { label: 'Expedientes',   path: '/records',      icon: FileText,       enabled: true },
   { label: 'Planes',        path: '/treatment-plans', icon: ClipboardList,enabled: false },
   { label: 'Inventario',    path: '/inventory',    icon: Package,        enabled: false },
   { label: 'Laboratorio',   path: '/lab',          icon: FlaskConical,   enabled: false },
