@@ -2,6 +2,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 interface Props {
   name: string;
@@ -28,12 +31,12 @@ export function AdminProfileCard({ name, address, city, state, zipCode, phone, e
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex items-center gap-3 mb-4">
-          <div className="h-12 w-12 rounded-full bg-[#4DB6AC] flex items-center justify-center text-[#1D2B2E] font-bold font-heading text-lg">
+          <div className="h-12 w-12 rounded-full bg-secondary flex items-center justify-center text-secondary-foreground font-bold font-heading text-lg">
             {name?.charAt(0) || 'D'}
           </div>
           <div>
             <div className="font-semibold text-sm">{name || 'DentalCore'}</div>
-            <div className="text-xs text-[rgba(29,43,46,0.70)]">CHIEF ADMINISTRATOR</div>
+            <div className="text-xs text-muted-foreground">CHIEF ADMINISTRATOR</div>
           </div>
         </div>
 
@@ -75,10 +78,10 @@ export function AdminProfileCard({ name, address, city, state, zipCode, phone, e
           </>
         ) : (
           <div className="space-y-2 text-sm">
-            {address && <div className="flex items-start gap-2"><span className="text-[rgba(29,43,46,0.70)] w-16 shrink-0">Address</span><span>{address}{city ? `, ${city}` : ''}</span></div>}
-            {phone && <div className="flex gap-2"><span className="text-[rgba(29,43,46,0.70)] w-16 shrink-0">Phone</span><span>{phone}</span></div>}
-            {email && <div className="flex gap-2"><span className="text-[rgba(29,43,46,0.70)] w-16 shrink-0">Email</span><span>{email}</span></div>}
-            {website && <div className="flex gap-2"><span className="text-[rgba(29,43,46,0.70)] w-16 shrink-0">Web</span><span>{website}</span></div>}
+            {address && <div className="flex items-start gap-2"><span className="text-muted-foreground w-16 shrink-0">Address</span><span>{address}{city ? `, ${city}` : ''}</span></div>}
+            {phone && <div className="flex gap-2"><span className="text-muted-foreground w-16 shrink-0">Phone</span><span>{phone}</span></div>}
+            {email && <div className="flex gap-2"><span className="text-muted-foreground w-16 shrink-0">Email</span><span>{email}</span></div>}
+            {website && <div className="flex gap-2"><span className="text-muted-foreground w-16 shrink-0">Web</span><span>{website}</span></div>}
           </div>
         )}
       </CardContent>
@@ -104,17 +107,19 @@ export function BusinessHoursCard({ hours, editing, onChange, onSave, loading }:
             <span className="w-12 font-medium">{DAYS[h.dayOfWeek]}</span>
             {editing ? (
               h.isClosed ? (
-                <button onClick={() => onChange(i, 'isClosed', false)} className="text-red-500 text-xs">Closed — tap to set hours</button>
+                <Button variant="link" size="xs" className="text-destructive" onClick={() => onChange(i, 'isClosed', false)}>
+                  Closed — tap to set hours
+                </Button>
               ) : (
                 <div className="flex items-center gap-2">
                   <Input className="w-20 text-center text-xs h-7" value={h.openTime} onChange={(e) => onChange(i, 'openTime', e.target.value)} />
-                  <span className="text-xs text-[rgba(29,43,46,0.70)]">to</span>
+                  <span className="text-xs text-muted-foreground">to</span>
                   <Input className="w-20 text-center text-xs h-7" value={h.closeTime} onChange={(e) => onChange(i, 'closeTime', e.target.value)} />
-                  <button onClick={() => onChange(i, 'isClosed', true)} className="text-xs text-[rgba(29,43,46,0.70)] hover:text-red-500">×</button>
+                  <Button variant="ghost" size="icon-xs" className="text-muted-foreground hover:text-destructive" onClick={() => onChange(i, 'isClosed', true)} aria-label="Close day">&times;</Button>
                 </div>
               )
             ) : (
-              <span className={h.isClosed ? 'text-red-500' : 'text-[rgba(29,43,46,0.70)]'}>
+              <span className={h.isClosed ? 'text-destructive' : 'text-muted-foreground'}>
                 {h.isClosed ? 'Closed' : `${h.openTime} - ${h.closeTime}`}
               </span>
             )}
@@ -136,17 +141,17 @@ export function StaffManagementCard({ staff }: {
       </CardHeader>
       <CardContent className="space-y-2">
         {staff.map((s) => (
-          <div key={s.id} className="flex items-center justify-between text-sm py-1 border-b border-[rgba(29,43,46,0.08)] last:border-0">
+          <div key={s.id} className="flex items-center justify-between text-sm py-1 border-b border-border last:border-0">
             <div>
               <div className="font-medium">{s.userName}</div>
-              <div className="text-xs text-[rgba(29,43,46,0.70)]">{s.role}</div>
+              <div className="text-xs text-muted-foreground">{s.role}</div>
             </div>
-            <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${s.isActive ? 'bg-[#E6F5F3] text-[#4DB6AC]' : 'bg-gray-100 text-gray-400'}`}>
+            <Badge variant={s.isActive ? 'secondary' : 'outline'}>
               {s.isActive ? 'ACTIVE' : 'INACTIVE'}
-            </span>
+            </Badge>
           </div>
         ))}
-        {staff.length === 0 && <p className="text-sm text-[rgba(29,43,46,0.70)] text-center py-4">No staff members</p>}
+        {staff.length === 0 && <p className="text-sm text-muted-foreground text-center py-4">No staff members</p>}
       </CardContent>
     </Card>
   );
@@ -167,49 +172,27 @@ export function AppPreferencesCard({ smsEnabled, autoSyncEnabled, theme, onToggl
         <div className="flex items-center justify-between">
           <div>
             <div className="text-sm font-medium">SMS Notifications</div>
-            <div className="text-xs text-[rgba(29,43,46,0.70)]">Send automatic appointment reminders to patients.</div>
+            <div className="text-xs text-muted-foreground">Send automatic appointment reminders to patients.</div>
           </div>
-          <button
-            onClick={() => onToggle('smsEnabled', !smsEnabled)}
-            className={`w-10 h-6 rounded-full transition-colors ${smsEnabled ? 'bg-[#4DB6AC]' : 'bg-gray-300'} relative`}
-          >
-            <div className={`w-4 h-4 bg-white rounded-full absolute top-1 transition-all ${smsEnabled ? 'left-5' : 'left-1'}`} />
-          </button>
+          <Switch checked={smsEnabled} onCheckedChange={(v) => onToggle('smsEnabled', v)} />
         </div>
 
         <div className="flex items-center justify-between">
           <div>
             <div className="text-sm font-medium">Automated Sync</div>
-            <div className="text-xs text-[rgba(29,43,46,0.70)]">Keep local patient charts in sync with the cloud.</div>
+            <div className="text-xs text-muted-foreground">Keep local patient charts in sync with the cloud.</div>
           </div>
-          <button
-            onClick={() => onToggle('autoSyncEnabled', !autoSyncEnabled)}
-            className={`w-10 h-6 rounded-full transition-colors ${autoSyncEnabled ? 'bg-[#4DB6AC]' : 'bg-gray-300'} relative`}
-          >
-            <div className={`w-4 h-4 bg-white rounded-full absolute top-1 transition-all ${autoSyncEnabled ? 'left-5' : 'left-1'}`} />
-          </button>
+          <Switch checked={autoSyncEnabled} onCheckedChange={(v) => onToggle('autoSyncEnabled', v)} />
         </div>
 
         <div>
-          <div className="text-sm font-medium mb-2">Display Theme</div>
-          <div className="flex gap-2">
-            <button
-              onClick={() => onToggle('theme', 'light')}
-              className={`flex-1 py-2 rounded-[10px] text-sm font-medium border transition-colors ${
-                theme === 'light' ? 'bg-[#EAF8FE] border-[#4FC3F7] text-[#1D2B2E]' : 'border-[rgba(29,43,46,0.16)] text-[rgba(29,43,46,0.70)]'
-              }`}
-            >
-              ☀️ Light
-            </button>
-            <button
-              onClick={() => onToggle('theme', 'dark')}
-              className={`flex-1 py-2 rounded-[10px] text-sm font-medium border transition-colors ${
-                theme === 'dark' ? 'bg-[#1D2B2E] border-[#1D2B2E] text-white' : 'border-[rgba(29,43,46,0.16)] text-[rgba(29,43,46,0.70)]'
-              }`}
-            >
-              🌙 Dark
-            </button>
-          </div>
+          <Label className="mb-2">Display Theme</Label>
+          <Tabs value={theme} onValueChange={(v) => onToggle('theme', v)}>
+            <TabsList className="w-full">
+              <TabsTrigger value="light" className="flex-1">Light</TabsTrigger>
+              <TabsTrigger value="dark" className="flex-1">Dark</TabsTrigger>
+            </TabsList>
+          </Tabs>
         </div>
       </CardContent>
     </Card>
@@ -218,15 +201,15 @@ export function AppPreferencesCard({ smsEnabled, autoSyncEnabled, theme, onToggl
 
 export function DeactivateClinicCard({ onDeactivate, loading }: { onDeactivate: () => void; loading?: boolean }) {
   return (
-    <Card className="border-red-200">
+    <Card className="border-destructive/30">
       <CardHeader>
-        <CardTitle className="text-red-500">Account Deactivation</CardTitle>
+        <CardTitle className="text-destructive">Account Deactivation</CardTitle>
       </CardHeader>
       <CardContent>
-        <p className="text-sm text-[rgba(29,43,46,0.70)] mb-3">
+        <p className="text-sm text-muted-foreground mb-3">
           Temporarily disable clinic operations and user access.
         </p>
-        <Button variant="outline" className="w-full border-red-300 text-red-500 hover:bg-red-50" onClick={onDeactivate} loading={loading}>
+        <Button variant="outline" className="w-full border-destructive/30 text-destructive hover:bg-destructive/10" onClick={onDeactivate} loading={loading}>
           Deactivate Clinic
         </Button>
       </CardContent>

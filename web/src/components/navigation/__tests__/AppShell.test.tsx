@@ -34,7 +34,7 @@ describe('AppShell', () => {
       </MemoryRouter>,
     );
 
-    const toggleBtn = document.querySelector('aside button');
+    const toggleBtn = document.querySelector('[aria-label="Collapse sidebar"]') as HTMLElement;
     expect(toggleBtn).toBeDefined();
 
     fireEvent.click(toggleBtn!);

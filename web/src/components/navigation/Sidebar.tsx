@@ -1,92 +1,94 @@
 import { NavLink, useLocation } from 'react-router-dom';
 import { NAVIGATION, FUTURE_NAV, isActive } from './NavConfig';
 import { UserMenu } from './UserMenu';
+import { PanelLeftOpen, PanelLeftClose } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
-interface SidebarProps {
-  collapsed: boolean;
-  onToggle: () => void;
+interface SidebarProps { collapsed: boolean; onToggle: () => void; }
+
+function NavItem({ item, collapsed }: { item: typeof NAVIGATION[0]; collapsed: boolean }) {
+  const location = useLocation();
+  const link = (
+    <NavLink to={item.path} aria-label={collapsed ? item.label : undefined}
+      className={({ isActive: active }) =>
+        `flex items-center gap-3 mx-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+          active || isActive(item.path, location.pathname)
+            ? 'bg-muted text-secondary'
+            : 'text-muted-foreground hover:bg-muted/50'
+        }`}>
+      <item.icon size={20} />
+      {!collapsed && <span>{item.label}</span>}
+    </NavLink>
+  );
+
+  if (collapsed) {
+    return (
+      <Tooltip key={item.path}>
+        <TooltipTrigger>{link}</TooltipTrigger>
+        <TooltipContent side="right" className="ml-2">{item.label}</TooltipContent>
+      </Tooltip>
+    );
+  }
+  return link;
+}
+
+function FutureNavItem({ item, collapsed }: { item: typeof FUTURE_NAV[0]; collapsed: boolean }) {
+  const el = (
+    <div aria-disabled="true"
+      className={`flex items-center gap-3 mx-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors opacity-40 cursor-not-allowed ${collapsed ? 'justify-center' : ''}`}>
+      <item.icon size={20} />
+      {!collapsed && <span>{item.label}</span>}
+    </div>
+  );
+
+  if (collapsed) {
+    return (
+      <Tooltip key={item.path}>
+        <TooltipTrigger>{el}</TooltipTrigger>
+        <TooltipContent side="right" className="ml-2">{item.label}</TooltipContent>
+      </Tooltip>
+    );
+  }
+  return el;
 }
 
 export function Sidebar({ collapsed, onToggle }: SidebarProps) {
-  const location = useLocation();
-
   return (
-    <aside
-      className={`hidden lg:flex flex-col bg-white border-r border-[rgba(29,43,46,0.08)] transition-all duration-200 ${
-        collapsed ? 'w-16' : 'w-56'
-      }`}
-    >
-      {/* Logo */}
-      <div className="flex items-center gap-2 px-3 py-4 border-b border-[rgba(29,43,46,0.06)]">
-        <div className="h-8 w-8 rounded-lg bg-[#4DB6AC] flex items-center justify-center text-[#1D2B2E] font-bold font-heading text-sm shrink-0">
-          DC
-        </div>
-        {!collapsed && <span className="font-heading font-bold text-[#1D2B2E] text-sm">DentalCore</span>}
+    <aside className={`hidden lg:flex flex-col bg-card border-r border-border transition-all duration-200 ${
+      collapsed ? 'w-16' : 'w-56'}`}>
+      <div className="flex items-center gap-2 px-3 py-4 border-b border-border">
+        <div className="h-8 w-8 rounded-lg bg-secondary flex items-center justify-center text-secondary-foreground font-bold font-heading text-sm shrink-0">DC</div>
+        {!collapsed && <span className="font-heading font-bold text-foreground text-sm">DentalCore</span>}
       </div>
-
-      {/* Nav items */}
       <nav className="flex-1 py-2 overflow-y-auto">
         {NAVIGATION.map((item) => (
-          <NavLink
-            key={item.path}
-            to={item.path}
-            aria-label={collapsed ? item.label : undefined}
-            className={({ isActive: active }) =>
-              `flex items-center gap-3 mx-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors group relative ${
-                active || isActive(item.path, location.pathname)
-                  ? 'bg-[#E6F5F3] text-[#4DB6AC]'
-                  : 'text-[rgba(29,43,46,0.70)] hover:bg-gray-50'
-              }`
-            }
-          >
-            <item.icon size={20} />
-            {!collapsed && <span>{item.label}</span>}
-            {collapsed && (
-              <span className="absolute left-full ml-2 px-2 py-1 bg-[#1D2B2E] text-white text-xs rounded-md opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-50">
-                {item.label}
-              </span>
-            )}
-          </NavLink>
+          <NavItem key={item.path} item={item} collapsed={collapsed} />
         ))}
-
-        {/* Future modules divider */}
         {!collapsed && (
-          <div className="mx-3 mt-3 mb-1">
-            <span className="text-[10px] uppercase tracking-wider text-[rgba(29,43,46,0.30)] font-semibold">Próximamente</span>
-          </div>
+          <div className="mx-3 mt-3 mb-1"><span className="text-[10px] uppercase tracking-wider text-muted-foreground/40 font-semibold">Próximamente</span></div>
         )}
-
         {FUTURE_NAV.map((item) => (
-          <div
-            key={item.path}
-            aria-disabled="true"
-            className={`flex items-center gap-3 mx-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors opacity-40 cursor-not-allowed group relative ${
-              collapsed ? 'justify-center' : ''
-            }`}
-          >
-            <item.icon size={20} />
-            {!collapsed && <span>{item.label}</span>}
-            {collapsed && (
-              <span className="absolute left-full ml-2 px-2 py-1 bg-[#1D2B2E] text-white text-xs rounded-md opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-50">
-                {item.label}
-              </span>
-            )}
-          </div>
+          <FutureNavItem key={item.path} item={item} collapsed={collapsed} />
         ))}
-
-        {/* Toggle */}
-        <button
-          onClick={onToggle}
-          className="flex items-center justify-center mx-3 mt-2 p-2 rounded-lg text-[rgba(29,43,46,0.40)] hover:bg-gray-50 transition-colors"
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-        >
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" className={`transition-transform ${collapsed ? 'rotate-180' : ''}`}>
-            <path d="M3 3L8 8L3 13" />
-          </svg>
-        </button>
+        <div className="px-2 mt-2">
+          <Tooltip>
+            <TooltipTrigger>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={onToggle}
+                aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              >
+                {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="right" className="ml-2">
+              {collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            </TooltipContent>
+          </Tooltip>
+        </div>
       </nav>
-
-      {/* User menu */}
       <UserMenu collapsed={collapsed} />
     </aside>
   );

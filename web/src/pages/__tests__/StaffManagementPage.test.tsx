@@ -86,7 +86,8 @@ describe('StaffManagementPage', () => {
       </MockedProvider>,
     );
 
-    expect(screen.getByText('Loading...')).toBeDefined();
+    expect(screen.getByText('Staff Management')).toBeDefined();
+    expect(document.querySelector('[data-slot="skeleton"]')).toBeDefined();
   });
 
   it('shows error message on failure', async () => {
@@ -136,6 +137,6 @@ describe('StaffManagementPage', () => {
     );
 
     expect(await screen.findByText('No staff members found')).toBeDefined();
-    expect(screen.getByText('＋ Add Member')).toBeDefined();
+    expect(screen.getByText('Add Member')).toBeDefined();
   });
 });

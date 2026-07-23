@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { UserMenu } from '../UserMenu';
 
@@ -61,14 +61,14 @@ describe('UserMenu', () => {
       firstName: 'Elena', lastName: 'Rodriguez', email: 'elena@dc.com',
     }));
 
-    const { container } = render(
+    render(
       <MemoryRouter>
         <UserMenu collapsed />
       </MemoryRouter>,
     );
 
     expect(screen.getByText('ER')).toBeDefined();
-    expect(container.querySelector('[aria-label="Cerrar sesión"]')).toBeDefined();
+    expect(screen.queryByText('Elena Rodriguez')).toBeNull();
   });
 
   it('logout button clears tokens and calls apolloClient.clearStore', () => {
@@ -84,8 +84,13 @@ describe('UserMenu', () => {
       </MemoryRouter>,
     );
 
-    const logoutBtn = screen.getByLabelText('Cerrar sesión');
-    fireEvent.click(logoutBtn);
+    const trigger = document.querySelector('[data-slot="dropdown-menu-trigger"]') as HTMLElement;
+    fireEvent.click(trigger);
+
+    const logoutBtn = screen.getByText('Cerrar sesión');
+    act(() => {
+      fireEvent.click(logoutBtn);
+    });
 
     expect(localStorage.getItem('accessToken')).toBeNull();
     expect(localStorage.getItem('refreshToken')).toBeNull();

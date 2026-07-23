@@ -93,7 +93,8 @@ describe('Sidebar', () => {
     );
 
     const patientsLink = screen.getByText('Pacientes').closest('a');
-    expect(patientsLink?.className).toContain('bg-[#E6F5F3]');
+    expect(patientsLink?.className).toContain('bg-muted');
+    expect(patientsLink?.className).toContain('text-secondary');
   });
 
   it('calls onToggle when collapse button clicked', () => {
@@ -104,10 +105,10 @@ describe('Sidebar', () => {
       </MemoryRouter>,
     );
 
-    const buttons = document.querySelectorAll('aside button');
+    const buttons = document.querySelectorAll('aside [data-slot="button"]');
     const toggleBtn = Array.from(buttons).find((b) =>
       b.getAttribute('aria-label') === 'Collapse sidebar',
-    );
+    ) as HTMLElement;
     fireEvent.click(toggleBtn!);
     expect(onToggle).toHaveBeenCalledTimes(1);
   });

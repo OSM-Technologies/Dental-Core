@@ -6,6 +6,18 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@/components/ui/dialog';
+import { X } from 'lucide-react';
 
 type Tab = 'catalog' | 'patient';
 
@@ -23,24 +35,27 @@ function TreatmentCard({
       <CardContent className="p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex-1 min-w-0">
-            <h3 className="font-semibold text-[#1D2B2E] text-sm">{treatment.name}</h3>
-            <p className="text-xs text-[rgba(29,43,46,0.70)] mt-1 line-clamp-2">{treatment.description}</p>
+            <h3 className="font-semibold text-foreground text-sm">{treatment.name}</h3>
+            <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{treatment.description}</p>
             <div className="flex items-center gap-3 mt-2">
-              <span className="text-sm font-semibold text-[#4DB6AC]">${treatment.price}</span>
-              <span className="text-xs text-[rgba(29,43,46,0.70)]">⏱ {treatment.estimatedDuration} min</span>
+              <span className="text-sm font-semibold text-secondary">${treatment.price}</span>
+              <Badge variant="outline">{treatment.estimatedDuration} min</Badge>
             </div>
           </div>
           <div className="flex items-center gap-1 shrink-0">
-            <Button variant="secondary" className="text-xs h-7 px-2" onClick={onEdit}>
+            <Button variant="secondary" size="xs" onClick={onEdit}>
               Edit
             </Button>
             {treatment.isActive && (
-              <button
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                className="text-destructive hover:bg-destructive/10"
                 onClick={onDeactivate}
-                className="text-xs h-7 px-2 rounded-[10px] border border-red-200 text-red-500 hover:bg-red-50 transition-colors"
+                aria-label="Deactivate treatment"
               >
-                ✕
-              </button>
+                <X className="size-3" />
+              </Button>
             )}
           </div>
         </div>
@@ -66,8 +81,6 @@ function TreatmentDialog({
   const [duration, setDuration] = useState(treatment?.estimatedDuration?.toString() || '');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  if (!open) return null;
-
   const isEdit = !!treatment;
 
   const validate = (): boolean => {
@@ -90,53 +103,52 @@ function TreatmentDialog({
       price: parseFloat(price),
       estimatedDuration: parseInt(duration),
     });
+    onClose();
   };
 
   return (
-    <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50" onClick={onClose}>
-      <div className="bg-white rounded-xl p-6 w-full max-w-md shadow-lg" onClick={(e) => e.stopPropagation()}>
-        <h3 className="font-heading font-bold text-lg text-[#1D2B2E] mb-4">
-          {isEdit ? 'Edit Treatment' : 'New Treatment'}
-        </h3>
+    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{isEdit ? 'Edit Treatment' : 'New Treatment'}</DialogTitle>
+        </DialogHeader>
         <div className="space-y-3">
           <div>
             <Label>Name</Label>
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Treatment name" />
-            {errors.name && <p className="text-red-500 text-xs mt-1">{errors.name}</p>}
+            {errors.name && <p className="text-destructive text-xs mt-1">{errors.name}</p>}
           </div>
           <div>
             <Label>Description</Label>
-            <textarea
-              className="w-full rounded-[10px] border border-[rgba(29,43,46,0.16)] bg-white px-3 py-2 text-sm font-sans text-[#1D2B2E] placeholder:text-[rgba(29,43,46,0.70)] outline-none focus-visible:border-[#4FC3F7] focus-visible:ring-[3px] focus-visible:ring-[rgba(79,195,247,0.42)] resize-none h-20"
+            <Textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Describe the procedure..."
+              className="h-20 resize-none"
             />
-            {errors.description && <p className="text-red-500 text-xs mt-1">{errors.description}</p>}
+            {errors.description && <p className="text-destructive text-xs mt-1">{errors.description}</p>}
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label>Price ($)</Label>
               <Input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.00" type="number" min="0" step="0.01" />
-              {errors.price && <p className="text-red-500 text-xs mt-1">{errors.price}</p>}
+              {errors.price && <p className="text-destructive text-xs mt-1">{errors.price}</p>}
             </div>
             <div>
               <Label>Duration (min)</Label>
               <Input value={duration} onChange={(e) => setDuration(e.target.value)} placeholder="0" type="number" min="1" />
-              {errors.duration && <p className="text-red-500 text-xs mt-1">{errors.duration}</p>}
+              {errors.duration && <p className="text-destructive text-xs mt-1">{errors.duration}</p>}
             </div>
           </div>
         </div>
-        <div className="flex gap-2 mt-6">
-          <Button variant="primary" className="flex-1" onClick={handleSave}>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={handleSave}>
             {isEdit ? 'Save Changes' : 'Add Treatment'}
           </Button>
-          <Button variant="outline" className="flex-1" onClick={onClose}>
-            Cancel
-          </Button>
-        </div>
-      </div>
-    </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -159,49 +171,31 @@ export default function TreatmentCatalogPage() {
       setEditing(undefined);
     } else {
       create(data);
-      setShowDialog(false);
     }
   };
 
   return (
-    <div className="min-h-svh bg-[#F5F7F8]">
+    <div className="min-h-svh bg-background">
       <div className="max-w-3xl mx-auto p-4 md:p-6">
-        {/* Header */}
-        <button onClick={() => navigate(-1)} className="text-sm text-[#4FC3F7] hover:underline mb-3 inline-block">
-          ← Back
-        </button>
+        <Button variant="link" onClick={() => navigate(-1)} className="mb-3 inline-block px-0">← Back</Button>
 
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h1 className="text-2xl font-heading font-bold text-[#1D2B2E]">Treatment Management</h1>
-            <p className="text-sm text-[rgba(29,43,46,0.70)]">Catalog and patient treatment plans</p>
+            <h1 className="text-2xl font-heading font-bold text-foreground">Treatment Management</h1>
+            <p className="text-sm text-muted-foreground">Catalog and patient treatment plans</p>
           </div>
-          {/* Avatar placeholder */}
-          <div className="h-10 w-10 rounded-full bg-[#4DB6AC] flex items-center justify-center text-[#1D2B2E] font-bold font-heading text-sm">
+          <div className="h-10 w-10 rounded-full bg-secondary flex items-center justify-center text-secondary-foreground font-bold font-heading text-sm">
             AD
           </div>
         </div>
 
-        {/* Segmented control / Tabs */}
-        <div className="flex bg-[#F5F7F8] rounded-xl p-1 mb-4 border border-[rgba(29,43,46,0.08)]">
-          {(['catalog', 'patient'] as Tab[]).map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`flex-1 py-2 text-sm font-medium rounded-[10px] transition-colors ${
-                activeTab === tab
-                  ? 'bg-[#4DB6AC] text-[#1D2B2E]'
-                  : 'text-[rgba(29,43,46,0.70)] hover:text-[#1D2B2E]'
-              }`}
-            >
-              {tab === 'catalog' ? 'Catalog' : 'Patient View'}
-            </button>
-          ))}
-        </div>
+        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as Tab)} className="mb-4">
+          <TabsList>
+            <TabsTrigger value="catalog">Catalog</TabsTrigger>
+            <TabsTrigger value="patient">Patient View</TabsTrigger>
+          </TabsList>
 
-        {/* Catalog View */}
-        {activeTab === 'catalog' && (
-          <>
+          <TabsContent value="catalog" className="mt-4">
             <div className="mb-4">
               <Input
                 placeholder="Search treatments..."
@@ -211,17 +205,19 @@ export default function TreatmentCatalogPage() {
             </div>
 
             {loading && (
-              <p className="text-center py-8 text-[rgba(29,43,46,0.70)]">Searching...</p>
+              <div className="space-y-2">
+                {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}
+              </div>
             )}
             {error && (
-              <p className="text-center py-8 text-red-500">Error: {error}</p>
+              <p className="text-center py-8 text-destructive">Error: {error}</p>
             )}
 
             {!loading && !error && treatments.length === 0 && (
               <Card>
-                <CardContent className="text-center py-12 text-[rgba(29,43,46,0.70)]">
+                <CardContent className="text-center py-12 text-muted-foreground">
                   <p className="mb-2">No treatments found</p>
-                  <Button variant="primary" onClick={() => setShowDialog(true)}>
+                  <Button onClick={() => setShowDialog(true)}>
                     + New Treatment
                   </Button>
                 </CardContent>
@@ -240,40 +236,38 @@ export default function TreatmentCatalogPage() {
             </div>
 
             <div className="mt-4">
-              <Button variant="primary" className="w-full" onClick={() => setShowDialog(true)}>
+              <Button className="w-full" onClick={() => setShowDialog(true)}>
                 + New Treatment
               </Button>
             </div>
-          </>
-        )}
+          </TabsContent>
 
-        {/* Patient View — placeholder */}
-        {activeTab === 'patient' && (
-          <Card>
-            <CardContent className="text-center py-16 text-[rgba(29,43,46,0.70)]">
-              <p className="text-lg font-heading font-semibold text-[#1D2B2E] mb-2">
-                Patient Treatment Plans
-              </p>
-              <p className="text-sm">
-                This view will show patient-specific treatment progress, costs, and history. Coming after patient management is implemented.
-              </p>
-            </CardContent>
-          </Card>
-        )}
+          <TabsContent value="patient" className="mt-4">
+            <Card>
+              <CardContent className="text-center py-16 text-muted-foreground">
+                <p className="text-lg font-heading font-semibold text-foreground mb-2">
+                  Patient Treatment Plans
+                </p>
+                <p className="text-sm">
+                  This view will show patient-specific treatment progress, costs, and history. Coming after patient management is implemented.
+                </p>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+
+        <TreatmentDialog
+          open={showDialog}
+          onClose={() => setShowDialog(false)}
+          onSave={handleSave}
+        />
+        <TreatmentDialog
+          open={!!editing}
+          treatment={editing}
+          onClose={() => setEditing(undefined)}
+          onSave={handleSave}
+        />
       </div>
-
-      {/* Dialogs */}
-      <TreatmentDialog
-        open={showDialog}
-        onClose={() => setShowDialog(false)}
-        onSave={handleSave}
-      />
-      <TreatmentDialog
-        open={!!editing}
-        treatment={editing}
-        onClose={() => setEditing(undefined)}
-        onSave={handleSave}
-      />
     </div>
   );
 }

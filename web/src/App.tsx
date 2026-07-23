@@ -11,25 +11,28 @@ import AppointmentCalendarPage from './pages/AppointmentCalendarPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AppShell } from './components/navigation/AppShell';
+import { TooltipProvider } from '@/components/ui/tooltip';
 
 function App() {
   return (
     <ErrorBoundary>
       <ApolloProvider client={apolloClient}>
-        <BrowserRouter>
-          <Routes>
-            <Route path="/login" element={<Login />} />
-            <Route element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
-              <Route path="/dashboard" element={<DashboardPage />} />
-              <Route path="/patients" element={<PatientDirectoryPage />} />
-              <Route path="/schedule" element={<AppointmentCalendarPage />} />
-              <Route path="/staff" element={<StaffManagementPage />} />
-              <Route path="/treatments" element={<TreatmentCatalogPage />} />
-              <Route path="/settings" element={<ClinicSettingsPage />} />
-            </Route>
-            <Route path="*" element={<Navigate to="/login" replace />} />
-          </Routes>
-        </BrowserRouter>
+        <TooltipProvider>
+          <BrowserRouter>
+            <Routes>
+              <Route path="/login" element={<Login />} />
+              <Route element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
+                <Route path="/dashboard" element={<DashboardPage />} />
+                <Route path="/patients" element={<PatientDirectoryPage />} />
+                <Route path="/schedule" element={<AppointmentCalendarPage />} />
+                <Route path="/staff" element={<StaffManagementPage />} />
+                <Route path="/treatments" element={<TreatmentCatalogPage />} />
+                <Route path="/settings" element={<ClinicSettingsPage />} />
+              </Route>
+              <Route path="*" element={<Navigate to="/login" replace />} />
+            </Routes>
+          </BrowserRouter>
+        </TooltipProvider>
       </ApolloProvider>
     </ErrorBoundary>
   );

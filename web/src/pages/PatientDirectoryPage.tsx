@@ -5,6 +5,24 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@/components/ui/dialog';
+import { UserPlus } from 'lucide-react';
 
 const AVATAR_COLORS = ['#4FC3F7', '#4DB6AC', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#10B981', '#6366F1'];
 
@@ -24,17 +42,17 @@ function PatientCard({ patient, onEdit, onToggle }: { patient: Patient; onEdit: 
         </div>
         <div className="flex-1 min-w-0">
           <div className="font-semibold text-sm">{patient.firstName} {patient.lastName}</div>
-          <div className="text-xs text-[rgba(29,43,46,0.70)]">ID: #{patient.id.slice(0, 8).toUpperCase()}</div>
+          <div className="text-xs text-muted-foreground">ID: #{patient.id.slice(0, 8).toUpperCase()}</div>
           <div className="flex items-center gap-2 mt-1">
-            <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${patient.isActive ? 'bg-[#E6F5F3] text-[#4DB6AC]' : 'bg-gray-100 text-gray-400'}`}>
+            <Badge variant={patient.isActive ? 'secondary' : 'outline'}>
               {patient.isActive ? 'Active' : 'Inactive'}
-            </span>
-            <span className="text-xs text-[rgba(29,43,46,0.70)]">{patient.phone}</span>
+            </Badge>
+            <span className="text-xs text-muted-foreground">{patient.phone}</span>
           </div>
         </div>
         <div className="flex gap-1 shrink-0">
-          <Button variant="secondary" className="text-xs h-7 px-2" onClick={onEdit}>Edit</Button>
-          <Button variant="outline" className="text-xs h-7 px-2 border-red-200 text-red-500 hover:bg-red-50" onClick={onToggle}>
+          <Button variant="secondary" size="xs" onClick={onEdit}>Edit</Button>
+          <Button variant="outline" size="xs" className="border-destructive/30 text-destructive hover:bg-destructive/10" onClick={onToggle}>
             {patient.isActive ? 'Deact' : 'Reactivate'}
           </Button>
         </div>
@@ -58,7 +76,6 @@ function PatientDialog({ open, patient, onClose, onSave }: {
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  if (!open) return null;
   const isEdit = !!patient;
 
   const set = (f: string, v: string) => setForm((p) => ({ ...p, [f]: v }));
@@ -77,43 +94,62 @@ function PatientDialog({ open, patient, onClose, onSave }: {
     return Object.keys(e).length === 0;
   };
 
-  const handleSave = () => { if (validate()) onSave(form); };
+  const handleSave = () => { if (validate()) { onSave(form); onClose(); } };
 
   return (
-    <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50" onClick={onClose}>
-      <div className="bg-white rounded-xl p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-lg" onClick={(e) => e.stopPropagation()}>
-        <h3 className="font-heading font-bold text-lg text-[#1D2B2E] mb-4">{isEdit ? 'Edit Patient' : 'New Patient'}</h3>
+    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{isEdit ? 'Edit Patient' : 'New Patient'}</DialogTitle>
+        </DialogHeader>
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
-            <div><Label>First Name *</Label><Input value={form.firstName} onChange={(e) => set('firstName', e.target.value)} />{errors.firstName && <p className="text-red-500 text-xs mt-1">{errors.firstName}</p>}</div>
-            <div><Label>Last Name *</Label><Input value={form.lastName} onChange={(e) => set('lastName', e.target.value)} />{errors.lastName && <p className="text-red-500 text-xs mt-1">{errors.lastName}</p>}</div>
+            <div><Label>First Name *</Label><Input value={form.firstName} onChange={(e) => set('firstName', e.target.value)} />{errors.firstName && <p className="text-destructive text-xs mt-1">{errors.firstName}</p>}</div>
+            <div><Label>Last Name *</Label><Input value={form.lastName} onChange={(e) => set('lastName', e.target.value)} />{errors.lastName && <p className="text-destructive text-xs mt-1">{errors.lastName}</p>}</div>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div><Label>Email</Label><Input value={form.email} onChange={(e) => set('email', e.target.value)} type="email" />{errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}</div>
-            <div><Label>Phone *</Label><Input value={form.phone} onChange={(e) => set('phone', e.target.value)} />{errors.phone && <p className="text-red-500 text-xs mt-1">{errors.phone}</p>}</div>
+            <div><Label>Email</Label><Input value={form.email} onChange={(e) => set('email', e.target.value)} type="email" />{errors.email && <p className="text-destructive text-xs mt-1">{errors.email}</p>}</div>
+            <div><Label>Phone *</Label><Input value={form.phone} onChange={(e) => set('phone', e.target.value)} />{errors.phone && <p className="text-destructive text-xs mt-1">{errors.phone}</p>}</div>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div><Label>Date of Birth *</Label><Input value={form.dateOfBirth} onChange={(e) => set('dateOfBirth', e.target.value)} type="date" />{errors.dateOfBirth && <p className="text-red-500 text-xs mt-1">{errors.dateOfBirth}</p>}</div>
-            <div><Label>Gender</Label><select className="w-full rounded-[10px] border border-[rgba(29,43,46,0.16)] bg-white px-3 py-2 text-sm font-sans text-[#1D2B2E] outline-none" value={form.gender} onChange={(e) => set('gender', e.target.value)}><option value="">—</option><option>Male</option><option>Female</option><option>Other</option><option>Prefer not to say</option></select></div>
+            <div><Label>Date of Birth *</Label><Input value={form.dateOfBirth} onChange={(e) => set('dateOfBirth', e.target.value)} type="date" />{errors.dateOfBirth && <p className="text-destructive text-xs mt-1">{errors.dateOfBirth}</p>}</div>
+            <div>
+              <Label>Gender</Label>
+              <Select value={form.gender ?? ''} onValueChange={(v) => set('gender', v ?? '')}>
+                <SelectTrigger><SelectValue placeholder="Select gender" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Male">Male</SelectItem>
+                  <SelectItem value="Female">Female</SelectItem>
+                  <SelectItem value="Other">Other</SelectItem>
+                  <SelectItem value="Prefer not to say">Prefer not to say</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
           <div><Label>Address</Label><Input value={form.address} onChange={(e) => set('address', e.target.value)} /></div>
           <div><Label>Allergies</Label><Input value={form.allergies} onChange={(e) => set('allergies', e.target.value)} /></div>
-          <hr className="border-[rgba(29,43,46,0.08)]" />
-          <p className="text-sm font-semibold text-[#1D2B2E]">Emergency Contact</p>
-          <div><Label>Name *</Label><Input value={form.emergencyContactName} onChange={(e) => set('emergencyContactName', e.target.value)} />{errors.emergencyContactName && <p className="text-red-500 text-xs mt-1">{errors.emergencyContactName}</p>}</div>
+          <hr className="border-border" />
+          <p className="text-sm font-semibold text-foreground">Emergency Contact</p>
+          <div><Label>Name *</Label><Input value={form.emergencyContactName} onChange={(e) => set('emergencyContactName', e.target.value)} />{errors.emergencyContactName && <p className="text-destructive text-xs mt-1">{errors.emergencyContactName}</p>}</div>
           <div className="grid grid-cols-2 gap-3">
-            <div><Label>Phone *</Label><Input value={form.emergencyContactPhone} onChange={(e) => set('emergencyContactPhone', e.target.value)} />{errors.emergencyContactPhone && <p className="text-red-500 text-xs mt-1">{errors.emergencyContactPhone}</p>}</div>
+            <div><Label>Phone *</Label><Input value={form.emergencyContactPhone} onChange={(e) => set('emergencyContactPhone', e.target.value)} />{errors.emergencyContactPhone && <p className="text-destructive text-xs mt-1">{errors.emergencyContactPhone}</p>}</div>
             <div><Label>Relationship</Label><Input value={form.emergencyContactRelationship} onChange={(e) => set('emergencyContactRelationship', e.target.value)} /></div>
           </div>
         </div>
-        <div className="flex gap-2 mt-6">
-          <Button variant="primary" className="flex-1" onClick={handleSave}>{isEdit ? 'Save Changes' : 'Add Patient'}</Button>
-          <Button variant="outline" className="flex-1" onClick={onClose}>Cancel</Button>
-        </div>
-      </div>
-    </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={handleSave}>{isEdit ? 'Save Changes' : 'Add Patient'}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
+
+const FILTERS = [
+  { label: 'All', value: undefined as boolean | undefined },
+  { label: 'Active', value: true },
+  { label: 'Inactive', value: false },
+];
 
 export default function PatientDirectoryPage() {
   const [search, setSearch] = useState('');
@@ -125,40 +161,46 @@ export default function PatientDirectoryPage() {
 
   const handleSave = (data: PatientInput) => {
     if (editing) { update(editing.id, data); setEditing(undefined); }
-    else { create(data); setShowDialog(false); }
+    else { create(data); }
   };
 
+  const activeTab = activeFilter === undefined ? 'all' : activeFilter ? 'active' : 'inactive';
+
   return (
-    <div className="min-h-svh bg-[#F5F7F8]">
+    <div className="min-h-svh bg-background">
       <div className="max-w-3xl mx-auto p-4 md:p-6">
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h1 className="text-2xl font-heading font-bold text-[#1D2B2E]">Patient Directory</h1>
-            <p className="text-sm text-[rgba(29,43,46,0.70)]">{total} patients</p>
+            <h1 className="text-2xl font-heading font-bold text-foreground">Patient Directory</h1>
+            <p className="text-sm text-muted-foreground">{total} patients</p>
           </div>
-          <Button onClick={() => setShowDialog(true)}>+ New Patient</Button>
+          <Button onClick={() => setShowDialog(true)}><UserPlus className="size-4" /> New Patient</Button>
         </div>
 
         <div className="flex gap-3 mb-4">
           <Input className="flex-1" placeholder="Search by name, ID, or phone..." value={search} onChange={(e) => setSearch(e.target.value)} />
-          <div className="flex gap-1">
-            {[{ label: 'All', value: undefined }, { label: 'Active', value: true }, { label: 'Inactive', value: false }].map((f) => (
-              <button key={f.label} onClick={() => setActiveFilter(f.value)} className={`text-xs px-3 py-1.5 rounded-full font-medium transition-colors ${
-                activeFilter === f.value ? 'bg-[#E6F5F3] text-[#4DB6AC]' : 'bg-white border border-[rgba(29,43,46,0.16)] text-[rgba(29,43,46,0.70)]'
-              }`}>{f.label}</button>
-            ))}
-          </div>
+          <Tabs value={activeTab} onValueChange={(v) => setActiveFilter(v === 'all' ? undefined : v === 'active')}>
+            <TabsList>
+              {FILTERS.map(f => (
+                <TabsTrigger key={f.label} value={f.label.toLowerCase()}>{f.label}</TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
         </div>
 
-        {loading && <p className="text-center py-8 text-[rgba(29,43,46,0.70)]">Loading...</p>}
-        {error && <p className="text-center py-8 text-red-500">{error}</p>}
+        {loading && (
+          <div className="space-y-2">
+            {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}
+          </div>
+        )}
+        {error && <p className="text-center py-8 text-destructive">{error}</p>}
 
         <div className="space-y-2">
           {patients.map((p) => (
             <PatientCard key={p.id} patient={p} onEdit={() => setEditing(p)} onToggle={() => p.isActive ? deactivate(p.id) : reactivate(p.id)} />
           ))}
           {!loading && patients.length === 0 && (
-            <Card><CardContent className="text-center py-12 text-[rgba(29,43,46,0.70)]">No patients found</CardContent></Card>
+            <Card><CardContent className="text-center py-12 text-muted-foreground">No patients found</CardContent></Card>
           )}
         </div>
 

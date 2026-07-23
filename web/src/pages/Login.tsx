@@ -6,6 +6,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter }
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Mail, Lock, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -73,11 +74,11 @@ export default function Login() {
   };
 
   return (
-    <div className="flex min-h-svh items-center justify-center bg-white p-4">
+    <div className="flex min-h-svh items-center justify-center bg-background p-4">
       <Card className="w-full max-w-lg">
         <CardHeader>
           <div className="mx-auto mb-2 flex items-center justify-center">
-            <div className="h-14 w-14 rounded-full bg-[#4DB6AC] flex items-center justify-center text-[#1D2B2E] text-xl font-bold font-heading">
+            <div className="h-14 w-14 rounded-full bg-secondary flex items-center justify-center text-secondary-foreground text-xl font-bold font-heading">
               DC
             </div>
           </div>
@@ -90,23 +91,23 @@ export default function Login() {
         <form onSubmit={handleSubmit}>
           <CardContent>
             {error && (
-              <div className="flex items-center gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-600">
-                <AlertCircle className="size-4 shrink-0" />
-                <span>{error}</span>
-              </div>
+              <Alert variant="destructive" className="mb-4">
+                <AlertCircle className="size-4" />
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
             )}
 
             <div className="space-y-2">
               <Label htmlFor="email">Correo electrónico</Label>
               <div className="relative">
-                <Mail className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
+                <Mail className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   id="email"
                   type="email"
                   placeholder="Ingresa tu correo"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className={cn('pl-10', error && !email && 'border-red-500')}
+                  className={cn('pl-10', error && !email && 'border-destructive')}
                   aria-invalid={!!(error && !email)}
                   autoComplete="email"
                 />
@@ -116,31 +117,33 @@ export default function Login() {
             <div className="space-y-2">
               <Label htmlFor="password">Contraseña</Label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
+                <Lock className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   id="password"
                   type={showPassword ? 'text' : 'password'}
-                  placeholder="••••••••"
+                  placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className={cn('pl-10 pr-10', error && !password && 'border-red-500')}
+                  className={cn('pl-10 pr-10', error && !password && 'border-destructive')}
                   aria-invalid={!!(error && !password)}
                   autoComplete="current-password"
                 />
-                <button
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                  tabIndex={-1}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                 >
                   {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                </button>
+                </Button>
               </div>
             </div>
           </CardContent>
 
           <CardFooter>
-            <Button type="submit" className="w-full" disabled={loading}>
+            <Button type="submit" className="w-full" loading={loading}>
               {loading ? 'Ingresando...' : 'Iniciar sesión'}
             </Button>
           </CardFooter>

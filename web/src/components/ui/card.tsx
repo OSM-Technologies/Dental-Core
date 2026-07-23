@@ -1,35 +1,100 @@
+import * as React from "react"
 
-export function Card({
-  className = "",
-  children,
+import { cn } from "@/lib/utils"
+
+function Card({
+  className,
+  size = "default",
   ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
+}: React.ComponentProps<"div"> & { size?: "default" | "sm" }) {
   return (
     <div
-      className={`bg-white rounded-[12px] border border-[rgba(29,43,46,0.16)] shadow-[0_1px_3px_rgba(29,43,46,0.06)] p-6 flex flex-col gap-4 ${className}`}
+      data-slot="card"
+      data-size={size}
+      className={cn(
+        "group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-2xl bg-card py-(--card-spacing) text-sm text-card-foreground ring-1 ring-foreground/10 [--card-spacing:--spacing(6)] has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(4)] *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl",
+        className
+      )}
       {...props}
-    >
-      {children}
-    </div>
-  );
+    />
+  )
 }
 
-export function CardHeader({ className = "", children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={`text-center space-y-2 ${className}`} {...props}>{children}</div>;
+function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="card-header"
+      className={cn(
+        "group/card-header @container/card-header grid auto-rows-min items-start gap-2 rounded-t-xl px-(--card-spacing) has-data-[slot=card-action]:grid-cols-[1fr_auto] has-data-[slot=card-description]:grid-rows-[auto_auto] [.border-b]:pb-(--card-spacing)",
+        className
+      )}
+      {...props}
+    />
+  )
 }
 
-export function CardTitle({ className = "", children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <h2 className={`font-heading font-bold text-[#1D2B2E] text-2xl ${className}`} {...props}>{children}</h2>;
+function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="card-title"
+      className={cn("font-heading text-base font-medium", className)}
+      {...props}
+    />
+  )
 }
 
-export function CardDescription({ className = "", children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <p className={`text-sm text-[rgba(29,43,46,0.70)] font-sans ${className}`} {...props}>{children}</p>;
+function CardDescription({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="card-description"
+      className={cn("text-sm text-muted-foreground", className)}
+      {...props}
+    />
+  )
 }
 
-export function CardContent({ className = "", children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={`space-y-4 ${className}`} {...props}>{children}</div>;
+function CardAction({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="card-action"
+      className={cn(
+        "col-start-2 row-span-2 row-start-1 self-start justify-self-end",
+        className
+      )}
+      {...props}
+    />
+  )
 }
 
-export function CardFooter({ className = "", children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={`mt-2 ${className}`} {...props}>{children}</div>;
+function CardContent({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="card-content"
+      className={cn("px-(--card-spacing)", className)}
+      {...props}
+    />
+  )
+}
+
+function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="card-footer"
+      className={cn(
+        "flex items-center rounded-b-xl px-(--card-spacing) [.border-t]:pt-(--card-spacing)",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+export {
+  Card,
+  CardHeader,
+  CardFooter,
+  CardTitle,
+  CardAction,
+  CardDescription,
+  CardContent,
 }
