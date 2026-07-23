@@ -21,7 +21,7 @@ export const NAVIGATION: NavItem[] = [
 
 export const FUTURE_NAV: NavItem[] = [
   { label: 'Expedientes',   path: '/records',      icon: FileText,       enabled: false },
-  { label: 'Planes',        path: '/treatment-plans', icon: ClipboardList,enabled: false },
+  { label: 'Planes',        path: '/treatment-plans', icon: ClipboardList,enabled: true },
   { label: 'Inventario',    path: '/inventory',    icon: Package,        enabled: false },
   { label: 'Laboratorio',   path: '/lab',          icon: FlaskConical,   enabled: false },
 ];

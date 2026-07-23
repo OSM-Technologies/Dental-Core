@@ -55,6 +55,9 @@ function PatientCard({ patient, onEdit, onToggle }: { patient: Patient; onEdit: 
           <Link to={`/patients/${patient.id}/records`}>
             <Button variant="secondary" className="text-xs h-7 px-2">Record</Button>
           </Link>
+          <Link to={`/patients/${patient.id}/treatment-plans`}>
+            <Button variant="secondary" className="text-xs h-7 px-2">Plans</Button>
+          </Link>
           <Button variant="secondary" className="text-xs h-7 px-2" onClick={onEdit}>Edit</Button>
           <Button variant="outline" className="text-xs h-7 px-2 border-red-200 text-red-500 hover:bg-red-50" onClick={onToggle}>
             {patient.isActive ? 'Deact' : 'Reactivate'}

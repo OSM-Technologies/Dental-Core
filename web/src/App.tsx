@@ -9,6 +9,9 @@ import StaffManagementPage from './pages/StaffManagementPage';
 import TreatmentCatalogPage from './pages/TreatmentCatalogPage';
 import AppointmentCalendarPage from './pages/AppointmentCalendarPage';
 import ClinicalRecordPage from './pages/ClinicalRecordPage';
+import TreatmentPlanListPage from './pages/TreatmentPlanListPage';
+import TreatmentPlanFormPage from './pages/TreatmentPlanFormPage';
+import TreatmentPlanDetailPage from './pages/TreatmentPlanDetailPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AppShell } from './components/navigation/AppShell';
@@ -30,7 +33,10 @@ function App() {
                 <Route path="/treatments" element={<TreatmentCatalogPage />} />
                 <Route path="/settings" element={<ClinicSettingsPage />} />
                 <Route path="/patients/:patientId/records" element={<ClinicalRecordPage />} />
-              </Route>
+                <Route path="/patients/:patientId/treatment-plans" element={<TreatmentPlanListPage />} />
+                <Route path="/patients/:patientId/treatment-plans/new" element={<TreatmentPlanFormPage />} />
+                <Route path="/patients/:patientId/treatment-plans/:planId" element={<TreatmentPlanDetailPage />} />
+                </Route>
               <Route path="*" element={<Navigate to="/login" replace />} />
             </Routes>
           </BrowserRouter>

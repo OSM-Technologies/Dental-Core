@@ -102,6 +102,13 @@ model User {
   allergiesUpdated       PatientAllergy[] @relation("AllergyUpdatedBy")
   medicationsCreated     PatientMedication[] @relation("MedicationCreatedBy")
   medicationsUpdated     PatientMedication[] @relation("MedicationUpdatedBy")
+  plansCreated           TreatmentPlan[] @relation("PlanCreatedBy")
+  plansUpdated           TreatmentPlan[] @relation("PlanUpdatedBy")
+  plansApproved          TreatmentPlan[] @relation("PlanApprovedBy")
+  plansCancelled         TreatmentPlan[] @relation("PlanCancelledBy")
+  planItemsCreated       TreatmentPlanItem[] @relation("PlanItemCreatedBy")
+  planItemsUpdated       TreatmentPlanItem[] @relation("PlanItemUpdatedBy")
+  sessionsPerformed      TreatmentPlanSession[] @relation("SessionPerformedBy")
   odontogramCreated      Odontogram[] @relation("OdontogramCreatedBy")
   toothRecordsCreated    ToothRecord[] @relation("ToothRecordCreatedBy")
   diagnosesCreated       Diagnosis[] @relation("DiagnosisCreatedBy")
@@ -353,6 +360,7 @@ model ClinicalRecord {
   odontogram     Odontogram?
   diagnoses      Diagnosis[]
   notes          ClinicalNote[]
+  treatmentPlans TreatmentPlan[]
 
   @@map("clinical_records")
 }
@@ -505,6 +513,7 @@ model Diagnosis {
 
   resolvedAt DateTime?
   archivedAt DateTime?
+  treatmentPlanItems TreatmentPlanItem[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -563,6 +572,124 @@ model ClinicalNote {
   @@index([appointmentId])
   @@index([authorId])
   @@map("clinical_notes")
+}
+
+// ═══════════════════════════════════════════
+// TREATMENT PLANS
+// ═══════════════════════════════════════════
+
+enum TreatmentPlanStatus {
+  PROPOSED
+  APPROVED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model TreatmentPlan {
+  id               String               @id @default(uuid()) @db.Uuid
+  patientId        String               @db.Uuid
+  patient          Patient              @relation(fields: [patientId], references: [id])
+  clinicalRecordId String?              @db.Uuid
+  clinicalRecord   ClinicalRecord?      @relation(fields: [clinicalRecordId], references: [id])
+  title            String
+  description      String?
+  status           TreatmentPlanStatus  @default(PROPOSED)
+
+  discountAmount   Decimal?             @default(0) @db.Decimal(10, 2)
+
+  proposedAt       DateTime             @default(now())
+  approvedAt       DateTime?
+  startedAt        DateTime?
+  completedAt      DateTime?
+  cancelledAt      DateTime?
+  cancellationReason String?
+
+  createdById      String               @db.Uuid
+  createdBy        User                 @relation("PlanCreatedBy", fields: [createdById], references: [id])
+  updatedById      String?              @db.Uuid
+  updatedBy        User?                @relation("PlanUpdatedBy", fields: [updatedById], references: [id])
+  approvedById     String?              @db.Uuid
+  approvedBy       User?                @relation("PlanApprovedBy", fields: [approvedById], references: [id])
+  cancelledById    String?              @db.Uuid
+  cancelledBy      User?                @relation("PlanCancelledBy", fields: [cancelledById], references: [id])
+
+  archivedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items    TreatmentPlanItem[]
+  sessions TreatmentPlanSession[]
+
+  @@index([patientId, status])
+  @@index([status])
+  @@index([createdById])
+  @@map("treatment_plans")
+}
+
+model TreatmentPlanItem {
+  id              String           @id @default(uuid()) @db.Uuid
+  treatmentPlanId String           @db.Uuid
+  treatmentPlan   TreatmentPlan    @relation(fields: [treatmentPlanId], references: [id])
+
+  treatmentId     String           @db.Uuid
+  treatment       Treatment        @relation(fields: [treatmentId], references: [id])
+  diagnosisId     String?          @db.Uuid
+  diagnosis       Diagnosis?       @relation(fields: [diagnosisId], references: [id])
+  toothNumber     Int?
+
+  quantity        Int              @default(1)
+  unitPrice       Decimal          @db.Decimal(10, 2)
+  subtotal        Decimal          @db.Decimal(10, 2)
+  estimatedDurationMinutes Int     @default(0)
+
+  plannedSessions   Int            @default(1)
+  completedSessions Int            @default(0)
+
+  treatmentSnapshot Json
+  notes             String?
+  displayOrder      Int            @default(0)
+
+  createdById String @db.Uuid
+  createdBy   User   @relation("PlanItemCreatedBy", fields: [createdById], references: [id])
+  updatedById String? @db.Uuid
+  updatedBy   User?  @relation("PlanItemUpdatedBy", fields: [updatedById], references: [id])
+
+  archivedAt DateTime?
+  sessions TreatmentPlanSession[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([treatmentPlanId, displayOrder])
+  @@map("treatment_plan_items")
+}
+
+model TreatmentPlanSession {
+  id                String   @id @default(uuid()) @db.Uuid
+  treatmentPlanId   String   @db.Uuid
+  treatmentPlan     TreatmentPlan @relation(fields: [treatmentPlanId], references: [id])
+  treatmentPlanItemId String? @db.Uuid
+  treatmentPlanItem TreatmentPlanItem? @relation(fields: [treatmentPlanItemId], references: [id])
+  appointmentId     String?  @db.Uuid
+  appointment       Appointment? @relation(fields: [appointmentId], references: [id])
+
+  sessionNumber Int
+  scheduledAt   DateTime?
+  completedAt   DateTime?
+  status        String   @default("PLANNED")
+  notes         String?
+
+  performedById String? @db.Uuid
+  performedBy   User?   @relation("SessionPerformedBy", fields: [performedById], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([treatmentPlanId, sessionNumber])
+  @@index([treatmentPlanId])
+  @@map("treatment_plan_sessions")
 }
 
 // ═══════════════════════════════════════════
@@ -642,6 +769,7 @@ model Treatment {
   updatedAt         DateTime @updatedAt
 
   appointments Appointment[]
+  treatmentPlanItems TreatmentPlanItem[]
 
   @@map("treatments")
 }
@@ -666,6 +794,7 @@ model Patient {
 
   appointments Appointment[]
   clinicalRecord ClinicalRecord?
+  treatmentPlans TreatmentPlan[]
 
   @@index([firstName, lastName])
   @@index([phone])
@@ -698,6 +827,7 @@ model Appointment {
   staff      StaffMember @relation(fields: [staffId], references: [id])
   treatment  Treatment?  @relation(fields: [treatmentId], references: [id])
   clinicalNotes ClinicalNote[]
+  treatmentPlanSessions TreatmentPlanSession[]
 
   @@index([startAt])
   @@index([staffId, startAt])
