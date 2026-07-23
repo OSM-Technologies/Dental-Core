@@ -88,6 +88,7 @@ const MEDICATIONS_QUERY = gql`
 
 // ── Mutations ──
 
+const CREATE_RECORD = gql`mutation CreateRecord($input: CreateClinicalRecordInput!) { createClinicalRecord(input: $input) { id patientId status } }`;
 const ADD_HISTORY = gql`mutation AddHistory($input: MedicalHistoryInput!) { addMedicalHistoryEntry(input: $input) { id condition isActive } }`;
 const ARCHIVE_HISTORY = gql`mutation ArchiveHistory($id: String!) { archiveMedicalHistoryEntry(id: $id) { id isActive } }`;
 
@@ -165,8 +166,10 @@ export function useClinicalRecord(patientId: string) {
   const noteItems = notesQuery.data?.clinicalNotesByPatient || [];
   const timelineEvents = timeline.data?.clinicalTimeline || [];
 
+  const [createRecord] = useMutation(CREATE_RECORD);
+
   const create = (input: { patientId: string; bloodType?: string; generalNotes?: string }) =>
-    (window as any).__createRecordMutation?.({ variables: { input } }).then(() => refetchAll());
+    createRecord({ variables: { input } }).then(() => refetchAll());
 
   const addHistoryItem = (input: { clinicalRecordId: string; condition: string; description?: string; diagnosedAt?: string }) =>
     addHistory({ variables: { input } }).then(() => { history.refetch(); summary.refetch(); });
