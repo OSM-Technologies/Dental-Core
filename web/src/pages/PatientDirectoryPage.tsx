@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { usePatients } from '@/hooks/usePatients';
 import type { Patient, PatientInput } from '@/hooks/usePatients';
 import { Card, CardContent } from '@/components/ui/card';
@@ -51,8 +52,11 @@ function PatientCard({ patient, onEdit, onToggle }: { patient: Patient; onEdit: 
           </div>
         </div>
         <div className="flex gap-1 shrink-0">
-          <Button variant="secondary" size="xs" onClick={onEdit}>Edit</Button>
-          <Button variant="outline" size="xs" className="border-destructive/30 text-destructive hover:bg-destructive/10" onClick={onToggle}>
+          <Link to={`/patients/${patient.id}/records`}>
+            <Button variant="secondary" className="text-xs h-7 px-2">Record</Button>
+          </Link>
+          <Button variant="secondary" className="text-xs h-7 px-2" onClick={onEdit}>Edit</Button>
+          <Button variant="outline" className="text-xs h-7 px-2 border-red-200 text-red-500 hover:bg-red-50" onClick={onToggle}>
             {patient.isActive ? 'Deact' : 'Reactivate'}
           </Button>
         </div>
