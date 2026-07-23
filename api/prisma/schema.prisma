@@ -49,6 +49,12 @@ enum AuditAction {
   ROLE_REMOVED
   PERMISSION_ASSIGNED
   PERMISSION_REMOVED
+  CLINICAL_RECORD_CREATED
+  CLINICAL_RECORD_UPDATED
+  CLINICAL_INFO_ARCHIVED
+  CLINICAL_NOTE_CREATED
+  CLINICAL_NOTE_FINALIZED
+  CLINICAL_NOTE_AMENDED
 }
 
 // ═══════════════════════════════════════════
@@ -88,6 +94,21 @@ model User {
   assignedUserPermissions UserPermission[] @relation("UserPermissionAssignedBy")
 
   staffMembers StaffMember[]
+  createdClinicalRecords ClinicalRecord[] @relation("ClinicalRecordCreatedBy")
+  updatedClinicalRecords ClinicalRecord[] @relation("ClinicalRecordUpdatedBy")
+  medicalHistoryCreated  MedicalHistoryEntry[] @relation("MedicalHistoryCreatedBy")
+  medicalHistoryUpdated  MedicalHistoryEntry[] @relation("MedicalHistoryUpdatedBy")
+  allergiesCreated       PatientAllergy[] @relation("AllergyCreatedBy")
+  allergiesUpdated       PatientAllergy[] @relation("AllergyUpdatedBy")
+  medicationsCreated     PatientMedication[] @relation("MedicationCreatedBy")
+  medicationsUpdated     PatientMedication[] @relation("MedicationUpdatedBy")
+  odontogramCreated      Odontogram[] @relation("OdontogramCreatedBy")
+  toothRecordsCreated    ToothRecord[] @relation("ToothRecordCreatedBy")
+  diagnosesCreated       Diagnosis[] @relation("DiagnosisCreatedBy")
+  diagnosesUpdated       Diagnosis[] @relation("DiagnosisUpdatedBy")
+  clinicalNotesAuthor    ClinicalNote[] @relation("ClinicalNoteAuthor")
+  clinicalNotesCreated   ClinicalNote[] @relation("ClinicalNoteCreatedBy")
+  clinicalNotesUpdated   ClinicalNote[] @relation("ClinicalNoteUpdatedBy")
 
   @@index([status])
   @@index([deletedAt])
@@ -295,6 +316,256 @@ model AuditLog {
 }
 
 // ═══════════════════════════════════════════
+// CLINICAL RECORDS
+// ═══════════════════════════════════════════
+
+enum ClinicalRecordStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum AllergySeverity {
+  MILD
+  MODERATE
+  SEVERE
+  UNKNOWN
+}
+
+model ClinicalRecord {
+  id           String               @id @default(uuid()) @db.Uuid
+  patientId    String               @unique @db.Uuid
+  patient      Patient              @relation(fields: [patientId], references: [id])
+  status       ClinicalRecordStatus @default(ACTIVE)
+  bloodType    String?
+  generalNotes String?
+
+  createdById String @db.Uuid
+  createdBy   User   @relation("ClinicalRecordCreatedBy", fields: [createdById], references: [id])
+  updatedById String? @db.Uuid
+  updatedBy   User?  @relation("ClinicalRecordUpdatedBy", fields: [updatedById], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  medicalHistory MedicalHistoryEntry[]
+  allergies      PatientAllergy[]
+  medications    PatientMedication[]
+  odontogram     Odontogram?
+  diagnoses      Diagnosis[]
+  notes          ClinicalNote[]
+
+  @@map("clinical_records")
+}
+
+model MedicalHistoryEntry {
+  id               String   @id @default(uuid()) @db.Uuid
+  clinicalRecordId String   @db.Uuid
+  clinicalRecord   ClinicalRecord @relation(fields: [clinicalRecordId], references: [id])
+  condition        String
+  description      String?
+  diagnosedAt      DateTime?
+  isActive         Boolean  @default(true)
+
+  createdById String @db.Uuid
+  createdBy   User   @relation("MedicalHistoryCreatedBy", fields: [createdById], references: [id])
+  updatedById String? @db.Uuid
+  updatedBy   User?  @relation("MedicalHistoryUpdatedBy", fields: [updatedById], references: [id])
+
+  archivedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("medical_history_entries")
+}
+
+model PatientAllergy {
+  id               String          @id @default(uuid()) @db.Uuid
+  clinicalRecordId String          @db.Uuid
+  clinicalRecord   ClinicalRecord  @relation(fields: [clinicalRecordId], references: [id])
+  allergen         String
+  reaction         String?
+  severity         AllergySeverity @default(UNKNOWN)
+  notes            String?
+  isActive         Boolean         @default(true)
+
+  createdById String @db.Uuid
+  createdBy   User   @relation("AllergyCreatedBy", fields: [createdById], references: [id])
+  updatedById String? @db.Uuid
+  updatedBy   User?  @relation("AllergyUpdatedBy", fields: [updatedById], references: [id])
+
+  archivedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("patient_allergies")
+}
+
+model PatientMedication {
+  id               String   @id @default(uuid()) @db.Uuid
+  clinicalRecordId String   @db.Uuid
+  clinicalRecord   ClinicalRecord @relation(fields: [clinicalRecordId], references: [id])
+  name             String
+  dosage           String?
+  frequency        String?
+  route            String?
+  startedAt        DateTime?
+  endedAt          DateTime?
+  prescribedBy     String?
+  notes            String?
+  isActive         Boolean  @default(true)
+
+  createdById String @db.Uuid
+  createdBy   User   @relation("MedicationCreatedBy", fields: [createdById], references: [id])
+  updatedById String? @db.Uuid
+  updatedBy   User?  @relation("MedicationUpdatedBy", fields: [updatedById], references: [id])
+
+  archivedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("patient_medications")
+}
+
+// ═══════════════════════════════════════════
+// ODONTOGRAM & DIAGNOSIS
+// ═══════════════════════════════════════════
+
+enum OdontogramType {
+  PERMANENT
+  PRIMARY
+}
+
+enum ToothCondition {
+  HEALTHY
+  CARIES
+  FILLED
+  CROWN
+  MISSING
+  EXTRACTION_INDICATED
+  IMPLANT
+  ROOT_CANAL
+  FRACTURED
+  OBSERVATION
+  OTHER
+}
+
+model Odontogram {
+  id               String         @id @default(uuid()) @db.Uuid
+  clinicalRecordId String         @unique @db.Uuid
+  clinicalRecord   ClinicalRecord @relation(fields: [clinicalRecordId], references: [id])
+  type             OdontogramType @default(PERMANENT)
+
+  createdById String @db.Uuid
+  createdBy   User   @relation("OdontogramCreatedBy", fields: [createdById], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  teeth ToothRecord[]
+
+  @@map("odontograms")
+}
+
+model ToothRecord {
+  id            String        @id @default(uuid()) @db.Uuid
+  odontogramId  String        @db.Uuid
+  odontogram    Odontogram    @relation(fields: [odontogramId], references: [id])
+  toothNumber   Int
+  condition     ToothCondition @default(HEALTHY)
+  notes         String?
+  isCurrent     Boolean       @default(true)
+
+  createdById String @db.Uuid
+  createdBy   User   @relation("ToothRecordCreatedBy", fields: [createdById], references: [id])
+
+  supersededAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@unique([odontogramId, toothNumber, isCurrent])
+  @@map("tooth_records")
+}
+
+model Diagnosis {
+  id               String   @id @default(uuid()) @db.Uuid
+  clinicalRecordId String   @db.Uuid
+  clinicalRecord   ClinicalRecord @relation(fields: [clinicalRecordId], references: [id])
+  title            String
+  description      String?
+  toothNumber      Int?
+  isActive         Boolean  @default(true)
+
+  createdById String @db.Uuid
+  createdBy   User   @relation("DiagnosisCreatedBy", fields: [createdById], references: [id])
+  updatedById String? @db.Uuid
+  updatedBy   User?  @relation("DiagnosisUpdatedBy", fields: [updatedById], references: [id])
+
+  resolvedAt DateTime?
+  archivedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("diagnoses")
+}
+
+// ═══════════════════════════════════════════
+// CLINICAL NOTES
+// ═══════════════════════════════════════════
+
+enum ClinicalNoteType {
+  INITIAL
+  FOLLOW_UP
+  EVOLUTION
+  EMERGENCY
+  GENERAL
+}
+
+enum ClinicalNoteStatus {
+  DRAFT
+  FINAL
+  AMENDED
+  ARCHIVED
+}
+
+model ClinicalNote {
+  id               String             @id @default(uuid()) @db.Uuid
+  clinicalRecordId String             @db.Uuid
+  clinicalRecord   ClinicalRecord     @relation(fields: [clinicalRecordId], references: [id])
+  appointmentId    String?            @db.Uuid
+  appointment      Appointment?       @relation(fields: [appointmentId], references: [id])
+  authorId         String             @db.Uuid
+  author           User               @relation("ClinicalNoteAuthor", fields: [authorId], references: [id])
+  noteType         ClinicalNoteType   @default(GENERAL)
+  subjective       String?
+  objective        String?
+  assessment       String?
+  plan             String?
+  generalNote      String?
+  status           ClinicalNoteStatus @default(DRAFT)
+
+  amendedAt       DateTime?
+  amendmentReason String?
+  archivedAt      DateTime?
+
+  createdById String @db.Uuid
+  createdBy   User   @relation("ClinicalNoteCreatedBy", fields: [createdById], references: [id])
+  updatedById String? @db.Uuid
+  updatedBy   User?  @relation("ClinicalNoteUpdatedBy", fields: [updatedById], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([clinicalRecordId, createdAt])
+  @@index([appointmentId])
+  @@index([authorId])
+  @@map("clinical_notes")
+}
+
+// ═══════════════════════════════════════════
 // CLINIC SETTINGS
 // ═══════════════════════════════════════════
 
@@ -394,6 +665,7 @@ model Patient {
   deletedAt                   DateTime?
 
   appointments Appointment[]
+  clinicalRecord ClinicalRecord?
 
   @@index([firstName, lastName])
   @@index([phone])
@@ -425,6 +697,7 @@ model Appointment {
   patient    Patient     @relation(fields: [patientId], references: [id])
   staff      StaffMember @relation(fields: [staffId], references: [id])
   treatment  Treatment?  @relation(fields: [treatmentId], references: [id])
+  clinicalNotes ClinicalNote[]
 
   @@index([startAt])
   @@index([staffId, startAt])
