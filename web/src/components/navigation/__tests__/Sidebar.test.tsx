@@ -105,7 +105,7 @@ describe('Sidebar', () => {
       </MemoryRouter>,
     );
 
-    const buttons = document.querySelectorAll('aside [data-slot="button"]');
+    const buttons = document.querySelectorAll('aside button');
     const toggleBtn = Array.from(buttons).find((b) =>
       b.getAttribute('aria-label') === 'Collapse sidebar',
     ) as HTMLElement;

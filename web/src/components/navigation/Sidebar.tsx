@@ -2,7 +2,6 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { NAVIGATION, FUTURE_NAV, isActive } from './NavConfig';
 import { UserMenu } from './UserMenu';
 import { PanelLeftOpen, PanelLeftClose } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
 interface SidebarProps { collapsed: boolean; onToggle: () => void; }
@@ -72,14 +71,14 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
           <FutureNavItem key={item.path} item={item} collapsed={collapsed} />
         ))}
         <div className="px-2 mt-2">
-          <Button
-            variant="ghost"
-            size="icon-sm"
+          <button
+            type="button"
             onClick={onToggle}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="inline-flex items-center justify-center rounded-lg p-2 text-muted-foreground hover:bg-muted transition-colors"
           >
             {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
-          </Button>
+          </button>
         </div>
       </nav>
       <UserMenu collapsed={collapsed} />
