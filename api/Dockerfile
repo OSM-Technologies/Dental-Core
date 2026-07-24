@@ -24,8 +24,6 @@ COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/src/generated ./src/generated
 COPY --from=builder /app/prisma ./prisma
 
-RUN npx prisma generate
-
 EXPOSE 3000
 
 CMD ["sh", "-c", "npx prisma db push --accept-data-loss 2>/dev/null || true; node dist/main"]
