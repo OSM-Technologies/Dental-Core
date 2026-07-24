@@ -14,6 +14,7 @@ import { AppointmentSchedulingModule } from './appointment-scheduling/appointmen
 import { DashboardModule } from './dashboard/dashboard.module';
 import { ClinicalRecordsModule } from './clinical-records/clinical-records.module';
 import { TreatmentPlansModule } from './treatment-plans/treatment-plans.module';
+import { InventoryModule } from './inventory/inventory.module';
 import { HealthController } from './health.controller';
 
 @Module({
@@ -21,7 +22,7 @@ import { HealthController } from './health.controller';
     ConfigModule, DatabaseModule, AuthModule,
     ClinicSettingsModule, StaffModule, TreatmentCatalogModule,
     PatientManagementModule, AppointmentSchedulingModule,
-    DashboardModule, ClinicalRecordsModule, TreatmentPlansModule,
+    DashboardModule, ClinicalRecordsModule, TreatmentPlansModule, InventoryModule,
     GraphQLModule.forRoot<ApolloDriverConfig>({
       driver: ApolloDriver,
       autoSchemaFile: true,
