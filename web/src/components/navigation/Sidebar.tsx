@@ -72,21 +72,14 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
           <FutureNavItem key={item.path} item={item} collapsed={collapsed} />
         ))}
         <div className="px-2 mt-2">
-          <Tooltip>
-            <TooltipTrigger>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={onToggle}
-                aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              >
-                {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="right" className="ml-2">
-              {collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            </TooltipContent>
-          </Tooltip>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={onToggle}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
+          </Button>
         </div>
       </nav>
       <UserMenu collapsed={collapsed} />
