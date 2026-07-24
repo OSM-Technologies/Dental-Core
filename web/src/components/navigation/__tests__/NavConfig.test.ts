@@ -3,8 +3,8 @@ import { NAVIGATION, FUTURE_NAV, isActive } from '../NavConfig';
 
 describe('NavConfig', () => {
   describe('NAVIGATION', () => {
-    it('has 6 enabled items', () => {
-      expect(NAVIGATION).toHaveLength(6);
+    it('has 7 enabled items', () => {
+      expect(NAVIGATION).toHaveLength(7);
       expect(NAVIGATION.every((n) => n.enabled)).toBe(true);
     });
 
@@ -29,8 +29,8 @@ describe('NavConfig', () => {
   });
 
   describe('FUTURE_NAV', () => {
-    it('has 4 disabled items', () => {
-      expect(FUTURE_NAV).toHaveLength(4);
+    it('has 3 disabled items', () => {
+      expect(FUTURE_NAV).toHaveLength(3);
       expect(FUTURE_NAV.every((n) => !n.enabled)).toBe(true);
     });
 

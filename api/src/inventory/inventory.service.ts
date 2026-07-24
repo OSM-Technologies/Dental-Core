@@ -59,7 +59,7 @@ export class InventoryService {
     if (!cat || !cat.isActive) throw new BadRequestException('Category not found or inactive');
     if (input.minimumStock !== undefined && input.minimumStock < 0) throw new BadRequestException('Minimum stock cannot be negative');
     return this.prisma.inventoryItem.create({
-      data: { code, name: input.name.trim(), description: input.description?.trim() || undefined, categoryId: input.categoryId, unitOfMeasure: input.unitOfMeasure || 'UNIT', itemType: input.itemType || 'CONSUMABLE', minimumStock: input.minimumStock || 0, unitCost: input.unitCost || undefined, requiresBatchTracking: input.requiresBatchTracking || false, requiresExpirationTracking: input.requiresExpirationTracking || false, locationId: input.locationId || undefined, createdById: userId, updatedById: userId },
+      data: { code, name: input.name.trim(), description: input.description?.trim() || undefined, categoryId: input.categoryId, unitOfMeasure: input.unitOfMeasure || 'UNIT', itemType: (input.itemType as any) || 'CONSUMABLE', minimumStock: input.minimumStock || 0, unitCost: input.unitCost || undefined, requiresBatchTracking: input.requiresBatchTracking || false, requiresExpirationTracking: input.requiresExpirationTracking || false, locationId: input.locationId || undefined, createdById: userId, updatedById: userId },
     });
   }
 

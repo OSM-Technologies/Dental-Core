@@ -56,7 +56,11 @@ const mockConfigService = {
 
 async function createService(configOverrides?: {
   refreshExpires?: string;
-}): Promise<{ service: AuthService; prisma: typeof mockPrisma; jwt: typeof mockJwt }> {
+}): Promise<{
+  service: AuthService;
+  prisma: typeof mockPrisma;
+  jwt: typeof mockJwt;
+}> {
   jest.clearAllMocks();
 
   const configGet = jest.fn((key: string) => {

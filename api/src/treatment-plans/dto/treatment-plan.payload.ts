@@ -1,7 +1,20 @@
-import { Field, ObjectType, registerEnumType, ID, Int, Float } from '@nestjs/graphql';
+import {
+  Field,
+  ObjectType,
+  registerEnumType,
+  ID,
+  Int,
+  Float,
+} from '@nestjs/graphql';
 import { GraphQLJSON } from 'graphql-type-json';
 
-export enum TreatmentPlanStatus { PROPOSED='PROPOSED', APPROVED='APPROVED', IN_PROGRESS='IN_PROGRESS', COMPLETED='COMPLETED', CANCELLED='CANCELLED' }
+export enum TreatmentPlanStatus {
+  PROPOSED = 'PROPOSED',
+  APPROVED = 'APPROVED',
+  IN_PROGRESS = 'IN_PROGRESS',
+  COMPLETED = 'COMPLETED',
+  CANCELLED = 'CANCELLED',
+}
 registerEnumType(TreatmentPlanStatus, { name: 'TreatmentPlanStatus' });
 
 @ObjectType()
@@ -70,7 +83,8 @@ export class TreatmentPlanPayload {
   @Field() createdAt: Date;
   @Field() updatedAt: Date;
   @Field(() => [TreatmentPlanItemPayload]) items: TreatmentPlanItemPayload[];
-  @Field(() => [TreatmentPlanSessionPayload]) sessions: TreatmentPlanSessionPayload[];
+  @Field(() => [TreatmentPlanSessionPayload])
+  sessions: TreatmentPlanSessionPayload[];
 }
 
 @ObjectType()

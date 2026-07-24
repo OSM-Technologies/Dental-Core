@@ -5,7 +5,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Package, AlertTriangle, ArrowDown, ArrowUp, Wrench, Search, Plus, CalendarClock } from 'lucide-react';
+import { Package, AlertTriangle, ArrowDown, ArrowUp, Wrench, Search, CalendarClock } from 'lucide-react';
 
 const MOVEMENT_LABELS: Record<string, string> = { STOCK_IN: 'Entrada', CONSUMPTION: 'Consumo', ADJUSTMENT_IN: 'Ajuste +', ADJUSTMENT_OUT: 'Ajuste -', INITIAL_STOCK: 'Stock inicial', EXPIRED: 'Caducado', DAMAGED: 'Dañado', LOST: 'Perdido' };
 
@@ -20,7 +20,7 @@ export default function InventoryPage() {
   const [showForm, setShowForm] = useState<string | null>(null);
   const [form, setForm] = useState({ itemId: '', quantity: 1, reason: '', batchId: '' });
 
-  const { items, summary, lowStockItems, expiringBatches, recentMovements, categories, loading, error, stockIn, consume, adjust, refetch } = useInventory(search ? { search } : undefined);
+  const { items, summary, lowStockItems, expiringBatches, recentMovements, loading, error, stockIn, consume, adjust } = useInventory(search ? { search } : undefined);
 
   if (loading) return <div className="p-6 animate-pulse space-y-3"><div className="h-8 bg-gray-200 rounded w-1/4" /><div className="grid grid-cols-2 md:grid-cols-4 gap-3">{[1,2,3,4].map(i=><div key={i} className="h-20 bg-gray-100 rounded" />)}</div></div>;
   if (error) return <div className="p-6"><Card><CardContent className="py-8 text-center"><Package className="mx-auto h-12 w-12 text-gray-300 mb-3" /><p className="text-gray-500">{error}</p></CardContent></Card></div>;

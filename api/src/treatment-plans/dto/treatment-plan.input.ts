@@ -50,7 +50,8 @@ export class CancelTreatmentPlanInput {
 @InputType()
 export class TreatmentPlanFilterInput {
   @Field({ nullable: true }) patientId?: string;
-  @Field(() => TreatmentPlanStatus, { nullable: true }) status?: TreatmentPlanStatus;
+  @Field(() => TreatmentPlanStatus, { nullable: true })
+  status?: TreatmentPlanStatus;
   @Field({ nullable: true }) search?: string;
 }
 
@@ -63,4 +64,11 @@ export class CompleteSessionInput {
 }
 
 @InputType()
-export class AmendClinicalNoteInput { @Field() reason: string; @Field({ nullable: true }) subjective?: string; @Field({ nullable: true }) objective?: string; @Field({ nullable: true }) assessment?: string; @Field({ nullable: true }) plan?: string; @Field({ nullable: true }) generalNote?: string; }
+export class AmendClinicalNoteInput {
+  @Field() reason: string;
+  @Field({ nullable: true }) subjective?: string;
+  @Field({ nullable: true }) objective?: string;
+  @Field({ nullable: true }) assessment?: string;
+  @Field({ nullable: true }) plan?: string;
+  @Field({ nullable: true }) generalNote?: string;
+}

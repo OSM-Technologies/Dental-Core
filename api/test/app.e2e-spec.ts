@@ -27,9 +27,7 @@ describe('API (e2e)', () => {
 
   it('GET / returns 404 (GraphQL-only API)', async () => {
     if (!app) return;
-    await request(app.getHttpServer())
-      .get('/')
-      .expect(404);
+    await request(app.getHttpServer()).get('/').expect(404);
   });
 
   it('POST /graphql login with invalid credentials', async () => {
@@ -43,7 +41,9 @@ describe('API (e2e)', () => {
             login(input: $input) { accessToken user { id email } }
           }
         `,
-        variables: { input: { email: 'noexist@test.com', password: 'Wrong123!' } },
+        variables: {
+          input: { email: 'noexist@test.com', password: 'Wrong123!' },
+        },
       });
 
     expect(response.status).toBe(200);

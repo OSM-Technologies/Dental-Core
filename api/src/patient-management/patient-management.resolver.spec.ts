@@ -2,7 +2,11 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { PatientManagementResolver } from './patient-management.resolver';
 import { PatientManagementService } from './patient-management.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { CreatePatientInput, UpdatePatientInput, PatientFilterInput } from './dto/patient.input';
+import {
+  CreatePatientInput,
+  UpdatePatientInput,
+  PatientFilterInput,
+} from './dto/patient.input';
 import { PatientPayload, PatientPagePayload } from './dto/patient.payload';
 
 jest.mock('../infrastructure/database/prisma/prisma.service', () => ({
@@ -79,7 +83,12 @@ describe('PatientManagementResolver', () => {
     });
 
     it('returns empty page when no results', async () => {
-      service.findAll.mockResolvedValue({ items: [], total: 0, skip: 0, take: 20 });
+      service.findAll.mockResolvedValue({
+        items: [],
+        total: 0,
+        skip: 0,
+        take: 20,
+      });
       const result = await resolver.patients();
       expect(result.items).toHaveLength(0);
       expect(result.total).toBe(0);
@@ -95,7 +104,9 @@ describe('PatientManagementResolver', () => {
 
     it('propagates not found error', async () => {
       service.findOne.mockRejectedValue(new Error('Patient not found'));
-      await expect(resolver.patientById('bad')).rejects.toThrow('Patient not found');
+      await expect(resolver.patientById('bad')).rejects.toThrow(
+        'Patient not found',
+      );
     });
   });
 
@@ -115,7 +126,9 @@ describe('PatientManagementResolver', () => {
     });
 
     it('propagates duplicate email error', async () => {
-      service.create.mockRejectedValue(new Error('A patient with this email already exists'));
+      service.create.mockRejectedValue(
+        new Error('A patient with this email already exists'),
+      );
       const input: CreatePatientInput = {
         firstName: 'Elena',
         lastName: 'Rodriguez',
@@ -125,21 +138,30 @@ describe('PatientManagementResolver', () => {
         emergencyContactName: 'Carlos',
         emergencyContactPhone: '+525559876543',
       };
-      await expect(resolver.createPatient(input)).rejects.toThrow('A patient with this email already exists');
+      await expect(resolver.createPatient(input)).rejects.toThrow(
+        'A patient with this email already exists',
+      );
     });
   });
 
   describe('updatePatient', () => {
     it('updates a patient', async () => {
       const input: UpdatePatientInput = { firstName: 'Elena Maria' };
-      service.update.mockResolvedValue({ ...mockPatient, firstName: 'Elena Maria' });
+      service.update.mockResolvedValue({
+        ...mockPatient,
+        firstName: 'Elena Maria',
+      });
       const result = await resolver.updatePatient('p1', input);
       expect(result.firstName).toBe('Elena Maria');
     });
 
     it('propagates deactivated patient error', async () => {
-      service.update.mockRejectedValue(new Error('Cannot update a deactivated patient'));
-      await expect(resolver.updatePatient('p1', {})).rejects.toThrow('Cannot update a deactivated patient');
+      service.update.mockRejectedValue(
+        new Error('Cannot update a deactivated patient'),
+      );
+      await expect(resolver.updatePatient('p1', {})).rejects.toThrow(
+        'Cannot update a deactivated patient',
+      );
     });
   });
 
@@ -152,7 +174,9 @@ describe('PatientManagementResolver', () => {
 
     it('propagates not found error', async () => {
       service.deactivate.mockRejectedValue(new Error('Patient not found'));
-      await expect(resolver.deactivatePatient('bad')).rejects.toThrow('Patient not found');
+      await expect(resolver.deactivatePatient('bad')).rejects.toThrow(
+        'Patient not found',
+      );
     });
   });
 
@@ -165,7 +189,9 @@ describe('PatientManagementResolver', () => {
 
     it('propagates not found error', async () => {
       service.reactivate.mockRejectedValue(new Error('Patient not found'));
-      await expect(resolver.reactivatePatient('bad')).rejects.toThrow('Patient not found');
+      await expect(resolver.reactivatePatient('bad')).rejects.toThrow(
+        'Patient not found',
+      );
     });
   });
 });

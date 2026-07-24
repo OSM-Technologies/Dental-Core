@@ -1,5 +1,9 @@
 import { validate } from 'class-validator';
-import { CreatePatientInput, UpdatePatientInput, PatientFilterInput } from './patient.input';
+import {
+  CreatePatientInput,
+  UpdatePatientInput,
+  PatientFilterInput,
+} from './patient.input';
 
 describe('CreatePatientInput validation', () => {
   it('passes with required fields', async () => {
@@ -156,7 +160,10 @@ describe('UpdatePatientInput validation', () => {
   });
 
   it('fails with invalid gender', async () => {
-    const input: Record<string, unknown> = new UpdatePatientInput() as Record<string, unknown>;
+    const input: Record<string, unknown> = new UpdatePatientInput() as Record<
+      string,
+      unknown
+    >;
     input.gender = 'INVALID';
 
     const errors = await validate(input as UpdatePatientInput);

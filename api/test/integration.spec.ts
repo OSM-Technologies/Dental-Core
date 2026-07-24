@@ -60,15 +60,23 @@ describe('Integration: Prisma Database (direct)', () => {
     expect(user.credential).toBeDefined();
     expect(user.credential!.passwordHash).toBeDefined();
 
-    const valid = await bcrypt.compare('Admin123!', user.credential!.passwordHash);
+    const valid = await bcrypt.compare(
+      'Admin123!',
+      user.credential!.passwordHash,
+    );
     expect(valid).toBe(true);
 
-    const invalid = await bcrypt.compare('WrongPass', user.credential!.passwordHash);
+    const invalid = await bcrypt.compare(
+      'WrongPass',
+      user.credential!.passwordHash,
+    );
     expect(invalid).toBe(false);
   });
 
   maybe('session can be created and queried', async () => {
-    const user = await prisma!.user.findUnique({ where: { email: 'admin@dentalcore.com' } });
+    const user = await prisma!.user.findUnique({
+      where: { email: 'admin@dentalcore.com' },
+    });
     if (!user) return;
 
     const hash = await bcrypt.hash('test-refresh-token', 4);
@@ -135,31 +143,40 @@ describe('Integration: Prisma Database (direct)', () => {
     await prisma!.treatment.delete({ where: { id: created.id } });
   });
 
-  maybe('staff member can be created with unique constraint on userId', async () => {
-    const user = await prisma!.user.findUnique({ where: { email: 'admin@dentalcore.com' } });
-    const clinic = await prisma!.clinic.findFirst();
+  maybe(
+    'staff member can be created with unique constraint on userId',
+    async () => {
+      const user = await prisma!.user.findUnique({
+        where: { email: 'admin@dentalcore.com' },
+      });
+      const clinic = await prisma!.clinic.findFirst();
 
-    if (!user || !clinic) return;
+      if (!user || !clinic) return;
 
-    const existing = await prisma!.staffMember.findUnique({
-      where: { userId: user.id },
-    });
+      const existing = await prisma!.staffMember.findUnique({
+        where: { userId: user.id },
+      });
 
-    if (existing) {
-      expect(existing.userId).toBe(user.id);
-      expect(existing.clinicId).toBe(clinic.id);
-      return;
-    }
+      if (existing) {
+        expect(existing.userId).toBe(user.id);
+        expect(existing.clinicId).toBe(clinic.id);
+        return;
+      }
 
-    const staff = await prisma!.staffMember.create({
-      data: { clinicId: clinic.id, userId: user.id, role: 'INTEGRATION_TEST' },
-    });
+      const staff = await prisma!.staffMember.create({
+        data: {
+          clinicId: clinic.id,
+          userId: user.id,
+          role: 'INTEGRATION_TEST',
+        },
+      });
 
-    expect(staff.id).toBeDefined();
-    expect(staff.role).toBe('INTEGRATION_TEST');
+      expect(staff.id).toBeDefined();
+      expect(staff.role).toBe('INTEGRATION_TEST');
 
-    await prisma!.staffMember.delete({ where: { id: staff.id } });
-  });
+      await prisma!.staffMember.delete({ where: { id: staff.id } });
+    },
+  );
 
   maybe('business hours can be created and queried', async () => {
     const clinic = await prisma!.clinic.findFirst();

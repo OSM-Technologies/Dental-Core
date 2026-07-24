@@ -40,5 +40,6 @@ export class DashboardSummary {
   @Field(() => Float) confirmedRevenue: number;
   @Field(() => [DentistOccupancy]) dentistOccupancy: DentistOccupancy[];
   @Field(() => [TreatmentUsage]) mostUsedTreatments: TreatmentUsage[];
-  @Field(() => [UpcomingAppointment]) upcomingAppointments: UpcomingAppointment[];
+  @Field(() => [UpcomingAppointment])
+  upcomingAppointments: UpcomingAppointment[];
 }

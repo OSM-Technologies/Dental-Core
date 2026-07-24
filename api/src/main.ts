@@ -15,7 +15,9 @@ async function bootstrap() {
   const config = app.get(ConfigService);
   app.enableCors();
 
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }));
+  app.useGlobalPipes(
+    new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }),
+  );
   app.useGlobalFilters(new PrismaExceptionFilter());
 
   const port = config.get('app.port');

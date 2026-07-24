@@ -8,18 +8,32 @@ jest.mock('../infrastructure/database/prisma/prisma.service', () => ({
 }));
 
 const mockPatient = {
-  id: 'p1', firstName: 'Elena', lastName: 'Rodriguez', email: 'elena@test.com',
-  phone: '+525551234567', dateOfBirth: new Date('1990-05-15'), gender: 'Female',
-  address: 'Calle 123', allergies: 'Penicillin',
-  emergencyContactName: 'Carlos Rodriguez', emergencyContactPhone: '+525559876543',
-  emergencyContactRelationship: 'Spouse', isActive: true,
-  createdAt: new Date(), updatedAt: new Date(), deletedAt: null,
+  id: 'p1',
+  firstName: 'Elena',
+  lastName: 'Rodriguez',
+  email: 'elena@test.com',
+  phone: '+525551234567',
+  dateOfBirth: new Date('1990-05-15'),
+  gender: 'Female',
+  address: 'Calle 123',
+  allergies: 'Penicillin',
+  emergencyContactName: 'Carlos Rodriguez',
+  emergencyContactPhone: '+525559876543',
+  emergencyContactRelationship: 'Spouse',
+  isActive: true,
+  createdAt: new Date(),
+  updatedAt: new Date(),
+  deletedAt: null,
 };
 
 const mockPrisma = {
   patient: {
-    findMany: jest.fn(), findUnique: jest.fn(), findFirst: jest.fn(),
-    create: jest.fn(), update: jest.fn(), count: jest.fn(),
+    findMany: jest.fn(),
+    findUnique: jest.fn(),
+    findFirst: jest.fn(),
+    create: jest.fn(),
+    update: jest.fn(),
+    count: jest.fn(),
   },
 };
 
@@ -29,7 +43,10 @@ describe('PatientManagementService', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     const module: TestingModule = await Test.createTestingModule({
-      providers: [PatientManagementService, { provide: PrismaService, useValue: mockPrisma }],
+      providers: [
+        PatientManagementService,
+        { provide: PrismaService, useValue: mockPrisma },
+      ],
     }).compile();
     service = module.get(PatientManagementService);
   });
@@ -58,7 +75,14 @@ describe('PatientManagementService', () => {
   });
 
   describe('create', () => {
-    const input = { firstName: 'Elena', lastName: 'Rodriguez', phone: '+525551234567', dateOfBirth: '1990-05-15', emergencyContactName: 'C', emergencyContactPhone: '+525559876543' };
+    const input = {
+      firstName: 'Elena',
+      lastName: 'Rodriguez',
+      phone: '+525551234567',
+      dateOfBirth: '1990-05-15',
+      emergencyContactName: 'C',
+      emergencyContactPhone: '+525559876543',
+    };
 
     it('creates a patient', async () => {
       mockPrisma.patient.findFirst.mockResolvedValue(null);
@@ -69,11 +93,15 @@ describe('PatientManagementService', () => {
 
     it('throws on duplicate email', async () => {
       mockPrisma.patient.findFirst.mockResolvedValueOnce(mockPatient);
-      await expect(service.create({ ...input, email: 'elena@test.com' })).rejects.toThrow(ConflictException);
+      await expect(
+        service.create({ ...input, email: 'elena@test.com' }),
+      ).rejects.toThrow(ConflictException);
     });
 
     it('throws on future date of birth', async () => {
-      await expect(service.create({ ...input, dateOfBirth: '2099-01-01' })).rejects.toThrow(BadRequestException);
+      await expect(
+        service.create({ ...input, dateOfBirth: '2099-01-01' }),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 
@@ -90,7 +118,9 @@ describe('PatientManagementService', () => {
     it('throws if patient is deactivated', async () => {
       const inactive = { ...mockPatient, isActive: false };
       mockPrisma.patient.findUnique.mockResolvedValue(inactive);
-      await expect(service.update('p1', { firstName: 'Test' })).rejects.toThrow('Cannot update a deactivated patient');
+      await expect(service.update('p1', { firstName: 'Test' })).rejects.toThrow(
+        'Cannot update a deactivated patient',
+      );
     });
   });
 

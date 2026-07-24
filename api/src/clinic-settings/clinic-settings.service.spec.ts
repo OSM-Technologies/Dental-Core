@@ -10,7 +10,10 @@ jest.mock('../infrastructure/database/prisma/prisma.service', () => ({
 const mockConfigService = {
   get: jest.fn((key: string) => {
     if (key === 'clinic')
-      return { defaultTimezone: 'America/Mexico_City', defaultName: 'DentalCore Clinic' };
+      return {
+        defaultTimezone: 'America/Mexico_City',
+        defaultName: 'DentalCore Clinic',
+      };
     return {};
   }),
 };

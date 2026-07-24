@@ -1,5 +1,14 @@
 import { InputType, Field, ID, Int } from '@nestjs/graphql';
-import { IsString, IsOptional, IsUUID, IsDateString, IsInt, IsIn, Min, IsEnum } from 'class-validator';
+import {
+  IsString,
+  IsOptional,
+  IsUUID,
+  IsDateString,
+  IsInt,
+  IsIn,
+  Min,
+  IsEnum,
+} from 'class-validator';
 
 export enum AppointmentStatus {
   SCHEDULED = 'SCHEDULED',

@@ -1,6 +1,15 @@
-import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ConflictException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../infrastructure/database/prisma/prisma.service';
-import { CreatePatientInput, UpdatePatientInput, PatientFilterInput } from './dto/patient.input';
+import {
+  CreatePatientInput,
+  UpdatePatientInput,
+  PatientFilterInput,
+} from './dto/patient.input';
 import { PatientPayload, PatientPagePayload } from './dto/patient.payload';
 import type { Patient } from '../generated/prisma/client';
 
@@ -8,7 +17,11 @@ import type { Patient } from '../generated/prisma/client';
 export class PatientManagementService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll(filter?: PatientFilterInput, skip?: number, take?: number): Promise<PatientPagePayload> {
+  async findAll(
+    filter?: PatientFilterInput,
+    skip?: number,
+    take?: number,
+  ): Promise<PatientPagePayload> {
     const where: Record<string, unknown> = {};
     if (filter?.isActive !== undefined) where.isActive = filter.isActive;
     if (filter?.search) {
@@ -21,15 +34,26 @@ export class PatientManagementService {
       ];
     }
     const [items, total] = await Promise.all([
-      this.prisma.patient.findMany({ where, skip: skip || 0, take: take || 20, orderBy: { createdAt: 'desc' } }),
+      this.prisma.patient.findMany({
+        where,
+        skip: skip || 0,
+        take: take || 20,
+        orderBy: { createdAt: 'desc' },
+      }),
       this.prisma.patient.count({ where }),
     ]);
-    return { items: items.map((p) => this.map(p)), total, skip: skip || 0, take: take || 20 };
+    return {
+      items: items.map((p) => this.map(p)),
+      total,
+      skip: skip || 0,
+      take: take || 20,
+    };
   }
 
   async findOne(id: string): Promise<PatientPayload> {
     const patient = await this.prisma.patient.findUnique({ where: { id } });
-    if (!patient || patient.deletedAt) throw new NotFoundException('Patient not found');
+    if (!patient || patient.deletedAt)
+      throw new NotFoundException('Patient not found');
     return this.map(patient);
   }
 
@@ -38,17 +62,25 @@ export class PatientManagementService {
     this.validateDateOfBirth(normalized.dateOfBirth);
 
     await this.checkDuplicates(normalized.email, normalized.phone);
-    const result = await this.prisma.patient.create({ data: { ...normalized, dateOfBirth: new Date(normalized.dateOfBirth as string) } as any });
+    const result = await this.prisma.patient.create({
+      data: {
+        ...normalized,
+        dateOfBirth: new Date(normalized.dateOfBirth as string),
+      } as any,
+    });
     return this.map(result);
   }
 
   async update(id: string, input: UpdatePatientInput): Promise<PatientPayload> {
     const patient = await this.prisma.patient.findUnique({ where: { id } });
-    if (!patient || patient.deletedAt) throw new NotFoundException('Patient not found');
-    if (!patient.isActive) throw new BadRequestException('Cannot update a deactivated patient');
+    if (!patient || patient.deletedAt)
+      throw new NotFoundException('Patient not found');
+    if (!patient.isActive)
+      throw new BadRequestException('Cannot update a deactivated patient');
 
     const normalized = this.normalize(input as Record<string, any>);
-    if (normalized.dateOfBirth) this.validateDateOfBirth(normalized.dateOfBirth);
+    if (normalized.dateOfBirth)
+      this.validateDateOfBirth(normalized.dateOfBirth);
     if (normalized.email && normalized.email !== patient.email) {
       await this.checkDuplicateField('email', normalized.email);
     }
@@ -57,22 +89,35 @@ export class PatientManagementService {
     }
     const result = await this.prisma.patient.update({
       where: { id },
-      data: (normalized.dateOfBirth ? { ...normalized, dateOfBirth: new Date(normalized.dateOfBirth as string) } : normalized) as any,
+      data: (normalized.dateOfBirth
+        ? {
+            ...normalized,
+            dateOfBirth: new Date(normalized.dateOfBirth as string),
+          }
+        : normalized) as any,
     });
     return this.map(result);
   }
 
   async deactivate(id: string): Promise<PatientPayload> {
     const patient = await this.prisma.patient.findUnique({ where: { id } });
-    if (!patient || patient.deletedAt) throw new NotFoundException('Patient not found');
-    const result = await this.prisma.patient.update({ where: { id }, data: { isActive: false } });
+    if (!patient || patient.deletedAt)
+      throw new NotFoundException('Patient not found');
+    const result = await this.prisma.patient.update({
+      where: { id },
+      data: { isActive: false },
+    });
     return this.map(result);
   }
 
   async reactivate(id: string): Promise<PatientPayload> {
     const patient = await this.prisma.patient.findUnique({ where: { id } });
-    if (!patient || patient.deletedAt) throw new NotFoundException('Patient not found');
-    const result = await this.prisma.patient.update({ where: { id }, data: { isActive: true } });
+    if (!patient || patient.deletedAt)
+      throw new NotFoundException('Patient not found');
+    const result = await this.prisma.patient.update({
+      where: { id },
+      data: { isActive: true },
+    });
     return this.map(result);
   }
 
@@ -100,7 +145,10 @@ export class PatientManagementService {
     const data = { ...input };
     if (data.email) data.email = data.email.trim().toLowerCase();
     if (data.phone) data.phone = data.phone.trim().replace(/\s+/g, '');
-    if (data.emergencyContactPhone) data.emergencyContactPhone = data.emergencyContactPhone.trim().replace(/\s+/g, '');
+    if (data.emergencyContactPhone)
+      data.emergencyContactPhone = data.emergencyContactPhone
+        .trim()
+        .replace(/\s+/g, '');
     if (data.firstName) data.firstName = data.firstName.trim();
     if (data.lastName) data.lastName = data.lastName.trim();
     return data;
@@ -108,8 +156,10 @@ export class PatientManagementService {
 
   private validateDateOfBirth(dob: string): void {
     const date = new Date(dob);
-    if (isNaN(date.getTime())) throw new BadRequestException('Invalid date of birth');
-    if (date > new Date()) throw new BadRequestException('Date of birth cannot be in the future');
+    if (isNaN(date.getTime()))
+      throw new BadRequestException('Invalid date of birth');
+    if (date > new Date())
+      throw new BadRequestException('Date of birth cannot be in the future');
   }
 
   private async checkDuplicates(email?: string, phone?: string): Promise<void> {
@@ -117,8 +167,16 @@ export class PatientManagementService {
     if (phone) await this.checkDuplicateField('phone', phone);
   }
 
-  private async checkDuplicateField(field: 'email' | 'phone', value: string): Promise<void> {
-    const existing = await this.prisma.patient.findFirst({ where: { [field]: value } });
-    if (existing) throw new ConflictException(`A patient with this ${field} already exists`);
+  private async checkDuplicateField(
+    field: 'email' | 'phone',
+    value: string,
+  ): Promise<void> {
+    const existing = await this.prisma.patient.findFirst({
+      where: { [field]: value },
+    });
+    if (existing)
+      throw new ConflictException(
+        `A patient with this ${field} already exists`,
+      );
   }
 }

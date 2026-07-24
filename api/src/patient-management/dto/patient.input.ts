@@ -1,7 +1,14 @@
 import { InputType, Field, ID } from '@nestjs/graphql';
 import {
-  IsString, IsOptional, IsEmail, IsPhoneNumber, IsDateString,
-  IsBoolean, IsIn, MinLength, MaxLength,
+  IsString,
+  IsOptional,
+  IsEmail,
+  IsPhoneNumber,
+  IsDateString,
+  IsBoolean,
+  IsIn,
+  MinLength,
+  MaxLength,
 } from 'class-validator';
 
 @InputType()

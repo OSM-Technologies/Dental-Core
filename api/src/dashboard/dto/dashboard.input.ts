@@ -3,12 +3,16 @@ import { IsDateString, IsOptional, IsUUID } from 'class-validator';
 
 @InputType()
 export class DashboardFilterInput {
-  @Field() @IsDateString()
+  @Field()
+  @IsDateString()
   startDate: string;
 
-  @Field() @IsDateString()
+  @Field()
+  @IsDateString()
   endDate: string;
 
-  @Field(() => ID, { nullable: true }) @IsUUID() @IsOptional()
+  @Field(() => ID, { nullable: true })
+  @IsUUID()
+  @IsOptional()
   professionalId?: string;
 }

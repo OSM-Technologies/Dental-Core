@@ -1,8 +1,19 @@
-import { CreateClinicalRecordInput, AllergyInput, MedicationInput, UpdateToothInput, MedicalHistoryInput, CreateClinicalNoteInput, AmendClinicalNoteInput } from './clinical-record.input';
+import {
+  CreateClinicalRecordInput,
+  AllergyInput,
+  MedicationInput,
+  UpdateToothInput,
+  MedicalHistoryInput,
+  CreateClinicalNoteInput,
+  AmendClinicalNoteInput,
+} from './clinical-record.input';
 
 describe('CreateClinicalRecordInput', () => {
   it('accepts required fields', () => {
-    const i = Object.assign(new CreateClinicalRecordInput(), { patientId: 'p1', bloodType: 'A+' });
+    const i = Object.assign(new CreateClinicalRecordInput(), {
+      patientId: 'p1',
+      bloodType: 'A+',
+    });
     expect(i.patientId).toBe('p1');
     expect(i.bloodType).toBe('A+');
   });
@@ -15,14 +26,21 @@ describe('CreateClinicalRecordInput', () => {
 
 describe('MedicalHistoryInput', () => {
   it('accepts required fields', () => {
-    const i = Object.assign(new MedicalHistoryInput(), { clinicalRecordId: 'cr1', condition: 'Diabetes' });
+    const i = Object.assign(new MedicalHistoryInput(), {
+      clinicalRecordId: 'cr1',
+      condition: 'Diabetes',
+    });
     expect(i.condition).toBe('Diabetes');
   });
 });
 
 describe('AllergyInput', () => {
   it('accepts all fields', () => {
-    const i = Object.assign(new AllergyInput(), { clinicalRecordId: 'cr1', allergen: 'Penicillin', severity: 'SEVERE' });
+    const i = Object.assign(new AllergyInput(), {
+      clinicalRecordId: 'cr1',
+      allergen: 'Penicillin',
+      severity: 'SEVERE',
+    });
     expect(i.allergen).toBe('Penicillin');
     expect(i.severity).toBe('SEVERE');
   });
@@ -30,7 +48,11 @@ describe('AllergyInput', () => {
 
 describe('MedicationInput', () => {
   it('accepts all fields', () => {
-    const i = Object.assign(new MedicationInput(), { clinicalRecordId: 'cr1', name: 'Amoxicillin', dosage: '500mg' });
+    const i = Object.assign(new MedicationInput(), {
+      clinicalRecordId: 'cr1',
+      name: 'Amoxicillin',
+      dosage: '500mg',
+    });
     expect(i.name).toBe('Amoxicillin');
     expect(i.dosage).toBe('500mg');
   });
@@ -38,7 +60,10 @@ describe('MedicationInput', () => {
 
 describe('UpdateToothInput', () => {
   it('accepts required fields', () => {
-    const i = Object.assign(new UpdateToothInput(), { toothNumber: 11, condition: 'CARIES' });
+    const i = Object.assign(new UpdateToothInput(), {
+      toothNumber: 11,
+      condition: 'CARIES',
+    });
     expect(i.toothNumber).toBe(11);
     expect(i.condition).toBe('CARIES');
   });
@@ -46,7 +71,11 @@ describe('UpdateToothInput', () => {
 
 describe('CreateClinicalNoteInput', () => {
   it('accepts SOAP fields', () => {
-    const i = Object.assign(new CreateClinicalNoteInput(), { clinicalRecordId: 'cr1', subjective: 'Pain', objective: 'Swelling' });
+    const i = Object.assign(new CreateClinicalNoteInput(), {
+      clinicalRecordId: 'cr1',
+      subjective: 'Pain',
+      objective: 'Swelling',
+    });
     expect(i.subjective).toBe('Pain');
     expect(i.objective).toBe('Swelling');
   });

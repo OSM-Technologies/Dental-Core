@@ -1,7 +1,11 @@
 import { Resolver, Query, Mutation, Args, Int } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { PatientManagementService } from './patient-management.service';
-import { CreatePatientInput, UpdatePatientInput, PatientFilterInput } from './dto/patient.input';
+import {
+  CreatePatientInput,
+  UpdatePatientInput,
+  PatientFilterInput,
+} from './dto/patient.input';
 import { PatientPayload, PatientPagePayload } from './dto/patient.payload';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
@@ -25,7 +29,9 @@ export class PatientManagementResolver {
   }
 
   @Mutation(() => PatientPayload)
-  createPatient(@Args('input') input: CreatePatientInput): Promise<PatientPayload> {
+  createPatient(
+    @Args('input') input: CreatePatientInput,
+  ): Promise<PatientPayload> {
     return this.service.create(input);
   }
 

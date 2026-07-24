@@ -1,8 +1,17 @@
 import { Resolver, Query, Mutation, Args, Int } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { AppointmentSchedulingService } from './appointment-scheduling.service';
-import { CreateAppointmentInput, UpdateAppointmentInput, RescheduleAppointmentInput, CancelAppointmentInput, AppointmentFilterInput } from './dto/appointment.input';
-import { AppointmentPayload, AvailabilitySlot } from './dto/appointment.payload';
+import {
+  CreateAppointmentInput,
+  UpdateAppointmentInput,
+  RescheduleAppointmentInput,
+  CancelAppointmentInput,
+  AppointmentFilterInput,
+} from './dto/appointment.input';
+import {
+  AppointmentPayload,
+  AvailabilitySlot,
+} from './dto/appointment.payload';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
@@ -26,22 +35,34 @@ export class AppointmentSchedulingResolver {
   }
 
   @Query(() => [AvailabilitySlot])
-  professionalAvailability(@Args('staffId') staffId: string, @Args('date') date: string): Promise<AvailabilitySlot[]> {
+  professionalAvailability(
+    @Args('staffId') staffId: string,
+    @Args('date') date: string,
+  ): Promise<AvailabilitySlot[]> {
     return this.service.getAvailability(staffId, date);
   }
 
   @Mutation(() => AppointmentPayload)
-  createAppointment(@Args('input') input: CreateAppointmentInput, @CurrentUser() user: any): Promise<AppointmentPayload> {
+  createAppointment(
+    @Args('input') input: CreateAppointmentInput,
+    @CurrentUser() user: any,
+  ): Promise<AppointmentPayload> {
     return this.service.create(input, user.id);
   }
 
   @Mutation(() => AppointmentPayload)
-  updateAppointment(@Args('id') id: string, @Args('input') input: UpdateAppointmentInput): Promise<AppointmentPayload> {
+  updateAppointment(
+    @Args('id') id: string,
+    @Args('input') input: UpdateAppointmentInput,
+  ): Promise<AppointmentPayload> {
     return this.service.update(id, input);
   }
 
   @Mutation(() => AppointmentPayload)
-  rescheduleAppointment(@Args('id') id: string, @Args('input') input: RescheduleAppointmentInput): Promise<AppointmentPayload> {
+  rescheduleAppointment(
+    @Args('id') id: string,
+    @Args('input') input: RescheduleAppointmentInput,
+  ): Promise<AppointmentPayload> {
     return this.service.reschedule(id, input);
   }
 
@@ -56,7 +77,10 @@ export class AppointmentSchedulingResolver {
   }
 
   @Mutation(() => AppointmentPayload)
-  cancelAppointment(@Args('id') id: string, @Args('input', { nullable: true }) input?: CancelAppointmentInput): Promise<AppointmentPayload> {
+  cancelAppointment(
+    @Args('id') id: string,
+    @Args('input', { nullable: true }) input?: CancelAppointmentInput,
+  ): Promise<AppointmentPayload> {
     return this.service.cancel(id, input);
   }
 

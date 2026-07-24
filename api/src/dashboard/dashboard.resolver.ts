@@ -11,7 +11,9 @@ export class DashboardResolver {
   constructor(private readonly service: DashboardService) {}
 
   @Query(() => DashboardSummary)
-  dashboardSummary(@Args('input') input: DashboardFilterInput): Promise<DashboardSummary> {
+  dashboardSummary(
+    @Args('input') input: DashboardFilterInput,
+  ): Promise<DashboardSummary> {
     return this.service.getSummary(input);
   }
 }
