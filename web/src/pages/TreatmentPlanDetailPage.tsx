@@ -15,7 +15,7 @@ function ProgressBar({ pct }: { pct: number }) {
 
 export default function TreatmentPlanDetailPage() {
   const { patientId, planId } = useParams<{ patientId: string; planId: string }>();
-  const { plan, loading, error, addItem, archiveItem, approve, start, complete, cancel, completeSession, createSessions, refetch } = useTreatmentPlan(planId || '');
+  const { plan, loading, error, addItem, archiveItem, approve, start, complete, cancel, completeSession, createSessions } = useTreatmentPlan(planId || '');
   const [showAddItem, setShowAddItem] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [showCancel, setShowCancel] = useState(false);

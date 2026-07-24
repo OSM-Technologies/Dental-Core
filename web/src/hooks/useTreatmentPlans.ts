@@ -56,7 +56,7 @@ const COMPLETE_SESSION = gql`mutation CompleteSession($input: CompleteSessionInp
 const CREATE_SESSIONS = gql`mutation CreateSessions($planId: String!) { createTreatmentPlanSessions(planId: $planId) { id sessions { id sessionNumber status } } }`;
 
 export function useTreatmentPlans(patientId: string, filter?: { status?: string }) {
-  const { data, loading, error, refetch, fetchMore } = useQuery<any>(PLANS_QUERY, {
+  const { data, loading, error, refetch } = useQuery<any>(PLANS_QUERY, {
     variables: { patientId, filter: filter || {}, skip: 0, take: 20 },
   });
   const [createMut] = useMutation(CREATE_MUT);
