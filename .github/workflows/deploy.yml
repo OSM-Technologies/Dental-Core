@@ -1,0 +1,202 @@
+name: DentalCore CI/CD
+
+on:
+  push:
+    branches: [QA]
+  pull_request:
+    branches: [QA]
+
+env:
+  NODE_VERSION: '22'
+
+jobs:
+  # ──────────────────────────────────────────────
+  # Job 1 — Test & Build
+  # ──────────────────────────────────────────────
+  test:
+    name: Test & Build
+    runs-on: self-hosted
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: dental-core-test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # ── API ────────────────────────────────
+
+      - name: Cache API node_modules
+        uses: actions/cache@v4
+        with:
+          path: api/node_modules
+          key: api-npm-${{ runner.os }}-${{ hashFiles('api/package-lock.json') }}
+          restore-keys: api-npm-${{ runner.os }}-
+
+      - name: Install API dependencies
+        run: npm ci
+        working-directory: api
+
+      - name: Lint API (Biome)
+        run: npx biome check --max-diagnostics 50 .
+        working-directory: api
+
+      - name: Generate Prisma Client
+        run: npm run prisma:generate
+        working-directory: api
+
+      - name: Push schema to test DB
+        run: npx prisma db push --accept-data-loss
+        working-directory: api
+        env:
+          POSTGRES_HOST: localhost
+          POSTGRES_PORT: 5432
+          POSTGRES_USERNAME: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DATABASE: dental-core-test
+
+      - name: Unit tests (API)
+        run: npm run test
+        working-directory: api
+        env:
+          POSTGRES_HOST: localhost
+          POSTGRES_PORT: 5432
+          POSTGRES_USERNAME: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DATABASE: dental-core-test
+          JWT_ACCESS_SECRET: ci-access-secret-change-me
+          JWT_REFRESH_SECRET: ci-refresh-secret-change-me
+          JWT_ACCESS_EXPIRES: 15m
+          JWT_REFRESH_EXPIRES: 7d
+
+      - name: Build API
+        run: npm run build
+        working-directory: api
+
+      # ── Web ────────────────────────────────
+
+      - name: Cache Web node_modules
+        uses: actions/cache@v4
+        with:
+          path: web/node_modules
+          key: web-npm-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
+          restore-keys: web-npm-${{ runner.os }}-
+
+      - name: Install Web dependencies
+        run: npm ci
+        working-directory: web
+
+      - name: Lint Web
+        run: npm run lint
+        working-directory: web
+
+      - name: Unit tests (Web)
+        run: npm run test
+        working-directory: web
+
+      - name: Build Web
+        run: npm run build
+        working-directory: web
+
+      # ── Artifacts ──────────────────────────
+
+      - name: Upload API dist
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-dist
+          path: api/dist
+          retention-days: 1
+
+      - name: Upload Web dist
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: web/dist
+          retention-days: 1
+
+  # ──────────────────────────────────────────────
+  # Job 2 — Deploy (solo en push a QA, no en PR)
+  # ──────────────────────────────────────────────
+  deploy:
+    name: Deploy to QA
+    needs: test
+    runs-on: self-hosted
+    timeout-minutes: 10
+    if: github.event_name == 'push' && github.ref == 'refs/heads/QA'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download API dist
+        uses: actions/download-artifact@v4
+        with:
+          name: api-dist
+          path: api/dist
+
+      - name: Download Web dist
+        uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: web/dist
+
+      - name: Deploy with Docker Compose (Production)
+        env:
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          POSTGRES_USERNAME: ${{ secrets.POSTGRES_USERNAME }}
+          POSTGRES_DATABASE: ${{ secrets.POSTGRES_DATABASE }}
+          POSTGRES_HOST: ${{ secrets.POSTGRES_HOST }}
+          POSTGRES_PORT: ${{ secrets.POSTGRES_PORT }}
+          JWT_ACCESS_SECRET: ${{ secrets.JWT_ACCESS_SECRET }}
+          JWT_REFRESH_SECRET: ${{ secrets.JWT_REFRESH_SECRET }}
+          JWT_ACCESS_EXPIRES: ${{ secrets.JWT_ACCESS_EXPIRES }}
+          JWT_REFRESH_EXPIRES: ${{ secrets.JWT_REFRESH_EXPIRES }}
+        run: |
+          docker compose -f docker-compose.prod.yml up --build -d --wait
+
+      - name: Health check
+        run: |
+          for i in $(seq 1 10); do
+            if curl -sf http://localhost:3000/health; then
+              echo "✅ Backend healthy"
+              exit 0
+            fi
+            echo "⏳ Waiting for backend... attempt $i/10"
+            sleep 3
+          done
+          echo "❌ Backend failed health check"
+          docker compose -f docker-compose.prod.yml logs api
+          exit 1
+
+      - name: Post-deploy summary
+        run: |
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          echo "✅ Deploy completado en QA"
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          echo "🌐 Frontend : http://localhost"
+          echo "🔌 Backend  : http://localhost:3000"
+          echo "📊 GraphQL  : http://localhost:3000/graphql"
+          echo "🏥 Health   : http://localhost:3000/health"
+          echo ""
+          echo "⚠️  Migraciones NO ejecutadas automáticamente."
+          echo "   Si hay migraciones pendientes, ejecuta manualmente:"
+          echo "   cd api && dotenv -e ../.env -- npx prisma migrate deploy"
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
