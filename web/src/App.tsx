@@ -12,6 +12,7 @@ import ClinicalRecordPage from './pages/ClinicalRecordPage';
 import TreatmentPlanListPage from './pages/TreatmentPlanListPage';
 import TreatmentPlanFormPage from './pages/TreatmentPlanFormPage';
 import TreatmentPlanDetailPage from './pages/TreatmentPlanDetailPage';
+import InventoryPage from './pages/InventoryPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AppShell } from './components/navigation/AppShell';
@@ -36,6 +37,7 @@ function App() {
                 <Route path="/patients/:patientId/treatment-plans" element={<TreatmentPlanListPage />} />
                 <Route path="/patients/:patientId/treatment-plans/new" element={<TreatmentPlanFormPage />} />
                 <Route path="/patients/:patientId/treatment-plans/:planId" element={<TreatmentPlanDetailPage />} />
+                <Route path="/inventory" element={<InventoryPage />} />
                 </Route>
               <Route path="*" element={<Navigate to="/login" replace />} />
             </Routes>
