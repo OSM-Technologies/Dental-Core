@@ -109,6 +109,10 @@ model User {
   planItemsCreated       TreatmentPlanItem[] @relation("PlanItemCreatedBy")
   planItemsUpdated       TreatmentPlanItem[] @relation("PlanItemUpdatedBy")
   sessionsPerformed      TreatmentPlanSession[] @relation("SessionPerformedBy")
+  inventoryItemsCreated  InventoryItem[] @relation("InventoryItemCreatedBy")
+  inventoryItemsUpdated  InventoryItem[] @relation("InventoryItemUpdatedBy")
+  movementsPerformed     InventoryMovement[] @relation("MovementPerformedBy")
+  movementsReversed      InventoryMovement[] @relation("MovementReversedBy")
   odontogramCreated      Odontogram[] @relation("OdontogramCreatedBy")
   toothRecordsCreated    ToothRecord[] @relation("ToothRecordCreatedBy")
   diagnosesCreated       Diagnosis[] @relation("DiagnosisCreatedBy")
@@ -621,6 +625,7 @@ model TreatmentPlan {
 
   items    TreatmentPlanItem[]
   sessions TreatmentPlanSession[]
+  inventoryMovements InventoryMovement[]
 
   @@index([patientId, status])
   @@index([status])
@@ -658,6 +663,7 @@ model TreatmentPlanItem {
 
   archivedAt DateTime?
   sessions TreatmentPlanSession[]
+  inventoryMovements InventoryMovement[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -693,6 +699,164 @@ model TreatmentPlanSession {
 }
 
 // ═══════════════════════════════════════════
+// INVENTORY MANAGEMENT
+// ═══════════════════════════════════════════
+
+enum InventoryMovementType {
+  INITIAL_STOCK
+  STOCK_IN
+  CONSUMPTION
+  ADJUSTMENT_IN
+  ADJUSTMENT_OUT
+  RETURN
+  EXPIRED
+  DAMAGED
+  LOST
+}
+
+enum InventoryItemType {
+  CONSUMABLE
+  MEDICATION
+  MATERIAL
+  DISPOSABLE_INSTRUMENT
+  OTHER
+}
+
+model InventoryCategory {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  items InventoryItem[]
+
+  @@map("inventory_categories")
+}
+
+model InventoryItem {
+  id                        String             @id @default(uuid()) @db.Uuid
+  code                      String             @unique
+  name                      String
+  description               String?
+  categoryId                String             @db.Uuid
+  category                  InventoryCategory  @relation(fields: [categoryId], references: [id])
+  unitOfMeasure             String             @default("UNIT")
+  itemType                  InventoryItemType  @default(CONSUMABLE)
+  currentStock              Decimal            @default(0) @db.Decimal(10, 2)
+  minimumStock              Decimal            @default(0) @db.Decimal(10, 2)
+  unitCost                  Decimal?           @db.Decimal(10, 2)
+  requiresBatchTracking     Boolean            @default(false)
+  requiresExpirationTracking Boolean           @default(false)
+  locationId                String?            @db.Uuid
+  location                  InventoryLocation? @relation(fields: [locationId], references: [id])
+  isActive                  Boolean            @default(true)
+
+  createdById String  @db.Uuid
+  createdBy   User    @relation("InventoryItemCreatedBy", fields: [createdById], references: [id])
+  updatedById String? @db.Uuid
+  updatedBy   User?   @relation("InventoryItemUpdatedBy", fields: [updatedById], references: [id])
+
+  deactivatedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  movements InventoryMovement[]
+  batches   InventoryBatch[]
+
+  @@index([categoryId])
+  @@index([isActive])
+  @@index([name])
+  @@map("inventory_items")
+}
+
+model InventoryLocation {
+  id          String   @id @default(uuid()) @db.Uuid
+  clinicId    String   @db.Uuid
+  clinic      Clinic   @relation(fields: [clinicId], references: [id])
+  name        String
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  items     InventoryItem[]
+  movements InventoryMovement[]
+  batches   InventoryBatch[]
+
+  @@map("inventory_locations")
+}
+
+model InventoryMovement {
+  id                  String                  @id @default(uuid()) @db.Uuid
+  inventoryItemId     String                  @db.Uuid
+  inventoryItem       InventoryItem           @relation(fields: [inventoryItemId], references: [id])
+  locationId          String?                 @db.Uuid
+  location            InventoryLocation?      @relation(fields: [locationId], references: [id])
+  batchId             String?                 @db.Uuid
+  batch               InventoryBatch?         @relation(fields: [batchId], references: [id])
+  movementType        InventoryMovementType
+  quantity            Decimal                 @db.Decimal(10, 2)
+  unitCost            Decimal?                @db.Decimal(10, 2)
+  previousStock       Decimal                 @db.Decimal(10, 2)
+  resultingStock      Decimal                 @db.Decimal(10, 2)
+  reason              String?
+  referenceType       String?
+  referenceId         String?
+  appointmentId       String?                 @db.Uuid
+  appointment         Appointment?            @relation(fields: [appointmentId], references: [id])
+  treatmentPlanId     String?                 @db.Uuid
+  treatmentPlan       TreatmentPlan?          @relation(fields: [treatmentPlanId], references: [id])
+  treatmentPlanItemId String?                 @db.Uuid
+  treatmentPlanItem   TreatmentPlanItem?      @relation(fields: [treatmentPlanItemId], references: [id])
+
+  performedById String @db.Uuid
+  performedBy   User   @relation("MovementPerformedBy", fields: [performedById], references: [id])
+
+  reversedAt   DateTime?
+  reversedById String?  @db.Uuid
+  reversedBy   User?    @relation("MovementReversedBy", fields: [reversedById], references: [id])
+  reversalReason String?
+
+  createdAt DateTime @default(now())
+
+  @@index([inventoryItemId, createdAt])
+  @@index([movementType])
+  @@index([performedById])
+  @@index([createdAt])
+  @@index([appointmentId])
+  @@index([treatmentPlanId])
+  @@map("inventory_movements")
+}
+
+model InventoryBatch {
+  id              String           @id @default(uuid()) @db.Uuid
+  inventoryItemId String           @db.Uuid
+  inventoryItem   InventoryItem    @relation(fields: [inventoryItemId], references: [id])
+  locationId      String?          @db.Uuid
+  location        InventoryLocation? @relation(fields: [locationId], references: [id])
+  batchNumber     String
+  expirationDate  DateTime?
+  receivedAt      DateTime         @default(now())
+  initialQuantity Decimal          @db.Decimal(10, 2)
+  currentQuantity Decimal          @db.Decimal(10, 2)
+  unitCost        Decimal?         @db.Decimal(10, 2)
+  isActive        Boolean          @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  movements InventoryMovement[]
+
+  @@unique([inventoryItemId, batchNumber])
+  @@index([inventoryItemId])
+  @@index([expirationDate])
+  @@map("inventory_batches")
+}
+
+// ═══════════════════════════════════════════
 // CLINIC SETTINGS
 // ═══════════════════════════════════════════
 
@@ -720,6 +884,7 @@ model Clinic {
 
   businessHours BusinessHours[]
   staffMembers  StaffMember[]
+  locations     InventoryLocation[]
 
   @@map("clinics")
 }
@@ -828,6 +993,7 @@ model Appointment {
   treatment  Treatment?  @relation(fields: [treatmentId], references: [id])
   clinicalNotes ClinicalNote[]
   treatmentPlanSessions TreatmentPlanSession[]
+  inventoryMovements InventoryMovement[]
 
   @@index([startAt])
   @@index([staffId, startAt])
