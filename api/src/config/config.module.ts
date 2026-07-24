@@ -13,8 +13,15 @@ import { ConfigService } from './config.service';
 @Module({
   imports: [
     NestConfigModule.forRoot({
+      envFilePath: process.env.DOTENV_CONFIG_PATH || '.env',
       validate,
-      load: [appConfig, databaseConfig, jwtConfig, securityConfig, clinicConfig],
+      load: [
+        appConfig,
+        databaseConfig,
+        jwtConfig,
+        securityConfig,
+        clinicConfig,
+      ],
     }),
   ],
   providers: [ConfigService],

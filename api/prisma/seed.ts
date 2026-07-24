@@ -1,3 +1,11 @@
+import { config } from 'dotenv';
+
+if (process.env.DOTENV_CONFIG_PATH) {
+  config({ path: process.env.DOTENV_CONFIG_PATH });
+} else {
+  config();
+}
+
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client';
 import * as bcrypt from 'bcrypt';
@@ -15,7 +23,6 @@ const prisma = new PrismaClient({ adapter });
 async function main() {
   console.log('Seeding DentalCore...');
 
-  // Create admin user
   const passwordHash = await bcrypt.hash('Admin123!', 12);
   const admin = await prisma.user.upsert({
     where: { email: 'admin@dentalcore.com' },
@@ -29,7 +36,6 @@ async function main() {
     },
   });
 
-  // Create default clinic
   const clinic = await prisma.clinic.upsert({
     where: { id: '00000000-0000-0000-0000-000000000001' },
     update: {},
@@ -47,7 +53,6 @@ async function main() {
     },
   });
 
-  // Default business hours
   const hours = [
     { dayOfWeek: 1, openTime: '08:00', closeTime: '18:00' },
     { dayOfWeek: 2, openTime: '08:00', closeTime: '18:00' },
@@ -66,7 +71,6 @@ async function main() {
     });
   }
 
-  // Add admin as staff
   await prisma.staffMember.upsert({
     where: { id: '00000000-0000-0000-0000-000000000002' },
     update: {},

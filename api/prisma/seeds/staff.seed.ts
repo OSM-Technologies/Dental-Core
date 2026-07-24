@@ -1,0 +1,106 @@
+import type { PrismaClient } from '../../src/generated/prisma/client';
+import { CLINIC_ID, USER_IDS, STAFF_IDS, STAFF_ROLES } from './constants';
+
+interface StaffDef {
+  id: string;
+  clinicId: string;
+  userId: string;
+  role: string;
+  specialty: string | null;
+  status: string;
+  isActive: boolean;
+}
+
+export async function seedStaff(
+  prisma: PrismaClient,
+): Promise<{ ids: Record<string, string>; dentistIds: string[] }> {
+  const staffList: StaffDef[] = [
+    {
+      id: STAFF_IDS.admin,
+      clinicId: CLINIC_ID,
+      userId: USER_IDS.admin,
+      role: STAFF_ROLES.ADMIN,
+      specialty: null,
+      status: 'ACTIVE',
+      isActive: true,
+    },
+    {
+      id: STAFF_IDS.dentistA,
+      clinicId: CLINIC_ID,
+      userId: USER_IDS.dentistA,
+      role: STAFF_ROLES.DENTIST,
+      specialty: 'ODONTOLOGIA_GENERAL',
+      status: 'ACTIVE',
+      isActive: true,
+    },
+    {
+      id: STAFF_IDS.dentistB,
+      clinicId: CLINIC_ID,
+      userId: USER_IDS.dentistB,
+      role: STAFF_ROLES.DENTIST,
+      specialty: 'ENDODONCIA',
+      status: 'ACTIVE',
+      isActive: true,
+    },
+    {
+      id: STAFF_IDS.dentistC,
+      clinicId: CLINIC_ID,
+      userId: USER_IDS.dentistC,
+      role: STAFF_ROLES.DENTIST,
+      specialty: 'ORTODONCIA',
+      status: 'ACTIVE',
+      isActive: true,
+    },
+    {
+      id: STAFF_IDS.dentistD,
+      clinicId: CLINIC_ID,
+      userId: USER_IDS.dentistD,
+      role: STAFF_ROLES.DENTIST,
+      specialty: 'ODONTOPEDIATRIA',
+      status: 'INACTIVE',
+      isActive: false,
+    },
+    {
+      id: STAFF_IDS.reception,
+      clinicId: CLINIC_ID,
+      userId: USER_IDS.reception,
+      role: STAFF_ROLES.RECEPTIONIST,
+      specialty: null,
+      status: 'ACTIVE',
+      isActive: true,
+    },
+    {
+      id: STAFF_IDS.assistant,
+      clinicId: CLINIC_ID,
+      userId: USER_IDS.assistant,
+      role: STAFF_ROLES.ASSISTANT,
+      specialty: null,
+      status: 'ACTIVE',
+      isActive: true,
+    },
+  ];
+
+  const idMap: Record<string, string> = {};
+  const dentistIds: string[] = [];
+
+  for (const staff of staffList) {
+    const record = await prisma.staffMember.upsert({
+      where: { id: staff.id },
+      update: {
+        userId: staff.userId,
+        clinicId: staff.clinicId,
+        role: staff.role,
+        specialty: staff.specialty,
+        status: staff.status,
+        isActive: staff.isActive,
+      },
+      create: staff,
+    });
+    idMap[staff.id] = record.id;
+    if (staff.role === STAFF_ROLES.DENTIST && staff.isActive) {
+      dentistIds.push(staff.userId);
+    }
+  }
+
+  return { ids: idMap, dentistIds };
+}

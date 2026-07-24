@@ -10,6 +10,7 @@
     "check": "biome check --write && POSTGRES_HOST=. POSTGRES_PORT=. POSTGRES_USERNAME=. POSTGRES_PASSWORD=. POSTGRES_DATABASE=. prisma format",
     "start": "nest start",
     "start:dev": "nest start --watch",
+    "start:dev:test": "DOTENV_CONFIG_PATH=.env.test nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
     "test": "jest",
@@ -17,7 +18,13 @@
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "node --experimental-vm-modules node_modules/.bin/jest --config ./test/jest-e2e.json",
-    "prisma:generate": "POSTGRES_HOST=. POSTGRES_PORT=. POSTGRES_USERNAME=. POSTGRES_PASSWORD=. POSTGRES_DATABASE=. prisma generate"
+    "prisma:generate": "POSTGRES_HOST=. POSTGRES_PORT=. POSTGRES_USERNAME=. POSTGRES_PASSWORD=. POSTGRES_DATABASE=. prisma generate",
+    "db:test:migrate": "DOTENV_CONFIG_PATH=.env.test npx prisma db push --accept-data-loss",
+    "db:test:reset": "DOTENV_CONFIG_PATH=.env.test npx tsx prisma/reset-test-db.ts",
+    "db:test:seed": "DOTENV_CONFIG_PATH=.env.test npx tsx prisma/seed-full.ts",
+    "db:test:setup": "npm run db:test:migrate && npm run db:test:reset && npm run db:test:seed",
+    "db:test:studio": "DOTENV_CONFIG_PATH=.env.test npx prisma studio",
+    "db:test:verify": "DOTENV_CONFIG_PATH=.env.test npx tsx prisma/verify-seed.ts"
   },
   "dependencies": {
     "@apollo/server": "^5.5.1",
@@ -67,19 +74,13 @@
     "seed": "npx tsx prisma/seed.ts"
   },
   "jest": {
-    "moduleFileExtensions": [
-      "js",
-      "json",
-      "ts"
-    ],
+    "moduleFileExtensions": ["js", "json", "ts"],
     "rootDir": "src",
     "testRegex": ".*\\.spec\\.ts$",
     "transform": {
       "^.+\\.(t|j)s$": "ts-jest"
     },
-    "collectCoverageFrom": [
-      "**/*.(t|j)s"
-    ],
+    "collectCoverageFrom": ["**/*.(t|j)s"],
     "coverageDirectory": "../coverage",
     "testEnvironment": "node",
     "moduleNameMapper": {
