@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import { NAVIGATION, FUTURE_NAV, canViewNavItem, isActive } from './NavConfig';
+import { NAVIGATION, canViewNavItem, isActive } from './NavConfig';
 import { UserMenu } from './UserMenu';
 import { PanelLeftOpen, PanelLeftClose } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -32,26 +32,6 @@ function NavItem({ item, collapsed }: { item: typeof NAVIGATION[0]; collapsed: b
   return link;
 }
 
-function FutureNavItem({ item, collapsed }: { item: typeof FUTURE_NAV[0]; collapsed: boolean }) {
-  const el = (
-    <div aria-disabled="true"
-      className={`flex items-center gap-3 mx-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors opacity-40 cursor-not-allowed ${collapsed ? 'justify-center' : ''}`}>
-      <item.icon size={20} />
-      {!collapsed && <span>{item.label}</span>}
-    </div>
-  );
-
-  if (collapsed) {
-    return (
-      <Tooltip key={item.path}>
-        <TooltipTrigger render={el} />
-        <TooltipContent side="right" className="ml-2">{item.label}</TooltipContent>
-      </Tooltip>
-    );
-  }
-  return el;
-}
-
 export function Sidebar({ collapsed, onToggle }: SidebarProps) {
   const visibleNavigation = NAVIGATION.filter(canViewNavItem);
 
@@ -65,12 +45,6 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
       <nav className="flex-1 py-2 overflow-y-auto">
         {visibleNavigation.map((item) => (
           <NavItem key={item.path} item={item} collapsed={collapsed} />
-        ))}
-        {!collapsed && (
-          <div className="mx-3 mt-3 mb-1"><span className="text-[10px] uppercase tracking-wider text-muted-foreground/40 font-semibold">Próximamente</span></div>
-        )}
-        {FUTURE_NAV.map((item) => (
-          <FutureNavItem key={item.path} item={item} collapsed={collapsed} />
         ))}
         <div className="px-2 mt-2">
           <button
