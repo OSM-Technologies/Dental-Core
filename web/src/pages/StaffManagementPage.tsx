@@ -194,7 +194,7 @@ export default function StaffManagementPage() {
         {error && <ErrorAlert message="Error loading staff" />}
 
         <div className="space-y-2">
-          {!loading && !error && (
+          {!error && (
             <>
               {staff.map((m) => (
                 <StaffCard
