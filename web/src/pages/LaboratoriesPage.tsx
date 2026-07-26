@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { FlaskConical, Plus } from 'lucide-react';
 import { useLaboratories, type Laboratory } from '@/hooks/useLaboratoryOrders';
 import { hasPermission } from '@/lib/auth';
+import { EmptyState } from '@/components/shared/EmptyState';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -116,7 +117,7 @@ export default function LaboratoriesPage() {
             </CardContent>
           </Card>
         ))}
-        {!loading && laboratories.length === 0 && <Card><CardContent className="py-12 text-center text-muted-foreground">No hay laboratorios.</CardContent></Card>}
+        {!loading && laboratories.length === 0 && <EmptyState message="No hay laboratorios." />}
       </div>
     </div>
   );

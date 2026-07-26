@@ -43,7 +43,79 @@ export interface MedicationItem {
   archivedAt?: string | null; createdAt: string; updatedAt: string;
 }
 
-// ── Queries ──
+export interface ToothData {
+  id: string;
+  toothNumber: number;
+  condition: string;
+  notes?: string | null;
+  isCurrent: boolean;
+  createdById: string;
+  createdAt: string;
+}
+
+interface OdontogramPayload {
+  id: string;
+  teeth: ToothData[];
+}
+
+interface DiagnosisItem {
+  id: string;
+  clinicalRecordId: string;
+  title: string;
+  description?: string | null;
+  toothNumber?: number | null;
+  isActive: boolean;
+  createdAt: string;
+}
+
+interface ClinicalNoteItem {
+  id: string;
+  clinicalRecordId: string;
+  appointmentId?: string | null;
+  authorId: string;
+  noteType: string;
+  subjective?: string | null;
+  objective?: string | null;
+  assessment?: string | null;
+  plan?: string | null;
+  generalNote?: string | null;
+  status: string;
+  amendedAt?: string | null;
+  amendmentReason?: string | null;
+  createdAt: string;
+}
+
+interface TimelineEvent {
+  id: string;
+  eventType: string;
+  date: string;
+  title: string;
+  summary?: string | null;
+  authorName: string;
+  appointmentId?: string | null;
+}
+
+interface SummaryQueryData { patientClinicalSummary: PatientClinicalSummary }
+interface RecordQueryData { clinicalRecordByPatientId: ClinicalRecord }
+interface HistoryQueryData { medicalHistoryByPatient: MedicalHistoryItem[] }
+interface AllergiesQueryData { allergiesByPatient: AllergyItem[] }
+interface MedicationsQueryData { medicationsByPatient: MedicationItem[] }
+interface OdontogramQueryData { odontogramByPatient: OdontogramPayload }
+interface DiagnosesQueryData { diagnosesByPatient: DiagnosisItem[] }
+interface NotesQueryData { clinicalNotesByPatient: ClinicalNoteItem[] }
+interface TimelineQueryData { clinicalTimeline: TimelineEvent[] }
+
+interface NoteInput {
+  clinicalRecordId?: string;
+  appointmentId?: string;
+  authorId?: string;
+  noteType?: string;
+  subjective?: string;
+  objective?: string;
+  assessment?: string;
+  plan?: string;
+  generalNote?: string;
+}
 
 const SUMMARY_QUERY = gql`
   query PatientClinicalSummary($patientId: String!) {
@@ -124,16 +196,16 @@ const TIMELINE_QUERY = gql`query Timeline($patientId: String!, $filter: Clinical
 // ── Hook ──
 
 export function useClinicalRecord(patientId: string) {
-  const summary = useQuery<any>(SUMMARY_QUERY, { variables: { patientId } });
-  const record = useQuery<any>(RECORD_QUERY, { variables: { patientId } });
+  const summary = useQuery<SummaryQueryData>(SUMMARY_QUERY, { variables: { patientId } });
+  const record = useQuery<RecordQueryData>(RECORD_QUERY, { variables: { patientId } });
 
   const summaryData: PatientClinicalSummary | null = summary.data?.patientClinicalSummary || null;
   const recordData: ClinicalRecord | null = record.data?.clinicalRecordByPatientId || null;
   const clinicalRecordId = recordData?.id;
 
-  const history = useQuery<any>(HISTORY_QUERY, { variables: { clinicalRecordId: clinicalRecordId || '' }, skip: !clinicalRecordId });
-  const allergies = useQuery<any>(ALLERGIES_QUERY, { variables: { clinicalRecordId: clinicalRecordId || '' }, skip: !clinicalRecordId });
-  const medications = useQuery<any>(MEDICATIONS_QUERY, { variables: { clinicalRecordId: clinicalRecordId || '' }, skip: !clinicalRecordId });
+  const history = useQuery<HistoryQueryData>(HISTORY_QUERY, { variables: { clinicalRecordId: clinicalRecordId || '' }, skip: !clinicalRecordId });
+  const allergies = useQuery<AllergiesQueryData>(ALLERGIES_QUERY, { variables: { clinicalRecordId: clinicalRecordId || '' }, skip: !clinicalRecordId });
+  const medications = useQuery<MedicationsQueryData>(MEDICATIONS_QUERY, { variables: { clinicalRecordId: clinicalRecordId || '' }, skip: !clinicalRecordId });
 
   const [addHistory] = useMutation(ADD_HISTORY);
   const [archiveHistory] = useMutation(ARCHIVE_HISTORY);
@@ -143,18 +215,18 @@ export function useClinicalRecord(patientId: string) {
   const [endMedication] = useMutation(END_MEDICATION);
   const [archiveMedication] = useMutation(ARCHIVE_MEDICATION);
 
-  const odontogram = useQuery<any>(ODONTOGRAM_QUERY, { variables: { clinicalRecordId: clinicalRecordId || '' }, skip: !clinicalRecordId });
+  const odontogram = useQuery<OdontogramQueryData>(ODONTOGRAM_QUERY, { variables: { clinicalRecordId: clinicalRecordId || '' }, skip: !clinicalRecordId });
   const [updateTooth] = useMutation(UPDATE_TOOTH);
-  const diagnoses = useQuery<any>(DIAGNOSES_QUERY, { variables: { clinicalRecordId: clinicalRecordId || '' }, skip: !clinicalRecordId });
+  const diagnoses = useQuery<DiagnosesQueryData>(DIAGNOSES_QUERY, { variables: { clinicalRecordId: clinicalRecordId || '' }, skip: !clinicalRecordId });
   const [createDiagnosis] = useMutation(CREATE_DIAGNOSIS);
   const [archiveDiagnosis] = useMutation(ARCHIVE_DIAGNOSIS);
 
-  const notesQuery = useQuery<any>(NOTES_QUERY, { variables: { clinicalRecordId: clinicalRecordId || '' }, skip: !clinicalRecordId });
+  const notesQuery = useQuery<NotesQueryData>(NOTES_QUERY, { variables: { clinicalRecordId: clinicalRecordId || '' }, skip: !clinicalRecordId });
   const [createNote] = useMutation(CREATE_NOTE);
   const [finalizeNote] = useMutation(FINALIZE_NOTE);
   const [archiveNote] = useMutation(ARCHIVE_NOTE);
 
-  const timeline = useQuery<any>(TIMELINE_QUERY, { variables: { patientId } });
+  const timeline = useQuery<TimelineQueryData>(TIMELINE_QUERY, { variables: { patientId } });
 
   const refetchAll = () => {
     summary.refetch(); record.refetch(); history.refetch(); allergies.refetch(); medications.refetch();
@@ -190,7 +262,7 @@ export function useClinicalRecord(patientId: string) {
   const addDiagnosis = (input: { clinicalRecordId: string; title: string; description?: string; toothNumber?: number }) =>
     createDiagnosis({ variables: { input } }).then(() => diagnoses.refetch());
   const archiveDiagnosisItem = (id: string) => archiveDiagnosis({ variables: { id } }).then(() => diagnoses.refetch());
-  const addNote = (input: any) => createNote({ variables: { input } }).then(() => notesQuery.refetch());
+  const addNote = (input: NoteInput) => createNote({ variables: { input } }).then(() => notesQuery.refetch());
   const finalizeNoteItem = (id: string) => finalizeNote({ variables: { id } }).then(() => notesQuery.refetch());
   const archiveNoteItem = (id: string) => archiveNote({ variables: { id } }).then(() => notesQuery.refetch());
 

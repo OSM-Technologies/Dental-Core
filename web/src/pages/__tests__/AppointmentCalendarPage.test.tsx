@@ -69,6 +69,7 @@ vi.mock('@apollo/client/react', () => ({
     loading: false,
     error: null,
   })),
+  useMutation: vi.fn(() => [vi.fn().mockResolvedValue(undefined)]),
 }));
 
 import AppointmentCalendarPage from '@/pages/AppointmentCalendarPage';

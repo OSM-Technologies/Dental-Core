@@ -1,5 +1,6 @@
 import { gql } from '@apollo/client';
 import { useMutation, useQuery } from '@apollo/client/react';
+import type { Page } from '@/types/gql';
 
 export type LaboratoryOrderStatus =
   | 'DRAFT'
@@ -109,13 +110,6 @@ export interface LaboratoryOrderFilter {
   treatmentPlanId?: string;
   treatmentPlanItemId?: string;
   overdue?: boolean;
-}
-
-interface Page<T> {
-  items: T[];
-  total: number;
-  skip: number;
-  take: number;
 }
 
 interface LaboratoryOrderSummary {

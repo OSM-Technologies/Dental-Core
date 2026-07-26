@@ -2,7 +2,7 @@ import { gql } from '@apollo/client';
 import { useQuery } from '@apollo/client/react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { STAFF_QUERY } from '@/hooks/useStaff';
+import { useStaff } from '@/hooks/useStaff';
 import { usePatients } from '@/hooks/usePatients';
 import { useTreatments } from '@/hooks/useTreatments';
 import {
@@ -40,16 +40,6 @@ const WORK_TYPES = [
   'VENEER',
   'OTHER',
 ];
-
-interface StaffOption {
-  id: string;
-  userName: string;
-  role: string;
-}
-
-interface StaffQueryData {
-  staff: StaffOption[];
-}
 
 interface PlanItemOption {
   id: string;
@@ -104,9 +94,7 @@ export default function LaboratoryOrderFormPage() {
   const { patients } = usePatients(undefined, true);
   const { laboratories } = useLaboratories({ isActive: true });
   const { treatments } = useTreatments();
-  const { data: staffData } = useQuery<StaffQueryData>(STAFF_QUERY, {
-    variables: { status: 'ACTIVE', role: undefined, search: undefined },
-  });
+  const { staff } = useStaff({ status: 'ACTIVE' });
 
   const defaultForm: LaboratoryOrderFormState = {
     patientId: params.get('patientId') || '',
@@ -220,7 +208,6 @@ export default function LaboratoryOrderFormPage() {
 
   const plans = planData?.treatmentPlansByPatient?.items || [];
   const selectedPlan = plans.find((plan) => plan.id === form.treatmentPlanId);
-  const staff = staffData?.staff || [];
 
   if (orderLoading) return <div className="p-6 animate-pulse">Cargando orden...</div>;
 

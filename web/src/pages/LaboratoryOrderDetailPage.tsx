@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, CheckCircle2, FlaskConical } from 'lucide-react';
 import { useLaboratoryOrder, useLaboratoryOrders, type LaboratoryOrderStatus } from '@/hooks/useLaboratoryOrders';
 import { hasPermission } from '@/lib/auth';
+import { formatDateTime } from '@/lib/formatters';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -15,10 +16,6 @@ const STATUS_LABELS: Record<LaboratoryOrderStatus, string> = {
   DELIVERED: 'Entregada',
   CANCELLED: 'Cancelada',
 };
-
-function formatDate(value?: string | null) {
-  return value ? new Date(value).toLocaleString() : '—';
-}
 
 export default function LaboratoryOrderDetailPage() {
   const { orderId } = useParams<{ orderId: string }>();
@@ -95,11 +92,11 @@ export default function LaboratoryOrderDetailPage() {
         <Card><CardContent className="p-4 space-y-2 text-sm">
           <h2 className="font-semibold text-sm">Laboratorio y fechas</h2>
           <p><span className="text-muted-foreground">Laboratorio:</span> {order.laboratoryName}</p>
-          <p><span className="text-muted-foreground">Solicitada:</span> {formatDate(order.requestedAt)}</p>
-          <p><span className="text-muted-foreground">Enviada:</span> {formatDate(order.sentAt)}</p>
-          <p><span className="text-muted-foreground">Entrega estimada:</span> {formatDate(order.expectedDeliveryAt)}</p>
-          <p><span className="text-muted-foreground">Lista:</span> {formatDate(order.readyAt)}</p>
-          <p><span className="text-muted-foreground">Entregada:</span> {formatDate(order.deliveredAt)}</p>
+          <p><span className="text-muted-foreground">Solicitada:</span> {formatDateTime(order.requestedAt)}</p>
+          <p><span className="text-muted-foreground">Enviada:</span> {formatDateTime(order.sentAt)}</p>
+          <p><span className="text-muted-foreground">Entrega estimada:</span> {formatDateTime(order.expectedDeliveryAt)}</p>
+          <p><span className="text-muted-foreground">Lista:</span> {formatDateTime(order.readyAt)}</p>
+          <p><span className="text-muted-foreground">Entregada:</span> {formatDateTime(order.deliveredAt)}</p>
         </CardContent></Card>
       </div>
 
@@ -130,7 +127,7 @@ export default function LaboratoryOrderDetailPage() {
           {order.history.map((event) => (
             <div key={event.id} className="border-b last:border-0 pb-2 text-sm">
               <p className="font-medium">{event.action}</p>
-              <p className="text-xs text-muted-foreground">{formatDate(event.createdAt)} · {event.fromStatus || '—'} → {event.toStatus || '—'}</p>
+              <p className="text-xs text-muted-foreground">{formatDateTime(event.createdAt)} · {event.fromStatus || '—'} → {event.toStatus || '—'}</p>
               {event.notes && <p className="text-xs">{event.notes}</p>}
             </div>
           ))}

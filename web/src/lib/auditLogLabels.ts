@@ -1,4 +1,5 @@
 import type { AuditLog, AuditMetadata } from '@/hooks/useAuditLogs';
+import { formatDateTime } from '@/lib/formatters';
 
 export const AUDIT_ACTION_LABELS: Record<string, string> = {
   LOGIN_SUCCESS: 'Inicio de sesión exitoso',
@@ -89,10 +90,7 @@ export function auditResourceLabel(resourceType?: string | null): string {
 }
 
 export function formatAuditDateTime(value: string): string {
-  return new Intl.DateTimeFormat('es-MX', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(value));
+  return formatDateTime(value);
 }
 
 export function actorLabel(log: Pick<AuditLog, 'user'>): string {

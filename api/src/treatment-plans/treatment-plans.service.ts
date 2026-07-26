@@ -1,9 +1,7 @@
 import {
   Injectable,
   NotFoundException,
-  ConflictException,
   BadRequestException,
-  ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../infrastructure/database/prisma/prisma.service';
 import {

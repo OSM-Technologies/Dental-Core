@@ -64,8 +64,9 @@ export function useTreatments() {
 
   const treatments: Treatment[] = data?.treatments || [];
 
-  const handleError = (operation: string, err: any) => {
-    const msg = err?.message || err?.graphQLErrors?.[0]?.message || 'Unknown error';
+  const handleError = (operation: string, err: unknown) => {
+    const errObj = err as { message?: string; graphQLErrors?: { message?: string }[] };
+    const msg = errObj?.message || errObj?.graphQLErrors?.[0]?.message || 'Unknown error';
     console.error(`Treatment ${operation} failed:`, msg);
     setActionError(msg);
     setTimeout(() => setActionError(null), 5000);

@@ -1,12 +1,13 @@
 import { gql } from '@apollo/client';
 import { useQuery, useMutation } from '@apollo/client/react';
+import type { Page } from '@/types/gql';
 
 export interface TreatmentPlanItem {
   id: string; treatmentPlanId: string; treatmentId: string; treatmentName: string;
   diagnosisId?: string | null; toothNumber?: number | null;
   quantity: number; unitPrice: number; subtotal: number;
   estimatedDurationMinutes: number; plannedSessions: number; completedSessions: number;
-  treatmentSnapshot: any; notes?: string | null; displayOrder: number;
+  treatmentSnapshot: Record<string, unknown>; notes?: string | null; displayOrder: number;
   createdById: string; archivedAt?: string | null; createdAt: string;
 }
 
@@ -44,6 +45,16 @@ const PLAN_QUERY = gql`query Plan($id: String!) { treatmentPlanById(id: $id) {
   sessions { id treatmentPlanId treatmentPlanItemId appointmentId sessionNumber scheduledAt completedAt status notes performedById }
 }}`;
 
+interface PlansQueryData {
+  treatmentPlansByPatient: Page<TreatmentPlan>;
+}
+
+interface PlanQueryData {
+  treatmentPlanById: TreatmentPlan | null;
+}
+
+type PlanMutationInput = Record<string, unknown>;
+
 const CREATE_MUT = gql`mutation CreatePlan($input: CreateTreatmentPlanInput!) { createTreatmentPlan(input: $input) { id patientId title status createdAt } }`;
 const UPDATE_MUT = gql`mutation UpdatePlan($id: String!, $input: UpdateTreatmentPlanInput!) { updateTreatmentPlan(id: $id, input: $input) { id title } }`;
 const ADD_ITEM = gql`mutation AddItem($input: AddTreatmentPlanItemInput!) { addTreatmentPlanItem(input: $input) { id items { id treatmentName subtotal } } }`;
@@ -56,7 +67,7 @@ const COMPLETE_SESSION = gql`mutation CompleteSession($input: CompleteSessionInp
 const CREATE_SESSIONS = gql`mutation CreateSessions($planId: String!) { createTreatmentPlanSessions(planId: $planId) { id sessions { id sessionNumber status } } }`;
 
 export function useTreatmentPlans(patientId: string, filter?: { status?: string }) {
-  const { data, loading, error, refetch } = useQuery<any>(PLANS_QUERY, {
+  const { data, loading, error, refetch } = useQuery<PlansQueryData>(PLANS_QUERY, {
     variables: { patientId, filter: filter || {}, skip: 0, take: 20 },
   });
   const [createMut] = useMutation(CREATE_MUT);
@@ -76,22 +87,22 @@ export function useTreatmentPlans(patientId: string, filter?: { status?: string 
   const r = () => refetch();
   return {
     plans, total, loading, error: error?.message || null,
-    create: (input: any) => createMut({ variables: { input } }).then((res) => { r(); return res; }),
-    update: (id: string, input: any) => updateMut({ variables: { id, input } }).then(r),
-    addItem: (input: any) => addItemMut({ variables: { input } }).then(r),
+    create: (input: PlanMutationInput) => createMut({ variables: { input } }).then((res) => { r(); return res; }),
+    update: (id: string, input: PlanMutationInput) => updateMut({ variables: { id, input } }).then(r),
+    addItem: (input: PlanMutationInput) => addItemMut({ variables: { input } }).then(r),
     archiveItem: (id: string) => archiveItemMut({ variables: { id } }).then(r),
     approve: (id: string) => approveMut({ variables: { id } }).then(r),
     start: (id: string) => startMut({ variables: { id } }).then(r),
     complete: (id: string) => completeMut({ variables: { id } }).then(r),
     cancel: (id: string, reason: string) => cancelMut({ variables: { id, input: { reason } } }).then(r),
-    completeSession: (input: any) => completeSessionMut({ variables: { input } }).then(r),
+    completeSession: (input: PlanMutationInput) => completeSessionMut({ variables: { input } }).then(r),
     createSessions: (planId: string) => createSessionsMut({ variables: { planId } }).then(r),
     refetch: r,
   };
 }
 
 export function useTreatmentPlan(id: string) {
-  const { data, loading, error, refetch } = useQuery<any>(PLAN_QUERY, { variables: { id }, skip: !id });
+  const { data, loading, error, refetch } = useQuery<PlanQueryData>(PLAN_QUERY, { variables: { id }, skip: !id });
   const [addItemMut] = useMutation(ADD_ITEM);
   const [archiveItemMut] = useMutation(ARCHIVE_ITEM);
   const [approveMut] = useMutation(APPROVE);
@@ -105,13 +116,13 @@ export function useTreatmentPlan(id: string) {
   const r = () => refetch();
   return {
     plan, loading, error: error?.message || null,
-    addItem: (input: any) => addItemMut({ variables: { input } }).then(r),
+    addItem: (input: PlanMutationInput) => addItemMut({ variables: { input } }).then(r),
     archiveItem: (id: string) => archiveItemMut({ variables: { id } }).then(r),
     approve: () => approveMut({ variables: { id } }).then(r),
     start: () => startMut({ variables: { id } }).then(r),
     complete: () => completeMut({ variables: { id } }).then(r),
     cancel: (reason: string) => cancelMut({ variables: { id, input: { reason } } }).then(r),
-    completeSession: (input: any) => completeSessionMut({ variables: { input } }).then(r),
+    completeSession: (input: PlanMutationInput) => completeSessionMut({ variables: { input } }).then(r),
     createSessions: () => createSessionsMut({ variables: { planId: id } }).then(r),
     refetch: r,
   };

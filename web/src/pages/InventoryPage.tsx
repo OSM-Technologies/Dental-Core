@@ -8,6 +8,8 @@ import { Label } from '@/components/ui/label';
 import { FormField } from '@/components/ui/form-field';
 import { Package, AlertTriangle, ArrowDown, ArrowUp, Wrench, Search, CalendarClock } from 'lucide-react';
 import { hasPermission } from '@/lib/auth';
+import { formatDate } from '@/lib/formatters';
+import { EmptyState } from '@/components/shared/EmptyState';
 
 const MOVEMENT_LABELS: Record<string, string> = { STOCK_IN: 'Entrada', CONSUMPTION: 'Consumo', ADJUSTMENT_IN: 'Ajuste +', ADJUSTMENT_OUT: 'Ajuste -', INITIAL_STOCK: 'Stock inicial', EXPIRED: 'Caducado', DAMAGED: 'Dañado', LOST: 'Perdido' };
 
@@ -84,11 +86,11 @@ export default function InventoryPage() {
               <span className="text-amber-700">{i.currentStock}/{i.minimumStock} {i.unitOfMeasure}</span>
             </div>
           ))}
-          {expiringBatches.slice(0, 3).map((b: any) => (
+          {expiringBatches.slice(0, 3).map((b) => (
             <div key={b.id} className="flex items-center gap-2 p-2 rounded bg-blue-50 border border-blue-200 text-sm">
               <CalendarClock size={14} className="text-blue-600 shrink-0" />
               <span>Batch {b.batchNumber}</span>
-              <span className="text-blue-700">Expires {b.expirationDate ? new Date(b.expirationDate).toLocaleDateString() : '?'}</span>
+              <span className="text-blue-700">Expires {formatDate(b.expirationDate)}</span>
             </div>
           ))}
         </div>
@@ -100,7 +102,7 @@ export default function InventoryPage() {
       {/* Items directory */}
       <div className="space-y-2">
         {items.length === 0 ? (
-          <Card><CardContent className="py-8 text-center"><Package className="mx-auto h-12 w-12 text-gray-300 mb-3" /><p className="text-gray-500">No items found.</p></CardContent></Card>
+          <EmptyState message="No items found." icon={<Package className="mx-auto h-12 w-12 text-gray-300 mb-3" />} />
         ) : items.map((item: InventoryItem) => (
           <Card key={item.id} className="hover:shadow-sm transition-shadow">
             <CardContent className="p-3 flex items-center justify-between gap-3">
@@ -124,7 +126,7 @@ export default function InventoryPage() {
           {recentMovements.map((m: InventoryMovement) => (
             <div key={m.id} className="flex items-center justify-between text-xs border-b last:border-0 py-1">
               <div><span className="font-medium">{MOVEMENT_LABELS[m.movementType] || m.movementType}</span> <span className="text-gray-500">{m.quantity} units</span></div>
-              <div className="text-right"><span className="text-gray-400">{new Date(m.createdAt).toLocaleDateString()}</span> <span className="text-gray-500">{m.previousStock}→{m.resultingStock}</span></div>
+              <div className="text-right"><span className="text-gray-400">{formatDate(m.createdAt)}</span> <span className="text-gray-500">{m.previousStock}→{m.resultingStock}</span></div>
             </div>
           ))}
         </CardContent></Card>

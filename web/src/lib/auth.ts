@@ -139,6 +139,25 @@ export function getEffectivePermissions(): string[] {
   return getStoredUser()?.permissions ?? [];
 }
 
+export function checkPermissions({
+  permission,
+  anyPermissions,
+  allPermissions,
+}: {
+  permission?: string;
+  anyPermissions?: string[];
+  allPermissions?: string[];
+}): boolean {
+  const requiredAll = [
+    ...(permission ? [permission] : []),
+    ...(allPermissions ?? []),
+  ];
+  return (
+    hasAllPermissions(requiredAll) &&
+    (!anyPermissions || hasAnyPermission(anyPermissions))
+  );
+}
+
 interface CanProps {
   permission?: string;
   anyPermissions?: string[];
@@ -154,13 +173,7 @@ export function Can({
   fallback = null,
   children,
 }: CanProps): ReactNode {
-  const requiredAll = [
-    ...(permission ? [permission] : []),
-    ...(allPermissions ?? []),
-  ];
-  const allowed =
-    hasAllPermissions(requiredAll) &&
-    (!anyPermissions || hasAnyPermission(anyPermissions));
-
-  return allowed ? createElement(Fragment, null, children) : fallback;
+  return checkPermissions({ permission, anyPermissions, allPermissions })
+    ? createElement(Fragment, null, children)
+    : fallback;
 }

@@ -1,14 +1,12 @@
 import { useState } from 'react';
-import { useQuery, useMutation } from '@apollo/client/react';
-import { STAFF_QUERY, CREATE_STAFF_MUTATION, UPDATE_STAFF_MUTATION } from '@/hooks/useStaff';
+import { useStaff } from '@/hooks/useStaff';
+import type { StaffMember } from '@/hooks/useStaff';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { FormField } from '@/components/ui/form-field';
 import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Dialog,
   DialogContent,
@@ -19,23 +17,13 @@ import {
 } from '@/components/ui/dialog';
 import { useNavigate } from 'react-router-dom';
 import { UserCog } from 'lucide-react';
-
-interface StaffMember {
-  id: string; userId: string; userName: string; userEmail: string;
-  role: string; specialty?: string; status: string; isActive: boolean;
-}
-
-interface StaffQueryResult {
-  staff: StaffMember[];
-}
-
-const AVATAR_COLORS = ['#4FC3F7', '#4DB6AC', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899'];
-
-function getAvatarColor(name: string) {
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
-  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
-}
+import { getAvatarColor, getInitials } from '@/lib/avatar';
+import { CardListSkeleton } from '@/components/shared/CardListSkeleton';
+import { EmptyState } from '@/components/shared/EmptyState';
+import { PageHeader } from '@/components/shared/PageHeader';
+import { SearchInput } from '@/components/shared/SearchInput';
+import { ErrorAlert } from '@/components/shared/ErrorAlert';
+import { FilterTabs } from '@/components/shared/FilterTabs';
 
 function StaffCard({ member, onEdit, onDeactivate }: { member: StaffMember; onEdit: () => void; onDeactivate: () => void }) {
   const statusVariant =
@@ -50,7 +38,7 @@ function StaffCard({ member, onEdit, onDeactivate }: { member: StaffMember; onEd
           className="h-12 w-12 rounded-full flex items-center justify-center text-white font-bold font-heading text-lg shrink-0"
           style={{ backgroundColor: getAvatarColor(member.userName) }}
         >
-          {member?.userName?.split(' ').map((n) => n[0]).join('').slice(0, 2)}
+          {getInitials(member.userName)}
         </div>
         <div className="flex-1 min-w-0">
           <div className="font-semibold text-sm">{member.userName}</div>
@@ -137,7 +125,12 @@ function DeactivateDialog({ open, memberName, onClose, onConfirm }: {
   );
 }
 
-const FILTERS = ['ALL', 'ACTIVE', 'INACTIVE', 'ON_LEAVE'] as const;
+const STAFF_FILTER_OPTIONS = [
+  { value: 'ALL', label: 'All' },
+  { value: 'ACTIVE', label: 'Active' },
+  { value: 'INACTIVE', label: 'Inactive' },
+  { value: 'ON_LEAVE', label: 'On Leave' },
+];
 
 export default function StaffManagementPage() {
   const navigate = useNavigate();
@@ -147,33 +140,31 @@ export default function StaffManagementPage() {
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [deactivateTarget, setDeactivateTarget] = useState<StaffMember | null>(null);
 
-  const { data, loading, error, refetch } = useQuery<StaffQueryResult>(STAFF_QUERY, {
-    variables: { status: statusFilter, role: undefined, search: search || undefined },
+  const { staff, loading, error, create, update } = useStaff({
+    status: statusFilter,
+    search: search || undefined,
   });
 
-  const [createStaff] = useMutation(CREATE_STAFF_MUTATION, { onCompleted: () => refetch() });
-  const [updateStaff] = useMutation(UPDATE_STAFF_MUTATION, { onCompleted: () => refetch() });
-
   const handleAdd = (data: { userId?: string; role: string; specialty: string }) => {
-    createStaff({ variables: { input: { userId: data.userId || '', role: data.role, specialty: data.specialty || undefined } } });
+    create({ userId: data.userId || '', role: data.role, specialty: data.specialty || undefined });
   };
 
   const handleUpdate = (data: { role: string; specialty: string }) => {
     if (!editingMember) return;
-    updateStaff({ variables: { id: editingMember.id, input: { role: data.role, specialty: data.specialty || undefined } } });
+    update(editingMember.id, { role: data.role, specialty: data.specialty || undefined });
   };
 
   const handleDeactivateClick = (member: StaffMember) => {
     if (member.status === 'ACTIVE') {
       setDeactivateTarget(member);
     } else {
-      updateStaff({ variables: { id: member.id, input: { status: 'ACTIVE' } } });
+      update(member.id, { status: 'ACTIVE' });
     }
   };
 
   const handleDeactivateConfirm = () => {
     if (deactivateTarget) {
-      updateStaff({ variables: { id: deactivateTarget.id, input: { status: 'INACTIVE' } } });
+      update(deactivateTarget.id, { status: 'INACTIVE' });
       setDeactivateTarget(null);
     }
   };
@@ -184,41 +175,28 @@ export default function StaffManagementPage() {
     <div className="min-h-svh bg-background">
       <div className="max-w-3xl mx-auto p-4 md:p-6">
         <Button variant="link" onClick={() => { if (window.history.length > 1) navigate(-1); else navigate('/dashboard'); }} className="mb-4 inline-block px-0">← Back</Button>
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h1 className="text-2xl font-heading font-bold text-foreground">Staff Management</h1>
-            <p className="text-sm text-muted-foreground">Manage your clinic team</p>
-          </div>
-          <Button onClick={() => setShowAddDialog(true)}><UserCog className="size-4" /> Add Member</Button>
-        </div>
+        <PageHeader
+          title="Staff Management"
+          description="Manage your clinic team"
+          action={<Button onClick={() => setShowAddDialog(true)}><UserCog className="size-4" /> Add Member</Button>}
+        />
 
         <div className="flex gap-3 mb-4">
-          <Input
-            className="flex-1"
-            placeholder="Search staff..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
+          <SearchInput containerClassName="flex-1" placeholder="Search staff..." value={search} onChange={(e) => setSearch(e.target.value)} />
+          <FilterTabs
+            options={STAFF_FILTER_OPTIONS}
+            value={activeTab}
+            onChange={(v) => setStatusFilter(v === 'ALL' ? undefined : v)}
           />
-          <Tabs value={activeTab} onValueChange={(v) => setStatusFilter(v === 'ALL' ? undefined : v)}>
-            <TabsList>
-              {FILTERS.map(f => (
-                <TabsTrigger key={f} value={f}>{f === 'ALL' ? 'All' : f.replace('_', ' ')}</TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
         </div>
 
-        {loading && (
-          <div className="space-y-2">
-            {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}
-          </div>
-        )}
-        {error && <p className="text-center py-8 text-destructive">Error loading staff</p>}
+        {loading && <CardListSkeleton count={3} />}
+        {error && <ErrorAlert message="Error loading staff" />}
 
         <div className="space-y-2">
           {!loading && !error && (
             <>
-              {(data?.staff || []).map((m) => (
+              {staff.map((m) => (
                 <StaffCard
                   key={m.id}
                   member={m}
@@ -226,13 +204,7 @@ export default function StaffManagementPage() {
                   onDeactivate={() => handleDeactivateClick(m)}
                 />
               ))}
-              {(!data?.staff || data.staff.length === 0) && (
-                <Card>
-                  <CardContent className="text-center py-12 text-muted-foreground">
-                    No staff members found
-                  </CardContent>
-                </Card>
-              )}
+              {staff.length === 0 && <EmptyState message="No staff members found" />}
             </>
           )}
         </div>
