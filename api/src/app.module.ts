@@ -17,6 +17,7 @@ import { TreatmentPlansModule } from './treatment-plans/treatment-plans.module';
 import { InventoryModule } from './inventory/inventory.module';
 import { LaboratoryOrdersModule } from './laboratory-orders/laboratory-orders.module';
 import { PbacModule } from './pbac/pbac.module';
+import { AuditLogsModule } from './audit-logs/audit-logs.module';
 import { HealthController } from './health.controller';
 
 @Module({
@@ -35,6 +36,7 @@ import { HealthController } from './health.controller';
     InventoryModule,
     LaboratoryOrdersModule,
     PbacModule,
+    AuditLogsModule,
     GraphQLModule.forRoot<ApolloDriverConfig>({
       driver: ApolloDriver,
       autoSchemaFile: true,

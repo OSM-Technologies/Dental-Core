@@ -18,6 +18,7 @@ const allNavPermissions = [
   'role.read',
   'permission.read',
   'user.read',
+  'audit_log.read',
   'clinic_settings.read',
 ];
 
@@ -49,6 +50,7 @@ describe('Sidebar', () => {
     expect(screen.getByText('Personal')).toBeDefined();
     expect(screen.getByText('Tratamientos')).toBeDefined();
     expect(screen.getByText('Accesos')).toBeDefined();
+    expect(screen.getByText('Auditoria')).toBeDefined();
     expect(screen.getByText('Configuración')).toBeDefined();
   });
 

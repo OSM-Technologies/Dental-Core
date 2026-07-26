@@ -32,7 +32,6 @@ const mockJwtUser = {
 
 describe('PbacResolver', () => {
   let resolver: PbacResolver;
-  let service: typeof mockService;
 
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -50,7 +49,6 @@ describe('PbacResolver', () => {
       .compile();
 
     resolver = module.get<PbacResolver>(PbacResolver);
-    service = module.get(PbacService);
   });
 
   describe('queries', () => {
