@@ -156,7 +156,10 @@ export function useClinicalRecord(patientId: string) {
 
   const timeline = useQuery<any>(TIMELINE_QUERY, { variables: { patientId } });
 
-  const refetchAll = () => { summary.refetch(); record.refetch(); history.refetch(); allergies.refetch(); medications.refetch(); };
+  const refetchAll = () => {
+    summary.refetch(); record.refetch(); history.refetch(); allergies.refetch(); medications.refetch();
+    odontogram.refetch(); diagnoses.refetch(); notesQuery.refetch(); timeline.refetch();
+  };
 
   const historyItems: MedicalHistoryItem[] = history.data?.medicalHistoryByPatient || [];
   const allergyItems: AllergyItem[] = allergies.data?.allergiesByPatient || [];
