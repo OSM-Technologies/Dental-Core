@@ -8,13 +8,16 @@ import {
 } from './dto/staff.input';
 import { StaffPayload } from './dto/staff.payload';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { PermissionsGuard } from '../auth/guards/permissions.guard';
+import { RequirePermissions } from '../auth/decorators/required-permissions.decorator';
 
 @Resolver()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class StaffResolver {
   constructor(private readonly service: StaffService) {}
 
   @Query(() => [StaffPayload])
+  @RequirePermissions('staff.read')
   staff(
     @Args('status', { type: () => String, nullable: true }) status?: string,
     @Args('role', { type: () => String, nullable: true }) role?: string,
@@ -24,11 +27,13 @@ export class StaffResolver {
   }
 
   @Query(() => StaffPayload)
+  @RequirePermissions('staff.read')
   staffMember(@Args('id') id: string): Promise<StaffPayload> {
     return this.service.findOne(id);
   }
 
   @Mutation(() => StaffPayload)
+  @RequirePermissions('staff.create')
   createStaffMember(
     @Args('input') input: CreateStaffInput,
   ): Promise<StaffPayload> {
@@ -36,6 +41,7 @@ export class StaffResolver {
   }
 
   @Mutation(() => StaffPayload)
+  @RequirePermissions('staff.update')
   updateStaffMember(
     @Args('id') id: string,
     @Args('input') input: UpdateStaffInput,
@@ -44,6 +50,7 @@ export class StaffResolver {
   }
 
   @Mutation(() => Boolean)
+  @RequirePermissions('staff.deactivate')
   removeStaffMember(@Args('id') id: string): Promise<boolean> {
     return this.service.remove(id);
   }

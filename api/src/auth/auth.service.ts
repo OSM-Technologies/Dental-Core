@@ -2,33 +2,28 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { JwtSignOptions } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
+import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../infrastructure/database/prisma/prisma.service';
 import { ConfigService } from '../config/config.service';
+import type { Prisma } from '../generated/prisma/client';
 import { LoginInput, RefreshInput } from './dto/auth.input';
-import { AuthPayload } from './dto/auth.payload';
+import { AuthPayload, UserPayload } from './dto/auth.payload';
+import {
+  AuthorizationService,
+  type EffectiveAccess,
+} from './authorization.service';
 
-interface UserRoleEntry {
-  role: {
-    code: string;
-    isActive: boolean;
-    rolePermissions: Array<{ permission: { code: string } }>;
-  };
-  expiresAt: Date | null;
+interface RefreshTokenPayload {
+  sub?: unknown;
+  type?: unknown;
+  sessionId?: unknown;
 }
 
-interface UserPermissionEntry {
-  allowed: boolean;
-  permission: { code: string };
-}
+type SessionTokenClient = PrismaService | Prisma.TransactionClient;
 
-interface UserWithPermissions {
-  id: string;
-  email: string;
-  firstName: string;
-  lastName: string;
-  userRoles: UserRoleEntry[];
-  directPermissions: UserPermissionEntry[];
-}
+type RefreshResult =
+  | { authPayload: AuthPayload; error?: never }
+  | { authPayload?: never; error: UnauthorizedException };
 
 @Injectable()
 export class AuthService {
@@ -43,6 +38,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly authorizationService: AuthorizationService,
   ) {
     const jwt = this.configService.get('jwt');
     this.jwtAccessSecret = jwt.accessSecret;
@@ -60,14 +56,6 @@ export class AuthService {
       where: { email: input.email },
       include: {
         credential: true,
-        userRoles: {
-          include: {
-            role: {
-              include: { rolePermissions: { include: { permission: true } } },
-            },
-          },
-        },
-        directPermissions: { include: { permission: true } },
       },
     });
 
@@ -98,12 +86,18 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    const perms = this.computeEffectivePermissions(user);
-    const tokens = await this.generateTokens(
-      user.id,
-      user.email,
-      perms.roles,
-      perms.perms,
+    const access = await this.authorizationService.getEffectiveAccess(user.id);
+    if (!access.isActive)
+      throw new UnauthorizedException('Invalid credentials');
+
+    const tokens = await this.prisma.$transaction((tx) =>
+      this.generateTokens(
+        user.id,
+        user.email,
+        access.roles,
+        access.permissions,
+        tx,
+      ),
     );
 
     await this.prisma.user.update({
@@ -114,86 +108,111 @@ export class AuthService {
       data: { userId: user.id, action: 'LOGIN_SUCCESS' },
     });
 
-    return this.buildPayload(tokens, user, perms);
+    return this.buildPayload(tokens, access);
   }
 
   async refresh(input: RefreshInput): Promise<AuthPayload> {
-    let payload: { sub: string; type: string };
-    try {
-      payload = await this.jwtService.verifyAsync(input.refreshToken, {
-        secret: this.jwtRefreshSecret,
+    const result = await this.prisma.$transaction<RefreshResult>(async (tx) => {
+      let payload: RefreshTokenPayload;
+      try {
+        payload = await this.jwtService.verifyAsync(input.refreshToken, {
+          secret: this.jwtRefreshSecret,
+        });
+      } catch {
+        return { error: new UnauthorizedException('Invalid refresh token') };
+      }
+
+      if (payload.type !== 'refresh') {
+        return { error: new UnauthorizedException('Invalid token type') };
+      }
+
+      if (
+        typeof payload.sub !== 'string' ||
+        typeof payload.sessionId !== 'string'
+      ) {
+        return { error: new UnauthorizedException('Invalid refresh token') };
+      }
+
+      const session = await tx.session.findUnique({
+        where: { id: payload.sessionId },
       });
-    } catch {
-      throw new UnauthorizedException('Invalid refresh token');
-    }
-    if (payload.type !== 'refresh')
-      throw new UnauthorizedException('Invalid token type');
+      if (
+        !session ||
+        session.userId !== payload.sub ||
+        session.status !== 'ACTIVE'
+      ) {
+        return { error: new UnauthorizedException('Session revoked') };
+      }
 
-    const session = await this.prisma.session.findFirst({
-      where: { userId: payload.sub, status: 'ACTIVE' },
-      orderBy: { createdAt: 'desc' },
-    });
-    if (!session) throw new UnauthorizedException('Session revoked');
+      const now = new Date();
+      if (session.expiresAt < now) {
+        await tx.session.update({
+          where: { id: session.id },
+          data: { status: 'EXPIRED' },
+        });
+        return { error: new UnauthorizedException('Session expired') };
+      }
 
-    if (session.expiresAt < new Date()) {
-      await this.prisma.session.update({
+      const valid = await bcrypt.compare(
+        input.refreshToken,
+        session.refreshTokenHash,
+      );
+      if (!valid) {
+        await tx.session.update({
+          where: { id: session.id },
+          data: { status: 'REVOKED', revokedAt: now },
+        });
+        return {
+          error: new UnauthorizedException('Token mismatch — session revoked'),
+        };
+      }
+
+      const access = await this.authorizationService.getEffectiveAccess(
+        payload.sub,
+        tx,
+      );
+      if (!access.isActive) {
+        return { error: new UnauthorizedException('Invalid credentials') };
+      }
+
+      await tx.session.update({
         where: { id: session.id },
-        data: { status: 'EXPIRED' },
+        data: { status: 'REVOKED', revokedAt: now, lastUsedAt: now },
       });
-      throw new UnauthorizedException('Session expired');
-    }
+      const tokens = await this.generateTokens(
+        access.userId,
+        access.email,
+        access.roles,
+        access.permissions,
+        tx,
+      );
 
-    const valid = await bcrypt.compare(
-      input.refreshToken,
-      session.refreshTokenHash,
-    );
-    if (!valid) {
-      await this.prisma.session.update({
-        where: { id: session.id },
-        data: { status: 'REVOKED', revokedAt: new Date() },
-      });
-      throw new UnauthorizedException('Token mismatch — session revoked');
-    }
-
-    await this.prisma.session.update({
-      where: { id: session.id },
-      data: { status: 'REVOKED', revokedAt: new Date() },
+      return { authPayload: this.buildPayload(tokens, access) };
     });
 
-    const user = await this.prisma.user.findUnique({
-      where: { id: payload.sub },
-      include: {
-        userRoles: {
-          include: {
-            role: {
-              include: { rolePermissions: { include: { permission: true } } },
-            },
-          },
-        },
-        directPermissions: { include: { permission: true } },
-      },
-    });
-
-    if (!user || user.status !== 'ACTIVE')
-      throw new UnauthorizedException('Invalid credentials');
-
-    const perms = this.computeEffectivePermissions(user);
-    const tokens = await this.generateTokens(
-      user.id,
-      user.email,
-      perms.roles,
-      perms.perms,
-    );
-    return this.buildPayload(tokens, user, perms);
+    if (result.error) throw result.error;
+    return result.authPayload;
   }
 
   async logout(userId: string): Promise<boolean> {
-    await this.prisma.session.updateMany({
-      where: { userId, status: 'ACTIVE' },
-      data: { status: 'REVOKED', revokedAt: new Date() },
-    });
+    await this.authorizationService.revokeActiveSessions(userId);
     await this.prisma.auditLog.create({ data: { userId, action: 'LOGOUT' } });
     return true;
+  }
+
+  async getCurrentUser(userId: string): Promise<UserPayload> {
+    const access = await this.authorizationService.getEffectiveAccess(userId);
+    if (!access.isActive) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+    return {
+      id: access.userId,
+      email: access.email,
+      firstName: access.firstName,
+      lastName: access.lastName,
+      roles: access.roles,
+      permissions: access.permissions,
+    };
   }
 
   private async generateTokens(
@@ -201,7 +220,19 @@ export class AuthService {
     email: string,
     roles: string[],
     permissions: string[],
+    client: SessionTokenClient = this.prisma,
   ) {
+    const ttlMs = this.parseDuration(this.jwtRefreshExpires);
+    const session = await client.session.create({
+      data: {
+        userId,
+        refreshTokenHash: `pending:${randomUUID()}`,
+        status: 'ACTIVE',
+        expiresAt: new Date(Date.now() + ttlMs),
+      },
+      select: { id: true },
+    });
+
     const payload = { sub: userId, email, roles, permissions };
 
     const accessToken = await this.jwtService.signAsync(payload, {
@@ -209,83 +240,41 @@ export class AuthService {
       expiresIn: this.jwtAccessExpires,
     } as JwtSignOptions);
 
-    const refreshPayload = { sub: userId, type: 'refresh' };
+    const refreshPayload = {
+      sub: userId,
+      type: 'refresh',
+      sessionId: session.id,
+    };
     const refreshToken = await this.jwtService.signAsync(refreshPayload, {
       secret: this.jwtRefreshSecret,
       expiresIn: this.jwtRefreshExpires,
     } as JwtSignOptions);
 
     const refreshHash = await bcrypt.hash(refreshToken, 12);
-    const ttlMs = this.parseDuration(this.jwtRefreshExpires);
 
-    await this.prisma.session.create({
-      data: {
-        userId,
-        refreshTokenHash: refreshHash,
-        status: 'ACTIVE',
-        expiresAt: new Date(Date.now() + ttlMs),
-      },
+    await client.session.update({
+      where: { id: session.id },
+      data: { refreshTokenHash: refreshHash },
     });
     return { accessToken, refreshToken };
   }
 
   private buildPayload(
     tokens: { accessToken: string; refreshToken: string },
-    user: UserWithPermissions,
-    perms: { roles: string[]; perms: string[] },
+    access: EffectiveAccess,
   ): AuthPayload {
     return {
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
       user: {
-        id: user.id,
-        email: user.email,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        roles: perms.roles,
-        permissions: perms.perms,
+        id: access.userId,
+        email: access.email,
+        firstName: access.firstName,
+        lastName: access.lastName,
+        roles: access.roles,
+        permissions: access.permissions,
       },
     };
-  }
-
-  private computeEffectivePermissions(user: UserWithPermissions): {
-    roles: string[];
-    perms: string[];
-  } {
-    const roles: string[] = user.userRoles
-      .filter(
-        (ur: UserRoleEntry) =>
-          (!ur.expiresAt || ur.expiresAt > new Date()) && ur.role.isActive,
-      )
-      .map((ur: UserRoleEntry) => ur.role.code);
-
-    const rolePerms = new Set(
-      user.userRoles
-        .filter(
-          (ur: UserRoleEntry) =>
-            (!ur.expiresAt || ur.expiresAt > new Date()) && ur.role.isActive,
-        )
-        .flatMap((ur: UserRoleEntry) =>
-          ur.role.rolePermissions.map((rp) => rp.permission.code),
-        ),
-    );
-
-    const denied = new Set(
-      user.directPermissions
-        .filter((up: UserPermissionEntry) => !up.allowed)
-        .map((up: UserPermissionEntry) => up.permission.code),
-    );
-
-    const extra = new Set(
-      user.directPermissions
-        .filter((up: UserPermissionEntry) => up.allowed)
-        .map((up: UserPermissionEntry) => up.permission.code),
-    );
-
-    const effective = new Set([...rolePerms, ...extra]);
-    for (const d of denied) effective.delete(d);
-
-    return { roles, perms: [...effective] };
   }
 
   private parseDuration(duration: string): number {

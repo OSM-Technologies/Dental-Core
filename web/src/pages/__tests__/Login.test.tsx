@@ -142,6 +142,11 @@ describe('Login Page', () => {
     await vi.waitFor(() => {
       expect(setItemSpy).toHaveBeenCalledWith('accessToken', 'test-access-token');
     });
+    expect(setItemSpy).toHaveBeenCalledWith('refreshToken', 'test-refresh-token');
+    expect(setItemSpy).toHaveBeenCalledWith(
+      'user',
+      JSON.stringify(mockLoginSuccess.result.data.login.user),
+    );
   });
 
   it('shows loading state while submitting', async () => {

@@ -15,6 +15,7 @@ build/
 /api/build/
 /web/dist/
 /web/dist-ssr/
+*.tsbuildinfo
 
 # Prisma Client Generado (NestJS Backend)
 /api/src/generated/prisma/

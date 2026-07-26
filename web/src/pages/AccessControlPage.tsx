@@ -1,0 +1,516 @@
+import { gql } from '@apollo/client';
+import { useMutation, useQuery } from '@apollo/client/react';
+import { useMemo, useState } from 'react';
+import { ShieldCheck } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { NativeSelect } from '@/components/ui/select';
+
+interface Permission {
+  id: string;
+  code: string;
+  name: string;
+  module: string;
+  action: string;
+  isActive: boolean;
+}
+
+interface Role {
+  id: string;
+  code: string;
+  name: string;
+  description?: string | null;
+  isSystem: boolean;
+  isActive: boolean;
+  permissions: Permission[];
+}
+
+interface AccessUser {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  status: string;
+  roles: string[];
+}
+
+interface EffectivePermissions {
+  userId: string;
+  email: string;
+  isActive: boolean;
+  roles: string[];
+  permissions: string[];
+  directPermissions: { code: string; allowed: boolean }[];
+}
+
+interface AccessData {
+  roles: Role[];
+  permissions: Permission[];
+  accessUsers: AccessUser[];
+}
+
+const ACCESS_QUERY = gql`
+  query AccessControl {
+    roles {
+      id
+      code
+      name
+      description
+      isSystem
+      isActive
+      permissions {
+        id
+        code
+        name
+        module
+        action
+        isActive
+      }
+    }
+    permissions {
+      id
+      code
+      name
+      module
+      action
+      isActive
+    }
+    accessUsers {
+      id
+      email
+      firstName
+      lastName
+      status
+      roles
+    }
+  }
+`;
+
+const EFFECTIVE_QUERY = gql`
+  query EffectivePermissions($userId: String!) {
+    effectivePermissions(userId: $userId) {
+      userId
+      email
+      isActive
+      roles
+      permissions
+      directPermissions {
+        code
+        allowed
+      }
+    }
+  }
+`;
+
+const CREATE_ROLE = gql`
+  mutation CreateRole($input: CreateRoleInput!) {
+    createRole(input: $input) {
+      id
+      code
+      name
+    }
+  }
+`;
+
+const ASSIGN_PERMISSION_TO_ROLE = gql`
+  mutation AssignPermissionToRole($input: RolePermissionInput!) {
+    assignPermissionToRole(input: $input) {
+      id
+      code
+    }
+  }
+`;
+
+const REMOVE_PERMISSION_FROM_ROLE = gql`
+  mutation RemovePermissionFromRole($input: RolePermissionInput!) {
+    removePermissionFromRole(input: $input) {
+      id
+      code
+    }
+  }
+`;
+
+const ASSIGN_ROLE_TO_USER = gql`
+  mutation AssignRoleToUser($input: UserRoleInput!) {
+    assignRoleToUser(input: $input) {
+      userId
+      roles
+      permissions
+    }
+  }
+`;
+
+const REMOVE_ROLE_FROM_USER = gql`
+  mutation RemoveRoleFromUser($input: UserRoleInput!) {
+    removeRoleFromUser(input: $input) {
+      userId
+      roles
+      permissions
+    }
+  }
+`;
+
+const ASSIGN_USER_PERMISSION = gql`
+  mutation AssignUserPermission($input: UserPermissionInput!) {
+    assignUserPermission(input: $input) {
+      userId
+      permissions
+      directPermissions {
+        code
+        allowed
+      }
+    }
+  }
+`;
+
+const REMOVE_USER_PERMISSION = gql`
+  mutation RemoveUserPermission($userId: String!, $permissionCode: String!) {
+    removeUserPermission(userId: $userId, permissionCode: $permissionCode) {
+      userId
+      permissions
+      directPermissions {
+        code
+        allowed
+      }
+    }
+  }
+`;
+
+function groupPermissions(permissions: Permission[]) {
+  return permissions.reduce<Record<string, Permission[]>>((groups, permission) => {
+    groups[permission.module] = groups[permission.module] ?? [];
+    groups[permission.module].push(permission);
+    return groups;
+  }, {});
+}
+
+export default function AccessControlPage() {
+  const { data, loading, error, refetch } = useQuery<AccessData>(ACCESS_QUERY);
+  const roles = useMemo(() => data?.roles ?? [], [data?.roles]);
+  const permissions = useMemo(
+    () => data?.permissions ?? [],
+    [data?.permissions],
+  );
+  const users = useMemo(() => data?.accessUsers ?? [], [data?.accessUsers]);
+  const [selectedRoleCode, setSelectedRoleCode] = useState('');
+  const [selectedUserId, setSelectedUserId] = useState('');
+  const [newRoleCode, setNewRoleCode] = useState('');
+  const [newRoleName, setNewRoleName] = useState('');
+  const [roleToAssign, setRoleToAssign] = useState('');
+  const [permissionToAssign, setPermissionToAssign] = useState('');
+  const [directAllowed, setDirectAllowed] = useState(true);
+  const selectedRoleCodeValue = selectedRoleCode || roles[0]?.code || '';
+  const selectedUserIdValue = selectedUserId || users[0]?.id || '';
+  const roleToAssignValue = roleToAssign || roles[0]?.code || '';
+  const permissionToAssignValue =
+    permissionToAssign || permissions[0]?.code || '';
+
+  const effectiveQuery = useQuery<{ effectivePermissions: EffectivePermissions }>(
+    EFFECTIVE_QUERY,
+    { variables: { userId: selectedUserIdValue }, skip: !selectedUserIdValue },
+  );
+
+  const [createRole] = useMutation(CREATE_ROLE);
+  const [assignPermissionToRole] = useMutation(ASSIGN_PERMISSION_TO_ROLE);
+  const [removePermissionFromRole] = useMutation(REMOVE_PERMISSION_FROM_ROLE);
+  const [assignRoleToUser] = useMutation(ASSIGN_ROLE_TO_USER);
+  const [removeRoleFromUser] = useMutation(REMOVE_ROLE_FROM_USER);
+  const [assignUserPermission] = useMutation(ASSIGN_USER_PERMISSION);
+  const [removeUserPermission] = useMutation(REMOVE_USER_PERMISSION);
+
+  const selectedRole = roles.find((role) => role.code === selectedRoleCodeValue);
+  const selectedUser = users.find((user) => user.id === selectedUserIdValue);
+  const effective = effectiveQuery.data?.effectivePermissions;
+  const permissionGroups = useMemo(
+    () => groupPermissions(permissions),
+    [permissions],
+  );
+  const selectedRolePermissions = new Set(
+    selectedRole?.permissions.map((permission) => permission.code) ?? [],
+  );
+
+  async function refetchAccess() {
+    await Promise.all([refetch(), effectiveQuery.refetch()]);
+  }
+
+  async function handleCreateRole() {
+    if (!newRoleCode.trim() || !newRoleName.trim()) return;
+    await createRole({
+      variables: { input: { code: newRoleCode, name: newRoleName } },
+    });
+    setSelectedRoleCode(newRoleCode.trim().toUpperCase().replace(/\s+/g, '_'));
+    setNewRoleCode('');
+    setNewRoleName('');
+    await refetch();
+  }
+
+  async function toggleRolePermission(permissionCode: string, checked: boolean) {
+    if (!selectedRole) return;
+    const mutation = checked ? assignPermissionToRole : removePermissionFromRole;
+    await mutation({
+      variables: {
+        input: { roleCode: selectedRole.code, permissionCode },
+      },
+    });
+    await refetchAccess();
+  }
+
+  async function handleAssignRoleToUser() {
+    if (!selectedUserIdValue || !roleToAssignValue) return;
+    await assignRoleToUser({
+      variables: {
+        input: { userId: selectedUserIdValue, roleCode: roleToAssignValue },
+      },
+    });
+    await refetchAccess();
+  }
+
+  async function handleRemoveRoleFromUser(roleCode: string) {
+    if (!selectedUserIdValue) return;
+    await removeRoleFromUser({
+      variables: { input: { userId: selectedUserIdValue, roleCode } },
+    });
+    await refetchAccess();
+  }
+
+  async function handleAssignUserPermission() {
+    if (!selectedUserIdValue || !permissionToAssignValue) return;
+    await assignUserPermission({
+      variables: {
+        input: {
+          userId: selectedUserIdValue,
+          permissionCode: permissionToAssignValue,
+          allowed: directAllowed,
+        },
+      },
+    });
+    await refetchAccess();
+  }
+
+  async function handleRemoveDirectPermission(permissionCode: string) {
+    if (!selectedUserIdValue) return;
+    await removeUserPermission({
+      variables: { userId: selectedUserIdValue, permissionCode },
+    });
+    await refetchAccess();
+  }
+
+  if (loading) return <div className="p-6 text-sm text-muted-foreground">Cargando accesos...</div>;
+  if (error) return <div className="p-6 text-sm text-destructive">{error.message}</div>;
+
+  return (
+    <div className="space-y-6 p-4 lg:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-heading text-2xl font-semibold text-foreground">
+            Control de accesos
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Roles, permisos y permisos efectivos por usuario.
+          </p>
+        </div>
+        <ShieldCheck className="size-6 text-secondary" />
+      </div>
+
+      <section className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+        <div className="rounded-lg border border-border bg-card p-4">
+          <div className="mb-4 flex flex-wrap items-end gap-3">
+            <label className="min-w-64 flex-1 text-sm font-medium text-foreground">
+              Rol
+              <NativeSelect
+                className="mt-1"
+                value={selectedRoleCodeValue}
+                onChange={(event) => setSelectedRoleCode(event.target.value)}
+              >
+                {roles.map((role) => (
+                  <option key={role.code} value={role.code}>
+                    {role.name} ({role.code})
+                  </option>
+                ))}
+              </NativeSelect>
+            </label>
+            <div className="grid min-w-72 flex-1 grid-cols-[1fr_1fr_auto] gap-2">
+              <Input
+                placeholder="Codigo"
+                value={newRoleCode}
+                onChange={(event) => setNewRoleCode(event.target.value)}
+              />
+              <Input
+                placeholder="Nombre"
+                value={newRoleName}
+                onChange={(event) => setNewRoleName(event.target.value)}
+              />
+              <Button type="button" onClick={handleCreateRole}>
+                Crear
+              </Button>
+            </div>
+          </div>
+
+          {selectedRole && (
+            <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
+              <Badge variant={selectedRole.isActive ? 'secondary' : 'outline'}>
+                {selectedRole.isActive ? 'Activo' : 'Inactivo'}
+              </Badge>
+              {selectedRole.isSystem && <Badge variant="outline">Sistema</Badge>}
+              <span className="text-muted-foreground">
+                {selectedRole.description}
+              </span>
+            </div>
+          )}
+
+          <div className="grid gap-4 md:grid-cols-2">
+            {Object.entries(permissionGroups).map(([module, modulePermissions]) => (
+              <div key={module} className="rounded-lg border border-border p-3">
+                <h2 className="mb-2 text-sm font-semibold uppercase text-muted-foreground">
+                  {module}
+                </h2>
+                <div className="space-y-2">
+                  {modulePermissions.map((permission) => (
+                    <label
+                      key={permission.code}
+                      className="flex items-start gap-2 text-sm"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedRolePermissions.has(permission.code)}
+                        onChange={(event) =>
+                          toggleRolePermission(
+                            permission.code,
+                            event.target.checked,
+                          )
+                        }
+                      />
+                      <span>
+                        <span className="block font-medium text-foreground">
+                          {permission.name}
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          {permission.code}
+                        </span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          <section className="rounded-lg border border-border bg-card p-4">
+            <label className="text-sm font-medium text-foreground">
+              Usuario
+              <NativeSelect
+                className="mt-1"
+                value={selectedUserIdValue}
+                onChange={(event) => setSelectedUserId(event.target.value)}
+              >
+                {users.map((user) => (
+                  <option key={user.id} value={user.id}>
+                    {user.firstName} {user.lastName} ({user.email})
+                  </option>
+                ))}
+              </NativeSelect>
+            </label>
+            {selectedUser && (
+              <div className="mt-3 text-sm text-muted-foreground">
+                Estado: {selectedUser.status}
+              </div>
+            )}
+          </section>
+
+          <section className="rounded-lg border border-border bg-card p-4">
+            <h2 className="mb-3 text-sm font-semibold text-foreground">
+              Roles del usuario
+            </h2>
+            <div className="mb-3 flex gap-2">
+              <NativeSelect
+                value={roleToAssignValue}
+                onChange={(event) => setRoleToAssign(event.target.value)}
+              >
+                {roles.map((role) => (
+                  <option key={role.code} value={role.code}>
+                    {role.name}
+                  </option>
+                ))}
+              </NativeSelect>
+              <Button type="button" onClick={handleAssignRoleToUser}>
+                Asignar
+              </Button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {(effective?.roles ?? selectedUser?.roles ?? []).map((roleCode) => (
+                <Badge key={roleCode} variant="outline">
+                  {roleCode}
+                  <button
+                    type="button"
+                    className="ml-2 text-muted-foreground hover:text-destructive"
+                    onClick={() => handleRemoveRoleFromUser(roleCode)}
+                  >
+                    x
+                  </button>
+                </Badge>
+              ))}
+            </div>
+          </section>
+
+          <section className="rounded-lg border border-border bg-card p-4">
+            <h2 className="mb-3 text-sm font-semibold text-foreground">
+              Permisos directos
+            </h2>
+            <div className="mb-3 grid grid-cols-[1fr_auto_auto] gap-2">
+              <NativeSelect
+                value={permissionToAssignValue}
+                onChange={(event) => setPermissionToAssign(event.target.value)}
+              >
+                {permissions.map((permission) => (
+                  <option key={permission.code} value={permission.code}>
+                    {permission.code}
+                  </option>
+                ))}
+              </NativeSelect>
+              <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={directAllowed}
+                  onChange={(event) => setDirectAllowed(event.target.checked)}
+                />
+                Permitir
+              </label>
+              <Button type="button" onClick={handleAssignUserPermission}>
+                Guardar
+              </Button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {(effective?.directPermissions ?? []).map((permission) => (
+                <Badge
+                  key={permission.code}
+                  variant={permission.allowed ? 'secondary' : 'destructive'}
+                >
+                  {permission.allowed ? '+' : '-'} {permission.code}
+                  <button
+                    type="button"
+                    className="ml-2 text-muted-foreground hover:text-foreground"
+                    onClick={() => handleRemoveDirectPermission(permission.code)}
+                  >
+                    x
+                  </button>
+                </Badge>
+              ))}
+            </div>
+          </section>
+
+          <section className="rounded-lg border border-border bg-card p-4">
+            <h2 className="mb-3 text-sm font-semibold text-foreground">
+              Permisos efectivos
+            </h2>
+            <div className="max-h-72 overflow-auto rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">
+              {(effective?.permissions ?? []).join('\n') || 'Sin permisos'}
+            </div>
+          </section>
+        </div>
+      </section>
+    </div>
+  );
+}

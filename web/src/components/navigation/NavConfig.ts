@@ -1,4 +1,17 @@
-import { LayoutDashboard, Users, Calendar, UserCog, Stethoscope, Settings, FileText, ClipboardList, Package, FlaskConical } from 'lucide-react';
+import {
+  Calendar,
+  ClipboardList,
+  FileText,
+  FlaskConical,
+  LayoutDashboard,
+  Package,
+  Settings,
+  ShieldCheck,
+  Stethoscope,
+  UserCog,
+  Users,
+} from 'lucide-react';
+import { hasAllPermissions, hasAnyPermission, hasPermission } from '@/lib/auth';
 
 export interface NavItem {
   label: string;
@@ -6,6 +19,9 @@ export interface NavItem {
   icon: React.FC<{ size?: number }>;
   enabled: boolean;
   permission?: string;
+  anyPermissions?: string[];
+  allPermissions?: string[];
+  future?: boolean;
   badge?: string;
   children?: NavItem[];
 }
@@ -18,15 +34,26 @@ export const NAVIGATION: NavItem[] = [
   { label: 'Tratamientos', path: '/treatments',  icon: Stethoscope,     enabled: true,  permission: 'treatment.read' },
   { label: 'Inventario',   path: '/inventory',   icon: Package,         enabled: true,  permission: 'inventory.read' },
   { label: 'Laboratorio',   path: '/lab',         icon: FlaskConical,    enabled: true,  permission: 'laboratory_order.read' },
-  { label: 'Configuración',path: '/settings',    icon: Settings,        enabled: true,  permission: 'clinic.read' },
+  { label: 'Accesos',      path: '/access',      icon: ShieldCheck,     enabled: true,  allPermissions: ['role.read', 'permission.read', 'user.read'] },
+  { label: 'Configuración',path: '/settings',    icon: Settings,        enabled: true,  permission: 'clinic_settings.read' },
 ];
 
 export const FUTURE_NAV: NavItem[] = [
-  { label: 'Expedientes',   path: '/records',      icon: FileText,       enabled: false },
-  { label: 'Planes',        path: '/treatment-plans', icon: ClipboardList,enabled: false },
+  { label: 'Expedientes',   path: '/records',      icon: FileText,       enabled: false, future: true },
+  { label: 'Planes',        path: '/treatment-plans', icon: ClipboardList,enabled: false, future: true },
 ];
 
 export function isActive(path: string, current: string): boolean {
   if (path === '/dashboard') return current === '/dashboard';
   return current.startsWith(path);
+}
+
+export function canViewNavItem(item: NavItem): boolean {
+  if (!item.enabled) return false;
+  if (item.permission && !hasPermission(item.permission)) return false;
+  if (item.anyPermissions && !hasAnyPermission(item.anyPermissions)) return false;
+  if (item.allPermissions && !hasAllPermissions(item.allPermissions)) {
+    return false;
+  }
+  return true;
 }

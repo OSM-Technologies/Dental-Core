@@ -8,6 +8,8 @@ export const USER_IDS = {
   dentistD: '00000000-0000-0000-0000-000000000014',
   reception: '00000000-0000-0000-0000-000000000015',
   assistant: '00000000-0000-0000-0000-000000000016',
+  inventoryLabManager: '00000000-0000-0000-0000-000000000017',
+  auditor: '00000000-0000-0000-0000-000000000018',
 } as const;
 
 export const STAFF_IDS = {
@@ -18,6 +20,7 @@ export const STAFF_IDS = {
   dentistD: '00000000-0000-0000-0000-000000000024',
   reception: '00000000-0000-0000-0000-000000000025',
   assistant: '00000000-0000-0000-0000-000000000026',
+  inventoryLabManager: '00000000-0000-0000-0000-000000000027',
 } as const;
 
 export const ROLE_CODES = {
@@ -25,6 +28,8 @@ export const ROLE_CODES = {
   DENTIST: 'DENTIST',
   RECEPTIONIST: 'RECEPTIONIST',
   ASSISTANT: 'ASSISTANT',
+  INVENTORY_LAB_MANAGER: 'INVENTORY_LAB_MANAGER',
+  AUDITOR: 'AUDITOR',
 } as const;
 
 export const STAFF_ROLES = {
@@ -32,6 +37,7 @@ export const STAFF_ROLES = {
   DENTIST: 'DENTIST',
   RECEPTIONIST: 'RECEPTIONIST',
   ASSISTANT: 'ASSISTANT',
+  INVENTORY_LAB_MANAGER: 'INVENTORY_LAB_MANAGER',
 } as const;
 
 export const TEST_USERS = [
@@ -89,6 +95,22 @@ export const TEST_USERS = [
     lastName: 'Torres',
     email: 'assistant@dentalcore.test',
     password: 'Assistant123!',
+    status: 'ACTIVE' as const,
+  },
+  {
+    id: USER_IDS.inventoryLabManager,
+    firstName: 'Sofia',
+    lastName: 'Nava',
+    email: 'inventory.lab@dentalcore.test',
+    password: 'Inventory123!',
+    status: 'ACTIVE' as const,
+  },
+  {
+    id: USER_IDS.auditor,
+    firstName: 'Jorge',
+    lastName: 'Rivas',
+    email: 'auditor@dentalcore.test',
+    password: 'Auditor123!',
     status: 'ACTIVE' as const,
   },
 ] as const;

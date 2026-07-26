@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import { NAVIGATION, FUTURE_NAV, isActive } from './NavConfig';
+import { NAVIGATION, FUTURE_NAV, canViewNavItem, isActive } from './NavConfig';
 import { UserMenu } from './UserMenu';
 import { PanelLeftOpen, PanelLeftClose } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -53,6 +53,8 @@ function FutureNavItem({ item, collapsed }: { item: typeof FUTURE_NAV[0]; collap
 }
 
 export function Sidebar({ collapsed, onToggle }: SidebarProps) {
+  const visibleNavigation = NAVIGATION.filter(canViewNavItem);
+
   return (
     <aside className={`hidden lg:flex flex-col bg-card border-r border-border transition-all duration-200 ${
       collapsed ? 'w-16' : 'w-56'}`}>
@@ -61,7 +63,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
         {!collapsed && <span className="font-heading font-bold text-foreground text-sm">DentalCore</span>}
       </div>
       <nav className="flex-1 py-2 overflow-y-auto">
-        {NAVIGATION.map((item) => (
+        {visibleNavigation.map((item) => (
           <NavItem key={item.path} item={item} collapsed={collapsed} />
         ))}
         {!collapsed && (

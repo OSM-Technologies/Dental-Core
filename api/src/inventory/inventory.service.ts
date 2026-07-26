@@ -2,8 +2,6 @@ import { Injectable, NotFoundException, ConflictException, BadRequestException }
 import { PrismaService } from '../infrastructure/database/prisma/prisma.service';
 import { CreateCategoryInput, UpdateCategoryInput, CreateItemInput, UpdateItemInput, InventoryFilterInput, StockMovementInput, AdjustmentInput, ReverseMovementInput, CreateBatchInput, MovementFilterInput, LocationInput, UpdateLocationInput } from './dto/inventory.input';
 
-type P = any;
-
 @Injectable()
 export class InventoryService {
   constructor(private readonly prisma: PrismaService) {}

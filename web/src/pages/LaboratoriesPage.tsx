@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { FormField } from '@/components/ui/form-field';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 
@@ -54,15 +55,15 @@ function LaboratoryForm({
     <form onSubmit={submit} className="space-y-3 p-3 border rounded-2xl">
       {error && <p className="text-sm text-destructive">{error}</p>}
       <div className="grid md:grid-cols-2 gap-3">
-        <div><Label>Nombre *</Label><Input value={form.name} onChange={(e) => set('name', e.target.value)} /></div>
-        <div><Label>Contacto</Label><Input value={form.contactName} onChange={(e) => set('contactName', e.target.value)} /></div>
-        <div><Label>Teléfono</Label><Input value={form.phone} onChange={(e) => set('phone', e.target.value)} /></div>
-        <div><Label>Correo</Label><Input type="email" value={form.email} onChange={(e) => set('email', e.target.value)} /></div>
-        <div><Label>Especialidades</Label><Input value={form.specialties} onChange={(e) => set('specialties', e.target.value)} placeholder="CROWN, BRIDGE" /></div>
-        <div><Label>Días estimados</Label><Input type="number" min="1" value={form.estimatedTurnaroundDays} onChange={(e) => set('estimatedTurnaroundDays', e.target.value)} /></div>
+        <FormField><Label>Nombre *</Label><Input value={form.name} onChange={(e) => set('name', e.target.value)} /></FormField>
+        <FormField><Label>Contacto</Label><Input value={form.contactName} onChange={(e) => set('contactName', e.target.value)} /></FormField>
+        <FormField><Label>Teléfono</Label><Input value={form.phone} onChange={(e) => set('phone', e.target.value)} /></FormField>
+        <FormField><Label>Correo</Label><Input type="email" value={form.email} onChange={(e) => set('email', e.target.value)} /></FormField>
+        <FormField><Label>Especialidades</Label><Input value={form.specialties} onChange={(e) => set('specialties', e.target.value)} placeholder="CROWN, BRIDGE" /></FormField>
+        <FormField><Label>Días estimados</Label><Input type="number" min="1" value={form.estimatedTurnaroundDays} onChange={(e) => set('estimatedTurnaroundDays', e.target.value)} /></FormField>
       </div>
-      <div><Label>Dirección</Label><Input value={form.address} onChange={(e) => set('address', e.target.value)} /></div>
-      <div><Label>Notas</Label><Textarea value={form.notes} onChange={(e) => set('notes', e.target.value)} /></div>
+      <FormField><Label>Dirección</Label><Input value={form.address} onChange={(e) => set('address', e.target.value)} /></FormField>
+      <FormField><Label>Notas</Label><Textarea value={form.notes} onChange={(e) => set('notes', e.target.value)} /></FormField>
       <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onCancel}>Cancelar</Button><Button type="submit">Guardar</Button></div>
     </form>
   );

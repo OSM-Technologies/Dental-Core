@@ -6,6 +6,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { FormField, FormMessage } from '@/components/ui/form-field';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -113,12 +114,12 @@ function TreatmentDialog({
           <DialogTitle>{isEdit ? 'Edit Treatment' : 'New Treatment'}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
-          <div>
+          <FormField>
             <Label>Name</Label>
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Treatment name" />
-            {errors.name && <p className="text-destructive text-xs mt-1">{errors.name}</p>}
-          </div>
-          <div>
+            {errors.name && <FormMessage>{errors.name}</FormMessage>}
+          </FormField>
+          <FormField>
             <Label>Description</Label>
             <Textarea
               value={description}
@@ -126,19 +127,19 @@ function TreatmentDialog({
               placeholder="Describe the procedure..."
               className="h-20 resize-none"
             />
-            {errors.description && <p className="text-destructive text-xs mt-1">{errors.description}</p>}
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
+            {errors.description && <FormMessage>{errors.description}</FormMessage>}
+          </FormField>
+          <div className="grid gap-3 md:grid-cols-2">
+            <FormField>
               <Label>Price ($)</Label>
               <Input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.00" type="number" min="0" step="0.01" />
-              {errors.price && <p className="text-destructive text-xs mt-1">{errors.price}</p>}
-            </div>
-            <div>
+              {errors.price && <FormMessage>{errors.price}</FormMessage>}
+            </FormField>
+            <FormField>
               <Label>Duration (min)</Label>
               <Input value={duration} onChange={(e) => setDuration(e.target.value)} placeholder="0" type="number" min="1" />
-              {errors.duration && <p className="text-destructive text-xs mt-1">{errors.duration}</p>}
-            </div>
+              {errors.duration && <FormMessage>{errors.duration}</FormMessage>}
+            </FormField>
           </div>
         </div>
         <DialogFooter>

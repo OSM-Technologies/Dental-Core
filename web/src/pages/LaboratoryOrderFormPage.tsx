@@ -15,7 +15,9 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { FormField } from '@/components/ui/form-field';
 import { Textarea } from '@/components/ui/textarea';
+import { NativeSelect } from '@/components/ui/select';
 
 const PLANS_QUERY = gql`
   query PatientPlansForLab($patientId: String!) {
@@ -234,71 +236,71 @@ export default function LaboratoryOrderFormPage() {
           {error && <p className="mb-3 text-sm text-destructive">{error}</p>}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid md:grid-cols-2 gap-3">
-              <div>
+              <FormField>
                 <Label>Paciente *</Label>
-                <select value={form.patientId} onChange={(e) => set('patientId', e.target.value)} className="h-9 w-full rounded-4xl border border-input bg-input/30 px-3 text-sm">
+                <NativeSelect value={form.patientId} onChange={(e) => set('patientId', e.target.value)}>
                   <option value="">Seleccionar paciente</option>
                   {patients.map((patient) => <option key={patient.id} value={patient.id}>{patient.firstName} {patient.lastName}</option>)}
-                </select>
-              </div>
-              <div>
+                </NativeSelect>
+              </FormField>
+              <FormField>
                 <Label>Odontólogo responsable *</Label>
-                <select value={form.staffId} onChange={(e) => set('staffId', e.target.value)} className="h-9 w-full rounded-4xl border border-input bg-input/30 px-3 text-sm">
+                <NativeSelect value={form.staffId} onChange={(e) => set('staffId', e.target.value)}>
                   <option value="">Seleccionar odontólogo</option>
                   {staff.map((member) => <option key={member.id} value={member.id}>{member.userName} · {member.role}</option>)}
-                </select>
-              </div>
-              <div>
+                </NativeSelect>
+              </FormField>
+              <FormField>
                 <Label>Laboratorio *</Label>
-                <select value={form.laboratoryId} onChange={(e) => set('laboratoryId', e.target.value)} className="h-9 w-full rounded-4xl border border-input bg-input/30 px-3 text-sm">
+                <NativeSelect value={form.laboratoryId} onChange={(e) => set('laboratoryId', e.target.value)}>
                   <option value="">Seleccionar laboratorio</option>
                   {laboratories.map((lab) => <option key={lab.id} value={lab.id}>{lab.name}</option>)}
-                </select>
-              </div>
-              <div>
+                </NativeSelect>
+              </FormField>
+              <FormField>
                 <Label>Tratamiento</Label>
-                <select value={form.treatmentId} onChange={(e) => set('treatmentId', e.target.value)} className="h-9 w-full rounded-4xl border border-input bg-input/30 px-3 text-sm">
+                <NativeSelect value={form.treatmentId} onChange={(e) => set('treatmentId', e.target.value)}>
                   <option value="">Sin tratamiento</option>
                   {treatments.filter((t) => t.isActive).map((treatment) => <option key={treatment.id} value={treatment.id}>{treatment.name}</option>)}
-                </select>
-              </div>
-              <div>
+                </NativeSelect>
+              </FormField>
+              <FormField>
                 <Label>Plan de tratamiento</Label>
-                <select value={form.treatmentPlanId} onChange={(e) => set('treatmentPlanId', e.target.value)} className="h-9 w-full rounded-4xl border border-input bg-input/30 px-3 text-sm">
+                <NativeSelect value={form.treatmentPlanId} onChange={(e) => set('treatmentPlanId', e.target.value)}>
                   <option value="">Sin plan</option>
                   {plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.title} · {plan.status}</option>)}
-                </select>
-              </div>
-              <div>
+                </NativeSelect>
+              </FormField>
+              <FormField>
                 <Label>Ítem del plan</Label>
-                <select value={form.treatmentPlanItemId} onChange={(e) => set('treatmentPlanItemId', e.target.value)} disabled={!form.treatmentPlanId} className="h-9 w-full rounded-4xl border border-input bg-input/30 px-3 text-sm disabled:opacity-50">
+                <NativeSelect value={form.treatmentPlanItemId} onChange={(e) => set('treatmentPlanItemId', e.target.value)} disabled={!form.treatmentPlanId}>
                   <option value="">Sin ítem</option>
                   {(selectedPlan?.items || []).map((item) => <option key={item.id} value={item.id}>{item.treatmentName}{item.toothNumber ? ` · #${item.toothNumber}` : ''}</option>)}
-                </select>
-              </div>
+                </NativeSelect>
+              </FormField>
             </div>
 
             <div className="grid md:grid-cols-3 gap-3">
-              <div>
+              <FormField>
                 <Label>Tipo de trabajo *</Label>
-                <select value={form.workType} onChange={(e) => set('workType', e.target.value)} className="h-9 w-full rounded-4xl border border-input bg-input/30 px-3 text-sm">
+                <NativeSelect value={form.workType} onChange={(e) => set('workType', e.target.value)}>
                   {WORK_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
-                </select>
-              </div>
-              <div><Label>Piezas dentales *</Label><Input value={form.toothNumbers} onChange={(e) => set('toothNumbers', e.target.value)} placeholder="11, 12, 21" /></div>
-              <div><Label>Entrega estimada</Label><Input type="date" value={form.expectedDeliveryAt} onChange={(e) => set('expectedDeliveryAt', e.target.value)} /></div>
+                </NativeSelect>
+              </FormField>
+              <FormField><Label>Piezas dentales *</Label><Input value={form.toothNumbers} onChange={(e) => set('toothNumbers', e.target.value)} placeholder="11, 12, 21" /></FormField>
+              <FormField><Label>Entrega estimada</Label><Input type="date" value={form.expectedDeliveryAt} onChange={(e) => set('expectedDeliveryAt', e.target.value)} /></FormField>
             </div>
 
             <div className="grid md:grid-cols-2 gap-3">
-              <div><Label>Material</Label><Input value={form.material} onChange={(e) => set('material', e.target.value)} placeholder="Zirconia, acrílico..." /></div>
-              <div><Label>Tono/color</Label><Input value={form.shade} onChange={(e) => set('shade', e.target.value)} placeholder="A2" /></div>
-              <div><Label>Costo estimado</Label><Input type="number" min="0" value={form.estimatedCost} onChange={(e) => set('estimatedCost', e.target.value)} /></div>
-              <div><Label>Costo final</Label><Input type="number" min="0" value={form.finalCost} onChange={(e) => set('finalCost', e.target.value)} /></div>
+              <FormField><Label>Material</Label><Input value={form.material} onChange={(e) => set('material', e.target.value)} placeholder="Zirconia, acrílico..." /></FormField>
+              <FormField><Label>Tono/color</Label><Input value={form.shade} onChange={(e) => set('shade', e.target.value)} placeholder="A2" /></FormField>
+              <FormField><Label>Costo estimado</Label><Input type="number" min="0" value={form.estimatedCost} onChange={(e) => set('estimatedCost', e.target.value)} /></FormField>
+              <FormField><Label>Costo final</Label><Input type="number" min="0" value={form.finalCost} onChange={(e) => set('finalCost', e.target.value)} /></FormField>
             </div>
 
-            <div><Label>Descripción / instrucciones *</Label><Textarea value={form.description} onChange={(e) => set('description', e.target.value)} placeholder="Instrucciones para el laboratorio" /></div>
-            <div><Label>Notas clínicas</Label><Textarea value={form.clinicalNotes} onChange={(e) => set('clinicalNotes', e.target.value)} /></div>
-            <div><Label>Notas internas</Label><Textarea value={form.internalNotes} onChange={(e) => set('internalNotes', e.target.value)} /></div>
+            <FormField><Label>Descripción / instrucciones *</Label><Textarea value={form.description} onChange={(e) => set('description', e.target.value)} placeholder="Instrucciones para el laboratorio" /></FormField>
+            <FormField><Label>Notas clínicas</Label><Textarea value={form.clinicalNotes} onChange={(e) => set('clinicalNotes', e.target.value)} /></FormField>
+            <FormField><Label>Notas internas</Label><Textarea value={form.internalNotes} onChange={(e) => set('internalNotes', e.target.value)} /></FormField>
 
             <div className="flex justify-end gap-2">
               <Link to={isEdit && orderId ? `/lab/${orderId}` : '/lab'}><Button type="button" variant="outline">Cancelar</Button></Link>

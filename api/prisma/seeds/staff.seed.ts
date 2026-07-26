@@ -78,6 +78,15 @@ export async function seedStaff(
       status: 'ACTIVE',
       isActive: true,
     },
+    {
+      id: STAFF_IDS.inventoryLabManager,
+      clinicId: CLINIC_ID,
+      userId: USER_IDS.inventoryLabManager,
+      role: STAFF_ROLES.INVENTORY_LAB_MANAGER,
+      specialty: null,
+      status: 'ACTIVE',
+      isActive: true,
+    },
   ];
 
   const idMap: Record<string, string> = {};

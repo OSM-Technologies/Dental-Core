@@ -5,6 +5,7 @@ import { hasPermission } from '@/lib/auth';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { NativeSelect } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -145,9 +146,9 @@ export default function LaboratoryOrdersPage() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
             <Input className="pl-9" placeholder="Buscar por número, paciente o laboratorio" value={search} onChange={(e) => updateParam('search', e.target.value)} />
           </div>
-          <select value={status || ''} onChange={(e) => updateParam('status', e.target.value || undefined)} className="h-9 rounded-4xl border border-input bg-input/30 px-3 text-sm">
+          <NativeSelect value={status || ''} onChange={(e) => updateParam('status', e.target.value || undefined)} className="md:w-52">
             {STATUS_OPTIONS.map((option) => <option key={option.label} value={option.value || ''}>{option.label}</option>)}
-          </select>
+          </NativeSelect>
           <Button variant={params.get('overdue') ? 'default' : 'outline'} onClick={() => updateParam('overdue', params.get('overdue') ? undefined : 'true')}>Atrasadas</Button>
         </div>
       </CardContent></Card>

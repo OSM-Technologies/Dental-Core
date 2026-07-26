@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { gql } from '@apollo/client';
 import { apolloClient } from '@/lib/apollo';
+import { clearSession, getStoredUser } from '@/lib/auth';
 import { LogOut } from 'lucide-react';
 import {
   DropdownMenu,
@@ -15,26 +17,37 @@ import { buttonVariants } from '@/components/ui/button';
 
 interface Props { collapsed?: boolean; }
 
+const LOGOUT_MUTATION = gql`
+  mutation Logout {
+    logout {
+      success
+    }
+  }
+`;
+
 export function UserMenu({ collapsed = false }: Props) {
   const navigate = useNavigate();
-  const [user] = useState<{ firstName: string; lastName: string; email: string } | null>(() => {
-    const stored = localStorage.getItem('user');
-    if (!stored) return null;
-    try {
-      return JSON.parse(stored);
-    } catch {
-      return null;
-    }
-  });
+  const [user] = useState(getStoredUser);
 
-  const handleLogout = () => {
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('refreshToken');
-    localStorage.removeItem('user');
-    apolloClient.clearStore().then(() => navigate('/login'));
+  const handleLogout = async () => {
+    try {
+      await apolloClient.mutate({ mutation: LOGOUT_MUTATION });
+    } catch {
+      // Local cleanup must still happen when the server session is already gone.
+    } finally {
+      clearSession();
+      try {
+        await apolloClient.clearStore();
+      } finally {
+        navigate('/login', { replace: true });
+      }
+    }
   };
 
-  const initials = user ? `${user.firstName[0]}${user.lastName[0]}`.toUpperCase() : '??';
+  const initials = user
+    ? `${user.firstName[0] ?? ''}${user.lastName[0] ?? ''}`.toUpperCase() ||
+      '??'
+    : '??';
 
   return (
     <div className={`border-t border-border p-3 ${collapsed ? 'flex flex-col items-center' : ''}`}>

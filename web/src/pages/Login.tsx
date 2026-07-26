@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { gql } from '@apollo/client';
 import { useMutation } from '@apollo/client/react';
 import { apolloClient } from '@/lib/apollo';
+import { setSession } from '@/lib/auth';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { FormField } from '@/components/ui/form-field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Mail, Lock, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -51,9 +53,7 @@ export default function Login() {
   const [login, { loading }] = useMutation<LoginResponse>(LOGIN_MUTATION, {
     onCompleted: (data) => {
       if (!data) return;
-      localStorage.setItem('accessToken', data.login.accessToken);
-      localStorage.setItem('refreshToken', data.login.refreshToken);
-      localStorage.setItem('user', JSON.stringify(data.login.user));
+      setSession(data.login);
       apolloClient.clearStore().then(() => {
         window.location.href = '/dashboard';
       });
@@ -89,7 +89,7 @@ export default function Login() {
         </CardHeader>
 
         <form onSubmit={handleSubmit}>
-          <CardContent>
+          <CardContent className="space-y-4">
             {error && (
               <Alert variant="destructive" className="mb-4">
                 <AlertCircle className="size-4" />
@@ -97,7 +97,7 @@ export default function Login() {
               </Alert>
             )}
 
-            <div className="space-y-2">
+            <FormField>
               <Label htmlFor="email">Correo electrónico</Label>
               <div className="relative">
                 <Mail className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -112,9 +112,9 @@ export default function Login() {
                   autoComplete="email"
                 />
               </div>
-            </div>
+            </FormField>
 
-            <div className="space-y-2">
+            <FormField>
               <Label htmlFor="password">Contraseña</Label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -139,7 +139,7 @@ export default function Login() {
                   {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                 </Button>
               </div>
-            </div>
+            </FormField>
           </CardContent>
 
           <CardFooter>

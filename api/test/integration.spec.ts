@@ -26,7 +26,7 @@ afterAll(async () => {
 });
 
 describe('Integration: Prisma Database (direct)', () => {
-  const maybe = async (name: string, fn: () => Promise<void>) => {
+  const maybe = (name: string, fn: () => Promise<void>) => {
     it(name, async () => {
       const connected = await ensureConnected();
       if (!connected) return;

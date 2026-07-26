@@ -5,6 +5,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { FormField } from '@/components/ui/form-field';
 import { ArrowLeft } from 'lucide-react';
 
 export default function TreatmentPlanFormPage() {
@@ -34,9 +35,9 @@ export default function TreatmentPlanFormPage() {
       <Card>
         <CardContent className="p-4">
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div><Label>Title *</Label><Input value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} required className="h-9" /></div>
-            <div><Label>Description</Label><Input value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} className="h-9" /></div>
-            <div><Label>Discount (MXN)</Label><Input type="number" value={form.discountAmount} onChange={e => setForm(p => ({ ...p, discountAmount: +e.target.value }))} className="h-9" /></div>
+            <FormField><Label>Title *</Label><Input value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} required className="h-9" /></FormField>
+            <FormField><Label>Description</Label><Input value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} className="h-9" /></FormField>
+            <FormField><Label>Discount (MXN)</Label><Input type="number" value={form.discountAmount} onChange={e => setForm(p => ({ ...p, discountAmount: +e.target.value }))} className="h-9" /></FormField>
             <Button type="submit" disabled={saving || !form.title.trim()} className="w-full">{saving ? 'Creating...' : 'Create Plan'}</Button>
           </form>
         </CardContent>

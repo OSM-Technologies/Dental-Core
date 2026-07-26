@@ -3,17 +3,19 @@ import { NAVIGATION, FUTURE_NAV, isActive } from '../NavConfig';
 
 describe('NavConfig', () => {
   describe('NAVIGATION', () => {
-    it('has 8 enabled items', () => {
-      expect(NAVIGATION).toHaveLength(8);
+    it('has 9 enabled items', () => {
+      expect(NAVIGATION).toHaveLength(9);
       expect(NAVIGATION.every((n) => n.enabled)).toBe(true);
     });
 
-    it('each item has label, path, icon, and permission', () => {
+    it('each item has label, path, icon, and permission rule', () => {
       for (const item of NAVIGATION) {
         expect(item.label).toBeTruthy();
         expect(item.path).toMatch(/^\//);
         expect(item.icon).toBeDefined();
-        expect(item.permission).toBeTruthy();
+        expect(
+          Boolean(item.permission || item.anyPermissions || item.allPermissions),
+        ).toBe(true);
       }
     });
 
@@ -25,6 +27,7 @@ describe('NavConfig', () => {
       expect(paths).toContain('/staff');
       expect(paths).toContain('/treatments');
       expect(paths).toContain('/lab');
+      expect(paths).toContain('/access');
       expect(paths).toContain('/settings');
     });
 

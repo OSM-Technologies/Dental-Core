@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { FormField } from '@/components/ui/form-field';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
@@ -42,38 +43,38 @@ export function AdminProfileCard({ name, address, city, state, zipCode, phone, e
 
         {editing ? (
           <>
-            <div>
+            <FormField>
               <Label>Clinic Name</Label>
               <Input value={name} onChange={(e) => onChange('name', e.target.value)} />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
+            </FormField>
+            <div className="grid gap-3 md:grid-cols-2">
+              <FormField>
                 <Label>Address</Label>
                 <Input value={address || ''} onChange={(e) => onChange('address', e.target.value)} />
-              </div>
-              <div>
+              </FormField>
+              <FormField>
                 <Label>City</Label>
                 <Input value={city || ''} onChange={(e) => onChange('city', e.target.value)} />
-              </div>
+              </FormField>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
+            <div className="grid gap-3 md:grid-cols-2">
+              <FormField>
                 <Label>State</Label>
                 <Input value={state || ''} onChange={(e) => onChange('state', e.target.value)} />
-              </div>
-              <div>
+              </FormField>
+              <FormField>
                 <Label>ZIP</Label>
                 <Input value={zipCode || ''} onChange={(e) => onChange('zipCode', e.target.value)} />
-              </div>
+              </FormField>
             </div>
-            <div>
+            <FormField>
               <Label>Phone</Label>
               <Input value={phone || ''} onChange={(e) => onChange('phone', e.target.value)} />
-            </div>
-            <div>
+            </FormField>
+            <FormField>
               <Label>Email</Label>
               <Input value={email || ''} onChange={(e) => onChange('email', e.target.value)} />
-            </div>
+            </FormField>
             <Button onClick={onSave} loading={loading} className="w-full">Save Changes</Button>
           </>
         ) : (
@@ -112,9 +113,9 @@ export function BusinessHoursCard({ hours, editing, onChange, onSave, loading }:
                 </Button>
               ) : (
                 <div className="flex items-center gap-2">
-                  <Input className="w-20 text-center text-xs h-7" value={h.openTime} onChange={(e) => onChange(i, 'openTime', e.target.value)} />
+                  <Input className="w-24 text-center" value={h.openTime} onChange={(e) => onChange(i, 'openTime', e.target.value)} />
                   <span className="text-xs text-muted-foreground">to</span>
-                  <Input className="w-20 text-center text-xs h-7" value={h.closeTime} onChange={(e) => onChange(i, 'closeTime', e.target.value)} />
+                  <Input className="w-24 text-center" value={h.closeTime} onChange={(e) => onChange(i, 'closeTime', e.target.value)} />
                   <Button variant="ghost" size="icon-xs" className="text-muted-foreground hover:text-destructive" onClick={() => onChange(i, 'isClosed', true)} aria-label="Close day">&times;</Button>
                 </div>
               )
@@ -185,15 +186,15 @@ export function AppPreferencesCard({ smsEnabled, autoSyncEnabled, theme, onToggl
           <Switch checked={autoSyncEnabled} onCheckedChange={(v) => onToggle('autoSyncEnabled', v)} />
         </div>
 
-        <div>
-          <Label className="mb-2">Display Theme</Label>
+        <FormField>
+          <Label>Display Theme</Label>
           <Tabs value={theme} onValueChange={(v) => onToggle('theme', v)}>
             <TabsList className="w-full">
               <TabsTrigger value="light" className="flex-1">Light</TabsTrigger>
               <TabsTrigger value="dark" className="flex-1">Dark</TabsTrigger>
             </TabsList>
           </Tabs>
-        </div>
+        </FormField>
       </CardContent>
     </Card>
   );

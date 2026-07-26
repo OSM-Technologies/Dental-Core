@@ -30,14 +30,7 @@ export class AuthResolver {
 
   @Query(() => UserPayload)
   @UseGuards(JwtAuthGuard)
-  me(@CurrentUser() user: JwtPayload): UserPayload {
-    return {
-      id: user.sub,
-      email: user.email,
-      firstName: '',
-      lastName: '',
-      roles: user.roles,
-      permissions: user.permissions,
-    };
+  me(@CurrentUser() user: JwtPayload): Promise<UserPayload> {
+    return this.authService.getCurrentUser(user.sub);
   }
 }

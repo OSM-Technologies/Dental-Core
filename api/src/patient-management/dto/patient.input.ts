@@ -3,13 +3,15 @@ import {
   IsString,
   IsOptional,
   IsEmail,
-  IsPhoneNumber,
   IsDateString,
   IsBoolean,
   IsIn,
+  Matches,
   MinLength,
   MaxLength,
 } from 'class-validator';
+
+const PHONE_PATTERN = /^(?=(?:\D*\d){7,15}\D*$)\+?[\d\s().-]+$/;
 
 @InputType()
 export class CreatePatientInput {
@@ -32,7 +34,9 @@ export class CreatePatientInput {
 
   @Field()
   @IsString()
-  @IsPhoneNumber()
+  @Matches(PHONE_PATTERN, {
+    message: 'phone must be a valid phone number',
+  })
   @MinLength(7)
   @MaxLength(20)
   phone: string;
@@ -65,7 +69,9 @@ export class CreatePatientInput {
 
   @Field()
   @IsString()
-  @IsPhoneNumber()
+  @Matches(PHONE_PATTERN, {
+    message: 'emergencyContactPhone must be a valid phone number',
+  })
   @MinLength(7)
   @MaxLength(20)
   emergencyContactPhone: string;
@@ -100,6 +106,9 @@ export class UpdatePatientInput {
 
   @Field({ nullable: true })
   @IsString()
+  @Matches(PHONE_PATTERN, {
+    message: 'phone must be a valid phone number',
+  })
   @MinLength(7)
   @MaxLength(20)
   @IsOptional()
@@ -135,6 +144,9 @@ export class UpdatePatientInput {
 
   @Field({ nullable: true })
   @IsString()
+  @Matches(PHONE_PATTERN, {
+    message: 'emergencyContactPhone must be a valid phone number',
+  })
   @MinLength(7)
   @MaxLength(20)
   @IsOptional()

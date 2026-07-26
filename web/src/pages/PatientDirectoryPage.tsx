@@ -6,6 +6,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { FormField, FormMessage } from '@/components/ui/form-field';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -26,11 +27,53 @@ import {
 import { UserPlus } from 'lucide-react';
 
 const AVATAR_COLORS = ['#4FC3F7', '#4DB6AC', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#10B981', '#6366F1'];
+const PHONE_FORMAT_MESSAGE = 'Enter 7 to 15 digits. Country code is optional.';
 
 function getAvatarColor(name: string) {
   let hash = 0;
   for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
   return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+}
+
+function normalizePhone(value: string): string {
+  return value.trim().replace(/[\s()-]/g, '');
+}
+
+function isValidPhone(value: string): boolean {
+  return /^\+?\d{7,15}$/.test(normalizePhone(value));
+}
+
+function normalizeOptional(value?: string): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : undefined;
+}
+
+function buildPatientPayload(form: PatientInput): PatientInput {
+  const payload: PatientInput = {
+    firstName: form.firstName.trim(),
+    lastName: form.lastName.trim(),
+    phone: normalizePhone(form.phone),
+    dateOfBirth: form.dateOfBirth,
+    emergencyContactName: form.emergencyContactName.trim(),
+    emergencyContactPhone: normalizePhone(form.emergencyContactPhone),
+  };
+
+  const email = normalizeOptional(form.email);
+  if (email) payload.email = email.toLowerCase();
+
+  const gender = normalizeOptional(form.gender);
+  if (gender) payload.gender = gender;
+
+  const address = normalizeOptional(form.address);
+  if (address) payload.address = address;
+
+  const allergies = normalizeOptional(form.allergies);
+  if (allergies) payload.allergies = allergies;
+
+  const emergencyContactRelationship = normalizeOptional(form.emergencyContactRelationship);
+  if (emergencyContactRelationship) payload.emergencyContactRelationship = emergencyContactRelationship;
+
+  return payload;
 }
 
 function PatientCard({ patient, onEdit, onToggle }: { patient: Patient; onEdit: () => void; onToggle: () => void }) {
@@ -72,7 +115,7 @@ function PatientCard({ patient, onEdit, onToggle }: { patient: Patient; onEdit: 
 }
 
 function PatientDialog({ open, patient, onClose, onSave }: {
-  open: boolean; patient?: Patient; onClose: () => void; onSave: (data: PatientInput) => void;
+  open: boolean; patient?: Patient; onClose: () => void; onSave: (data: PatientInput) => Promise<unknown> | unknown;
 }) {
   const [form, setForm] = useState<PatientInput>({
     firstName: patient?.firstName || '', lastName: patient?.lastName || '',
@@ -85,26 +128,42 @@ function PatientDialog({ open, patient, onClose, onSave }: {
     emergencyContactRelationship: patient?.emergencyContactRelationship || '',
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState('');
 
   const isEdit = !!patient;
 
-  const set = (f: string, v: string) => setForm((p) => ({ ...p, [f]: v }));
+  const set = (f: string, v: string) => {
+    setSubmitError('');
+    setForm((p) => ({ ...p, [f]: v }));
+  };
 
   const validate = (): boolean => {
     const e: Record<string, string> = {};
     if (!form.firstName.trim()) e.firstName = 'Required';
     if (!form.lastName.trim()) e.lastName = 'Required';
     if (!form.phone.trim()) e.phone = 'Required';
+    else if (!isValidPhone(form.phone)) e.phone = PHONE_FORMAT_MESSAGE;
     if (!form.dateOfBirth) e.dateOfBirth = 'Required';
     if (form.dateOfBirth && new Date(form.dateOfBirth) > new Date()) e.dateOfBirth = 'Cannot be in the future';
-    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email = 'Invalid email';
+    if (form.email?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) e.email = 'Invalid email';
     if (!form.emergencyContactName.trim()) e.emergencyContactName = 'Required';
     if (!form.emergencyContactPhone.trim()) e.emergencyContactPhone = 'Required';
+    else if (!isValidPhone(form.emergencyContactPhone)) e.emergencyContactPhone = PHONE_FORMAT_MESSAGE;
     setErrors(e);
     return Object.keys(e).length === 0;
   };
 
-  const handleSave = () => { if (validate()) { onSave(form); onClose(); } };
+  const handleSave = async () => {
+    setSubmitError('');
+    if (!validate()) return;
+
+    try {
+      await onSave(buildPatientPayload(form));
+      onClose();
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : 'Could not save patient');
+    }
+  };
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
@@ -113,17 +172,17 @@ function PatientDialog({ open, patient, onClose, onSave }: {
           <DialogTitle>{isEdit ? 'Edit Patient' : 'New Patient'}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
-            <div><Label>First Name *</Label><Input value={form.firstName} onChange={(e) => set('firstName', e.target.value)} />{errors.firstName && <p className="text-destructive text-xs mt-1">{errors.firstName}</p>}</div>
-            <div><Label>Last Name *</Label><Input value={form.lastName} onChange={(e) => set('lastName', e.target.value)} />{errors.lastName && <p className="text-destructive text-xs mt-1">{errors.lastName}</p>}</div>
+          <div className="grid gap-3 md:grid-cols-2">
+            <FormField><Label>First Name *</Label><Input value={form.firstName} onChange={(e) => set('firstName', e.target.value)} />{errors.firstName && <FormMessage>{errors.firstName}</FormMessage>}</FormField>
+            <FormField><Label>Last Name *</Label><Input value={form.lastName} onChange={(e) => set('lastName', e.target.value)} />{errors.lastName && <FormMessage>{errors.lastName}</FormMessage>}</FormField>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div><Label>Email</Label><Input value={form.email} onChange={(e) => set('email', e.target.value)} type="email" />{errors.email && <p className="text-destructive text-xs mt-1">{errors.email}</p>}</div>
-            <div><Label>Phone *</Label><Input value={form.phone} onChange={(e) => set('phone', e.target.value)} />{errors.phone && <p className="text-destructive text-xs mt-1">{errors.phone}</p>}</div>
+          <div className="grid gap-3 md:grid-cols-2">
+            <FormField><Label>Email</Label><Input value={form.email} onChange={(e) => set('email', e.target.value)} type="email" placeholder="patient@example.com" />{errors.email && <FormMessage>{errors.email}</FormMessage>}</FormField>
+            <FormField><Label>Phone *</Label><Input value={form.phone} onChange={(e) => set('phone', e.target.value)} placeholder="5551234567" />{errors.phone && <FormMessage>{errors.phone}</FormMessage>}</FormField>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div><Label>Date of Birth *</Label><Input value={form.dateOfBirth} onChange={(e) => set('dateOfBirth', e.target.value)} type="date" />{errors.dateOfBirth && <p className="text-destructive text-xs mt-1">{errors.dateOfBirth}</p>}</div>
-            <div>
+          <div className="grid gap-3 md:grid-cols-2">
+            <FormField><Label>Date of Birth *</Label><Input value={form.dateOfBirth} onChange={(e) => set('dateOfBirth', e.target.value)} type="date" />{errors.dateOfBirth && <FormMessage>{errors.dateOfBirth}</FormMessage>}</FormField>
+            <FormField>
               <Label>Gender</Label>
               <Select value={form.gender ?? ''} onValueChange={(v) => set('gender', v ?? '')}>
                 <SelectTrigger><SelectValue placeholder="Select gender" /></SelectTrigger>
@@ -134,17 +193,18 @@ function PatientDialog({ open, patient, onClose, onSave }: {
                   <SelectItem value="Prefer not to say">Prefer not to say</SelectItem>
                 </SelectContent>
               </Select>
-            </div>
+            </FormField>
           </div>
-          <div><Label>Address</Label><Input value={form.address} onChange={(e) => set('address', e.target.value)} /></div>
-          <div><Label>Allergies</Label><Input value={form.allergies} onChange={(e) => set('allergies', e.target.value)} /></div>
+          <FormField><Label>Address</Label><Input value={form.address} onChange={(e) => set('address', e.target.value)} /></FormField>
+          <FormField><Label>Allergies</Label><Input value={form.allergies} onChange={(e) => set('allergies', e.target.value)} /></FormField>
           <hr className="border-border" />
           <p className="text-sm font-semibold text-foreground">Emergency Contact</p>
-          <div><Label>Name *</Label><Input value={form.emergencyContactName} onChange={(e) => set('emergencyContactName', e.target.value)} />{errors.emergencyContactName && <p className="text-destructive text-xs mt-1">{errors.emergencyContactName}</p>}</div>
-          <div className="grid grid-cols-2 gap-3">
-            <div><Label>Phone *</Label><Input value={form.emergencyContactPhone} onChange={(e) => set('emergencyContactPhone', e.target.value)} />{errors.emergencyContactPhone && <p className="text-destructive text-xs mt-1">{errors.emergencyContactPhone}</p>}</div>
-            <div><Label>Relationship</Label><Input value={form.emergencyContactRelationship} onChange={(e) => set('emergencyContactRelationship', e.target.value)} /></div>
+          <FormField><Label>Name *</Label><Input value={form.emergencyContactName} onChange={(e) => set('emergencyContactName', e.target.value)} />{errors.emergencyContactName && <FormMessage>{errors.emergencyContactName}</FormMessage>}</FormField>
+          <div className="grid gap-3 md:grid-cols-2">
+            <FormField><Label>Phone *</Label><Input value={form.emergencyContactPhone} onChange={(e) => set('emergencyContactPhone', e.target.value)} placeholder="5598765432" />{errors.emergencyContactPhone && <FormMessage>{errors.emergencyContactPhone}</FormMessage>}</FormField>
+            <FormField><Label>Relationship</Label><Input value={form.emergencyContactRelationship} onChange={(e) => set('emergencyContactRelationship', e.target.value)} /></FormField>
           </div>
+          {submitError && <FormMessage>{submitError}</FormMessage>}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
@@ -169,9 +229,14 @@ export default function PatientDirectoryPage() {
 
   const { patients, total, loading, error, loadMore, create, update, deactivate, reactivate } = usePatients(search || undefined, activeFilter);
 
-  const handleSave = (data: PatientInput) => {
-    if (editing) { update(editing.id, data); setEditing(undefined); }
-    else { create(data); }
+  const handleSave = async (data: PatientInput) => {
+    if (editing) {
+      await update(editing.id, data);
+      setEditing(undefined);
+      return;
+    }
+
+    await create(data);
   };
 
   const activeTab = activeFilter === undefined ? 'all' : activeFilter ? 'active' : 'inactive';

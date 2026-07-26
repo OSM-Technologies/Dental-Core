@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { MobileNavigation } from './MobileNavigation';
@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 export function AppShell() {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sidebar_collapsed') === 'true');
   const [mobileOpen, setMobileOpen] = useState(false);
+  const closeMobileNavigation = useCallback(() => setMobileOpen(false), []);
 
   useEffect(() => { localStorage.setItem('sidebar_collapsed', String(collapsed)); }, [collapsed]);
 
@@ -23,7 +24,7 @@ export function AppShell() {
       >
         <Menu className="size-5" />
       </Button>
-      <MobileNavigation open={mobileOpen} onClose={() => setMobileOpen(false)} />
+      <MobileNavigation open={mobileOpen} onClose={closeMobileNavigation} />
       <main className="flex-1 overflow-y-auto"><Outlet /></main>
     </div>
   );

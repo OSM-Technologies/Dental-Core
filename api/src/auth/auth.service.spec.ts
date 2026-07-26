@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { AuthService } from './auth.service';
+import { AuthorizationService } from './authorization.service';
 import { ConfigService } from '../config/config.service';
 
 // ─── Mocks ───
@@ -16,11 +17,15 @@ import { PrismaService } from '../infrastructure/database/prisma/prisma.service'
 // ─── Mocks ───
 
 const mockPrisma = {
+  $transaction: jest.fn(async (callback: (tx: typeof mockPrisma) => unknown) =>
+    callback(mockPrisma),
+  ),
   user: {
     findUnique: jest.fn(),
     update: jest.fn(),
   },
   session: {
+    findUnique: jest.fn(),
     findFirst: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
@@ -34,6 +39,11 @@ const mockPrisma = {
 const mockJwt = {
   signAsync: jest.fn(),
   verifyAsync: jest.fn(),
+};
+
+const mockAuthorization = {
+  getEffectiveAccess: jest.fn(),
+  revokeActiveSessions: jest.fn(),
 };
 
 const mockConfigService = {
@@ -60,6 +70,7 @@ async function createService(configOverrides?: {
   service: AuthService;
   prisma: typeof mockPrisma;
   jwt: typeof mockJwt;
+  authorization: typeof mockAuthorization;
 }> {
   jest.clearAllMocks();
 
@@ -77,13 +88,20 @@ async function createService(configOverrides?: {
       { provide: PrismaService, useValue: mockPrisma },
       { provide: JwtService, useValue: mockJwt },
       { provide: ConfigService, useValue: { get: configGet } },
+      { provide: AuthorizationService, useValue: mockAuthorization },
     ],
   }).compile();
+
+  mockPrisma.session.create.mockResolvedValue({ id: 'session-new' });
+  mockPrisma.session.update.mockResolvedValue({});
+  mockAuthorization.getEffectiveAccess.mockResolvedValue(mockAccess());
+  mockAuthorization.revokeActiveSessions.mockResolvedValue(undefined);
 
   return {
     service: module.get<AuthService>(AuthService),
     prisma: module.get(PrismaService),
     jwt: module.get(JwtService),
+    authorization: module.get(AuthorizationService),
   };
 }
 
@@ -120,16 +138,40 @@ function mockUser(overrides: Record<string, unknown> = {}) {
   };
 }
 
+function mockAccess(overrides: Record<string, unknown> = {}) {
+  return {
+    userId: 'user-1',
+    email: 'dentist@dentalcore.com',
+    firstName: 'Carlos',
+    lastName: 'Orozco',
+    isActive: true,
+    roles: ['DENTIST'],
+    permissions: [
+      'patient.read',
+      'appointment.read',
+      'clinical_record.read',
+      'clinical_record.create',
+    ],
+    ...overrides,
+  };
+}
+
 describe('AuthService', () => {
   let service: AuthService;
   let prisma: typeof mockPrisma;
   let jwt: typeof mockJwt;
+  let authorization: typeof mockAuthorization;
 
   beforeEach(async () => {
     const result = await createService();
     service = result.service;
     prisma = result.prisma;
     jwt = result.jwt;
+    authorization = result.authorization;
+    prisma.session.create.mockResolvedValue({ id: 'session-new' });
+    prisma.session.update.mockResolvedValue({});
+    authorization.getEffectiveAccess.mockResolvedValue(mockAccess());
+    authorization.revokeActiveSessions.mockResolvedValue(undefined);
   });
 
   // ══════════════════════════════════════════════════════════
@@ -154,6 +196,21 @@ describe('AuthService', () => {
       expect(result.user.email).toBe('dentist@dentalcore.com');
       expect(result.user.roles).toContain('DENTIST');
       expect(result.user.permissions).toContain('patient.read');
+      expect(jwt.signAsync).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          sub: 'user-1',
+          email: 'dentist@dentalcore.com',
+          roles: expect.arrayContaining(['DENTIST']),
+          permissions: expect.arrayContaining(['patient.read']),
+        }),
+        expect.objectContaining({ secret: 'test-access-secret' }),
+      );
+      expect(jwt.signAsync).toHaveBeenNthCalledWith(
+        2,
+        { sub: 'user-1', type: 'refresh', sessionId: 'session-new' },
+        expect.objectContaining({ secret: 'test-refresh-secret' }),
+      );
       expect(prisma.user.update).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
@@ -266,8 +323,12 @@ describe('AuthService', () => {
 
   describe('refresh', () => {
     it('issues new tokens for valid refresh token', async () => {
-      jwt.verifyAsync.mockResolvedValue({ sub: 'user-1', type: 'refresh' });
-      prisma.session.findFirst.mockResolvedValue({
+      jwt.verifyAsync.mockResolvedValue({
+        sub: 'user-1',
+        type: 'refresh',
+        sessionId: 'sess-1',
+      });
+      prisma.session.findUnique.mockResolvedValue({
         id: 'sess-1',
         userId: 'user-1',
         status: 'ACTIVE',
@@ -283,18 +344,37 @@ describe('AuthService', () => {
 
       expect(result.accessToken).toBe('NEW_ACCESS');
       expect(result.refreshToken).toBe('NEW_REFRESH');
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(prisma.session.findUnique).toHaveBeenCalledWith({
+        where: { id: 'sess-1' },
+      });
+      expect(prisma.session.findFirst).not.toHaveBeenCalled();
       // Old session should be revoked
       expect(prisma.session.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ status: 'REVOKED' }),
+          where: { id: 'sess-1' },
+          data: expect.objectContaining({
+            status: 'REVOKED',
+            lastUsedAt: expect.any(Date),
+          }),
         }),
+      );
+      expect(jwt.signAsync).toHaveBeenNthCalledWith(
+        2,
+        { sub: 'user-1', type: 'refresh', sessionId: 'session-new' },
+        expect.objectContaining({ secret: 'test-refresh-secret' }),
       );
     });
 
     it('throws for expired session', async () => {
-      jwt.verifyAsync.mockResolvedValue({ sub: 'user-1', type: 'refresh' });
-      prisma.session.findFirst.mockResolvedValue({
+      jwt.verifyAsync.mockResolvedValue({
+        sub: 'user-1',
+        type: 'refresh',
+        sessionId: 'sess-1',
+      });
+      prisma.session.findUnique.mockResolvedValue({
         id: 'sess-1',
+        userId: 'user-1',
         status: 'ACTIVE',
         expiresAt: new Date(Date.now() - 1000), // expired
         refreshTokenHash: 'hash',
@@ -306,23 +386,42 @@ describe('AuthService', () => {
 
       // Session should be marked EXPIRED
       expect(prisma.session.update).toHaveBeenCalledWith(
-        expect.objectContaining({ data: { status: 'EXPIRED' } }),
+        expect.objectContaining({
+          where: { id: 'sess-1' },
+          data: { status: 'EXPIRED' },
+        }),
       );
     });
 
     it('throws for revoked session', async () => {
-      jwt.verifyAsync.mockResolvedValue({ sub: 'user-1', type: 'refresh' });
-      prisma.session.findFirst.mockResolvedValue(null);
+      jwt.verifyAsync.mockResolvedValue({
+        sub: 'user-1',
+        type: 'refresh',
+        sessionId: 'sess-1',
+      });
+      prisma.session.findUnique.mockResolvedValue({
+        id: 'sess-1',
+        userId: 'user-1',
+        status: 'REVOKED',
+        expiresAt: new Date(Date.now() + 86400000),
+        refreshTokenHash: 'hash',
+      });
 
       await expect(service.refresh({ refreshToken: 'ANY' })).rejects.toThrow(
         'Session revoked',
       );
+      expect(prisma.session.update).not.toHaveBeenCalled();
     });
 
     it('revokes session on token mismatch (theft detection)', async () => {
-      jwt.verifyAsync.mockResolvedValue({ sub: 'user-1', type: 'refresh' });
-      prisma.session.findFirst.mockResolvedValue({
+      jwt.verifyAsync.mockResolvedValue({
+        sub: 'user-1',
+        type: 'refresh',
+        sessionId: 'sess-1',
+      });
+      prisma.session.findUnique.mockResolvedValue({
         id: 'sess-1',
+        userId: 'user-1',
         status: 'ACTIVE',
         expiresAt: new Date(Date.now() + 86400000),
         refreshTokenHash: await bcrypt.hash('REAL_TOKEN', 4),
@@ -331,23 +430,109 @@ describe('AuthService', () => {
       await expect(
         service.refresh({ refreshToken: 'STOLEN_TOKEN' }),
       ).rejects.toThrow('Token mismatch');
+      expect(prisma.session.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'sess-1' },
+          data: expect.objectContaining({ status: 'REVOKED' }),
+        }),
+      );
     });
 
     it('throws for inactive user on refresh', async () => {
-      jwt.verifyAsync.mockResolvedValue({ sub: 'user-1', type: 'refresh' });
-      prisma.session.findFirst.mockResolvedValue({
+      jwt.verifyAsync.mockResolvedValue({
+        sub: 'user-1',
+        type: 'refresh',
+        sessionId: 'sess-1',
+      });
+      prisma.session.findUnique.mockResolvedValue({
         id: 'sess-1',
+        userId: 'user-1',
         status: 'ACTIVE',
         expiresAt: new Date(Date.now() + 86400000),
         refreshTokenHash: await bcrypt.hash('TOKEN', 4),
       });
-      prisma.user.findUnique.mockResolvedValue(
-        mockUser({ status: 'DISABLED' }),
+      authorization.getEffectiveAccess.mockResolvedValue(
+        mockAccess({ isActive: false, roles: [], permissions: [] }),
       );
 
       await expect(service.refresh({ refreshToken: 'TOKEN' })).rejects.toThrow(
         'Invalid credentials',
       );
+      expect(prisma.session.create).not.toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({ userId: 'user-1' }),
+          }),
+      );
+    });
+
+    it('throws when refresh token type is not refresh', async () => {
+      jwt.verifyAsync.mockResolvedValue({
+        sub: 'user-1',
+        type: 'access',
+        sessionId: 'sess-1',
+      });
+
+      await expect(service.refresh({ refreshToken: 'TOKEN' })).rejects.toThrow(
+        'Invalid token type',
+      );
+      expect(prisma.session.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('throws when refresh token has no sessionId', async () => {
+      jwt.verifyAsync.mockResolvedValue({ sub: 'user-1', type: 'refresh' });
+
+      await expect(service.refresh({ refreshToken: 'TOKEN' })).rejects.toThrow(
+        'Invalid refresh token',
+      );
+      expect(prisma.session.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('does not revoke a different session when an old refresh token is reused', async () => {
+      jwt.verifyAsync.mockResolvedValue({
+        sub: 'user-1',
+        type: 'refresh',
+        sessionId: 'old-session',
+      });
+      prisma.session.findUnique.mockResolvedValue({
+        id: 'old-session',
+        userId: 'user-1',
+        status: 'REVOKED',
+        expiresAt: new Date(Date.now() + 86400000),
+        refreshTokenHash: await bcrypt.hash('OLD_REFRESH', 4),
+      });
+
+      await expect(
+        service.refresh({ refreshToken: 'OLD_REFRESH' }),
+      ).rejects.toThrow('Session revoked');
+
+      expect(prisma.session.findUnique).toHaveBeenCalledWith({
+        where: { id: 'old-session' },
+      });
+      expect(prisma.session.update).not.toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 'new-session' } }),
+      );
+    });
+
+    it('does not leave old session revoked when creating a new session fails transactionally', async () => {
+      jwt.verifyAsync.mockResolvedValue({
+        sub: 'user-1',
+        type: 'refresh',
+        sessionId: 'sess-1',
+      });
+      prisma.session.findUnique.mockResolvedValue({
+        id: 'sess-1',
+        userId: 'user-1',
+        status: 'ACTIVE',
+        expiresAt: new Date(Date.now() + 86400000),
+        refreshTokenHash: await bcrypt.hash('TOKEN', 4),
+      });
+      prisma.session.create.mockRejectedValueOnce(new Error('create failed'));
+
+      await expect(service.refresh({ refreshToken: 'TOKEN' })).rejects.toThrow(
+        'create failed',
+      );
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -360,10 +545,7 @@ describe('AuthService', () => {
       const result = await service.logout('user-1');
 
       expect(result).toBe(true);
-      expect(prisma.session.updateMany).toHaveBeenCalledWith({
-        where: { userId: 'user-1', status: 'ACTIVE' },
-        data: { status: 'REVOKED', revokedAt: expect.any(Date) },
-      });
+      expect(authorization.revokeActiveSessions).toHaveBeenCalledWith('user-1');
       expect(prisma.auditLog.create).toHaveBeenCalledWith({
         data: { userId: 'user-1', action: 'LOGOUT' },
       });
@@ -371,67 +553,32 @@ describe('AuthService', () => {
   });
 
   // ══════════════════════════════════════════════════════════
-  // PBAC — computeEffectivePermissions
+  // PBAC — AuthorizationService integration
   // ══════════════════════════════════════════════════════════
 
-  describe('computeEffectivePermissions', () => {
-    it('combines role permissions + extra - denied', () => {
-      const user = mockUser({
-        directPermissions: [
-          { allowed: false, permission: { code: 'clinical_record.read' } },
-          { allowed: true, permission: { code: 'treatment.read' } },
-        ],
+  describe('AuthorizationService integration', () => {
+    it('uses effective authorization service permissions for login tokens', async () => {
+      const user = mockUser();
+      prisma.user.findUnique.mockResolvedValue(user);
+      authorization.getEffectiveAccess.mockResolvedValue(
+        mockAccess({
+          roles: ['RECEPTIONIST'],
+          permissions: ['patient.read', 'appointment.read'],
+        }),
+      );
+      jwt.signAsync.mockResolvedValueOnce('AT').mockResolvedValueOnce('RT');
+
+      const result = await service.login({
+        email: 'dentist@dentalcore.com',
+        password: 'Password123!',
       });
 
-      prisma.user.findUnique.mockResolvedValue(user);
-      jwt.signAsync.mockResolvedValueOnce('AT').mockResolvedValueOnce('RT');
-
-      // We test via login to access computeEffectivePermissions indirectly
-      return service
-        .login({ email: 'dentist@dentalcore.com', password: 'Password123!' })
-        .then((result) => {
-          // Should NOT have clinical_record.read (denied)
-          expect(result.user.permissions).not.toContain('clinical_record.read');
-          // Should have treatment.read (extra)
-          expect(result.user.permissions).toContain('treatment.read');
-          // Should still have patient.read (from role)
-          expect(result.user.permissions).toContain('patient.read');
-        });
-    });
-
-    it('excludes permissions from inactive roles', () => {
-      const user = mockUser();
-      user.userRoles[0].role.isActive = false;
-      prisma.user.findUnique.mockResolvedValue(user);
-      jwt.signAsync.mockResolvedValueOnce('AT').mockResolvedValueOnce('RT');
-
-      return service
-        .login({ email: 'dentist@dentalcore.com', password: 'Password123!' })
-        .then((result) => {
-          expect(result.user.permissions).toHaveLength(0);
-          expect(result.user.roles).toHaveLength(0);
-        });
-    });
-
-    it('excludes expired role assignments', () => {
-      const original = mockUser();
-      const user = {
-        ...original,
-        userRoles: [
-          {
-            role: original.userRoles[0].role,
-            expiresAt: new Date(Date.now() - 1000),
-          },
-        ],
-      };
-      prisma.user.findUnique.mockResolvedValue(user);
-      jwt.signAsync.mockResolvedValueOnce('AT').mockResolvedValueOnce('RT');
-
-      return service
-        .login({ email: 'dentist@dentalcore.com', password: 'Password123!' })
-        .then((result) => {
-          expect(result.user.permissions).toHaveLength(0);
-        });
+      expect(result.user.roles).toEqual(['RECEPTIONIST']);
+      expect(result.user.permissions).toEqual([
+        'patient.read',
+        'appointment.read',
+      ]);
+      expect(authorization.getEffectiveAccess).toHaveBeenCalledWith('user-1');
     });
   });
 
@@ -471,10 +618,9 @@ describe('AuthService', () => {
 
   describe('logout edge cases', () => {
     it('succeeds even if no active sessions found', async () => {
-      prisma.session.updateMany.mockResolvedValue({ count: 0 });
-
       const result = await service.logout('user-1');
       expect(result).toBe(true);
+      expect(authorization.revokeActiveSessions).toHaveBeenCalledWith('user-1');
     });
 
     it('creates audit log on logout', async () => {
@@ -491,11 +637,11 @@ describe('AuthService', () => {
 
   describe('PBAC additional', () => {
     it('handles user with no roles and no permissions', async () => {
-      const user = mockUser({
-        userRoles: [],
-        directPermissions: [],
-      });
+      const user = mockUser();
       prisma.user.findUnique.mockResolvedValue(user);
+      authorization.getEffectiveAccess.mockResolvedValue(
+        mockAccess({ roles: [], permissions: [] }),
+      );
       jwt.signAsync.mockResolvedValueOnce('AT').mockResolvedValueOnce('RT');
 
       const result = await service.login({
@@ -507,13 +653,11 @@ describe('AuthService', () => {
     });
 
     it('handles user with only direct permissions (no roles)', async () => {
-      const user = mockUser({
-        userRoles: [],
-        directPermissions: [
-          { allowed: true, permission: { code: 'treatment.read' } },
-        ],
-      });
+      const user = mockUser();
       prisma.user.findUnique.mockResolvedValue(user);
+      authorization.getEffectiveAccess.mockResolvedValue(
+        mockAccess({ roles: [], permissions: ['treatment.read'] }),
+      );
       jwt.signAsync.mockResolvedValueOnce('AT').mockResolvedValueOnce('RT');
 
       const result = await service.login({

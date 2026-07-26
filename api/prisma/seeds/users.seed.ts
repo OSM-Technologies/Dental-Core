@@ -86,6 +86,16 @@ export async function seedUsers(
       roleCode: ROLE_CODES.ASSISTANT,
       assignedById: adminUser.id,
     },
+    {
+      userId: TEST_USERS[7].id,
+      roleCode: ROLE_CODES.INVENTORY_LAB_MANAGER,
+      assignedById: adminUser.id,
+    },
+    {
+      userId: TEST_USERS[8].id,
+      roleCode: ROLE_CODES.AUDITOR,
+      assignedById: adminUser.id,
+    },
   ];
 
   for (const ra of roleAssignments) {

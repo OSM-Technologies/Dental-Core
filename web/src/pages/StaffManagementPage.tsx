@@ -5,6 +5,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { FormField } from '@/components/ui/form-field';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -90,19 +91,19 @@ function AddEditDialog({ open, member, onClose, onSave }: {
         </DialogHeader>
         <div className="space-y-3">
           {!isEdit && (
-            <div>
+            <FormField>
               <Label>User ID</Label>
               <Input value={userId} onChange={(e) => setUserId(e.target.value)} placeholder="UUID del usuario" />
-            </div>
+            </FormField>
           )}
-          <div>
+          <FormField>
             <Label>Role</Label>
             <Input value={role} onChange={(e) => setRole(e.target.value)} placeholder="SENIOR_DENTIST, HYGIENIST..." />
-          </div>
-          <div>
+          </FormField>
+          <FormField>
             <Label>Specialty</Label>
             <Input value={specialty} onChange={(e) => setSpecialty(e.target.value)} placeholder="ORTHODONTIST, ENDODONTIST..." />
-          </div>
+          </FormField>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>

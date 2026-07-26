@@ -7,10 +7,9 @@
   "license": "UNLICENSED",
   "scripts": {
     "build": "nest build",
-    "check": "biome check --write && POSTGRES_HOST=. POSTGRES_PORT=. POSTGRES_USERNAME=. POSTGRES_PASSWORD=. POSTGRES_DATABASE=. prisma format",
+    "check": "biome lint . && POSTGRES_HOST=. POSTGRES_PORT=. POSTGRES_USERNAME=. POSTGRES_PASSWORD=. POSTGRES_DATABASE=. prisma validate",
     "start": "nest start",
     "start:dev": "nest start --watch",
-    "start:dev:test": "DOTENV_CONFIG_PATH=.env.test nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
     "test": "jest",
@@ -19,12 +18,8 @@
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "node --experimental-vm-modules node_modules/.bin/jest --config ./test/jest-e2e.json",
     "prisma:generate": "POSTGRES_HOST=. POSTGRES_PORT=. POSTGRES_USERNAME=. POSTGRES_PASSWORD=. POSTGRES_DATABASE=. prisma generate",
-    "db:test:migrate": "DOTENV_CONFIG_PATH=.env.test npx prisma db push --accept-data-loss",
-    "db:test:reset": "DOTENV_CONFIG_PATH=.env.test npx tsx prisma/reset-test-db.ts",
-    "db:test:seed": "DOTENV_CONFIG_PATH=.env.test npx tsx prisma/seed-full.ts",
-    "db:test:setup": "npm run db:test:migrate && npm run db:test:reset && npm run db:test:seed",
-    "db:test:studio": "DOTENV_CONFIG_PATH=.env.test npx prisma studio",
-    "db:test:verify": "DOTENV_CONFIG_PATH=.env.test npx tsx prisma/verify-seed.ts"
+    "db:migrate": "prisma migrate deploy",
+    "db:seed": "prisma db seed"
   },
   "dependencies": {
     "@apollo/server": "^5.5.1",
@@ -72,6 +67,15 @@
   },
   "prisma": {
     "seed": "npx tsx prisma/seed.ts"
+  },
+  "overrides": {
+    "@nestjs/graphql": {
+      "ws": "8.21.1"
+    },
+    "@prisma/dev": {
+      "find-my-way": "9.7.0",
+      "valibot": "1.4.2"
+    }
   },
   "jest": {
     "moduleFileExtensions": ["js", "json", "ts"],

@@ -5,6 +5,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { FormField } from '@/components/ui/form-field';
 import { Package, AlertTriangle, ArrowDown, ArrowUp, Wrench, Search, CalendarClock } from 'lucide-react';
 
 const MOVEMENT_LABELS: Record<string, string> = { STOCK_IN: 'Entrada', CONSUMPTION: 'Consumo', ADJUSTMENT_IN: 'Ajuste +', ADJUSTMENT_OUT: 'Ajuste -', INITIAL_STOCK: 'Stock inicial', EXPIRED: 'Caducado', DAMAGED: 'Dañado', LOST: 'Perdido' };
@@ -60,10 +61,10 @@ export default function InventoryPage() {
         <Card className="border-[#4FC3F7]"><CardContent className="p-4">
           <form onSubmit={handleSubmit} className="space-y-3">
             <h3 className="font-semibold text-sm">{showForm === 'in' ? 'Stock Entry' : showForm === 'out' ? 'Consumption' : 'Adjustment'}</h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-              <div><Label className="text-xs">Item ID *</Label><Input value={form.itemId} onChange={e => setForm(p => ({ ...p, itemId: e.target.value }))} placeholder="UUID" required className="h-8 text-sm" /></div>
-              <div><Label className="text-xs">Quantity *</Label><Input type="number" value={form.quantity} onChange={e => setForm(p => ({ ...p, quantity: +e.target.value }))} min={1} required className="h-8 text-sm" /></div>
-              {(showForm === 'adj' || showForm === 'out') && <div><Label className="text-xs">Reason{showForm==='adj'?' *':''}</Label><Input value={form.reason} onChange={e => setForm(p => ({ ...p, reason: e.target.value }))} required={showForm==='adj'} className="h-8 text-sm" /></div>}
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              <FormField><Label className="text-xs">Item ID *</Label><Input value={form.itemId} onChange={e => setForm(p => ({ ...p, itemId: e.target.value }))} placeholder="UUID" required /></FormField>
+              <FormField><Label className="text-xs">Quantity *</Label><Input type="number" value={form.quantity} onChange={e => setForm(p => ({ ...p, quantity: +e.target.value }))} min={1} required /></FormField>
+              {(showForm === 'adj' || showForm === 'out') && <FormField><Label className="text-xs">Reason{showForm==='adj'?' *':''}</Label><Input value={form.reason} onChange={e => setForm(p => ({ ...p, reason: e.target.value }))} required={showForm==='adj'} /></FormField>}
             </div>
             <div className="flex gap-2"><Button type="submit" className="text-xs h-7">Confirm</Button><Button variant="outline" className="text-xs h-7" onClick={() => setShowForm(null)}>Cancel</Button></div>
           </form>

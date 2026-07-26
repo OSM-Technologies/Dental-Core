@@ -5,6 +5,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { FormField } from '@/components/ui/form-field';
 import { ArrowLeft, ClipboardList, CheckCircle, Play, XCircle, Plus, Archive } from 'lucide-react';
 
 const STATUS_COLORS: Record<string, string> = { PROPOSED: 'bg-gray-100 text-gray-600', APPROVED: 'bg-blue-100 text-blue-700', IN_PROGRESS: 'bg-amber-100 text-amber-700', COMPLETED: 'bg-[#E6F5F3] text-[#4DB6AC]', CANCELLED: 'bg-red-100 text-red-600' };
@@ -71,8 +72,10 @@ export default function TreatmentPlanDetailPage() {
       {/* Cancel dialog */}
       {showCancel && (
         <Card className="border-red-200"><CardContent className="p-4 space-y-2">
-          <Label className="text-sm">Cancellation reason *</Label>
-          <Input value={cancelReason} onChange={e => setCancelReason(e.target.value)} placeholder="Required" />
+          <FormField>
+            <Label className="text-sm">Cancellation reason *</Label>
+            <Input value={cancelReason} onChange={e => setCancelReason(e.target.value)} placeholder="Required" />
+          </FormField>
           <div className="flex gap-2"><Button variant="outline" className="border-red-200 text-red-500" onClick={() => { cancel(cancelReason); setShowCancel(false); }} disabled={!cancelReason.trim()}>Confirm Cancel</Button><Button variant="outline" onClick={() => setShowCancel(false)}>Back</Button></div>
         </CardContent></Card>
       )}
@@ -82,11 +85,11 @@ export default function TreatmentPlanDetailPage() {
         <div className="flex items-center justify-between"><h3 className="font-semibold text-sm">Treatments ({plan.items?.length || 0})</h3>{canEdit && <Button variant="secondary" className="text-xs h-7" onClick={() => setShowAddItem(!showAddItem)}><Plus size={12} className="mr-1" />Add</Button>}</div>
         {showAddItem && (
           <form onSubmit={handleAddItem} className="space-y-2 p-3 border rounded">
-            <Input placeholder="Treatment ID" value={itemForm.treatmentId} onChange={e => setItemForm(p => ({ ...p, treatmentId: e.target.value }))} required className="h-8 text-sm" />
-            <div className="grid grid-cols-3 gap-2">
-              <Input type="number" placeholder="Qty" value={itemForm.quantity} onChange={e => setItemForm(p => ({ ...p, quantity: +e.target.value }))} className="h-8 text-sm" />
-              <Input type="number" placeholder="Price" value={itemForm.unitPrice} onChange={e => setItemForm(p => ({ ...p, unitPrice: +e.target.value }))} className="h-8 text-sm" />
-              <Input type="number" placeholder="Sessions" value={itemForm.plannedSessions} onChange={e => setItemForm(p => ({ ...p, plannedSessions: +e.target.value }))} className="h-8 text-sm" />
+            <Input placeholder="Treatment ID" value={itemForm.treatmentId} onChange={e => setItemForm(p => ({ ...p, treatmentId: e.target.value }))} required />
+            <div className="grid gap-2 sm:grid-cols-3">
+              <Input type="number" placeholder="Qty" value={itemForm.quantity} onChange={e => setItemForm(p => ({ ...p, quantity: +e.target.value }))} />
+              <Input type="number" placeholder="Price" value={itemForm.unitPrice} onChange={e => setItemForm(p => ({ ...p, unitPrice: +e.target.value }))} />
+              <Input type="number" placeholder="Sessions" value={itemForm.plannedSessions} onChange={e => setItemForm(p => ({ ...p, plannedSessions: +e.target.value }))} />
             </div>
             <div className="flex gap-2"><Button type="submit" className="text-xs h-7" disabled={!itemForm.treatmentId.trim()}>Save</Button><Button variant="outline" className="text-xs h-7" onClick={() => setShowAddItem(false)}>Cancel</Button></div>
           </form>

@@ -7,9 +7,33 @@ vi.mock('@/lib/apollo', () => ({
   apolloClient: { clearStore: vi.fn(() => Promise.resolve()) },
 }));
 
+const allNavPermissions = [
+  'dashboard.read',
+  'patient.read',
+  'appointment.read',
+  'staff.read',
+  'treatment.read',
+  'inventory.read',
+  'laboratory_order.read',
+  'role.read',
+  'permission.read',
+  'user.read',
+  'clinic_settings.read',
+];
+
 describe('MobileNavigation', () => {
   beforeEach(() => {
     localStorage.clear();
+    localStorage.setItem(
+      'user',
+      JSON.stringify({
+        firstName: 'Admin',
+        lastName: 'DentalCore',
+        email: 'admin@dentalcore.test',
+        roles: ['ADMIN'],
+        permissions: allNavPermissions,
+      }),
+    );
   });
 
   it('returns null content when closed', () => {
@@ -44,6 +68,7 @@ describe('MobileNavigation', () => {
     expect(screen.getByText('Citas')).toBeDefined();
     expect(screen.getByText('Personal')).toBeDefined();
     expect(screen.getByText('Tratamientos')).toBeDefined();
+    expect(screen.getByText('Accesos')).toBeDefined();
     expect(screen.getByText('Configuración')).toBeDefined();
   });
 

@@ -29,6 +29,7 @@ const LAB_READ = 'laboratory.read';
 const LAB_CREATE = 'laboratory.create';
 const LAB_UPDATE = 'laboratory.update';
 const LAB_DEACTIVATE = 'laboratory.deactivate';
+const LAB_REACTIVATE = 'laboratory.reactivate';
 const ORDER_READ = 'laboratory_order.read';
 const ORDER_CREATE = 'laboratory_order.create';
 const ORDER_UPDATE = 'laboratory_order.update';
@@ -90,7 +91,7 @@ export class LaboratoryOrdersResolver {
   }
 
   @Mutation(() => LaboratoryPayload)
-  @RequirePermissions(LAB_DEACTIVATE)
+  @RequirePermissions(LAB_REACTIVATE)
   reactivateLaboratory(
     @Args('id') id: string,
     @CurrentUser() user: JwtPayload,
@@ -235,8 +236,6 @@ export class LaboratoryOrdersResolver {
   }
 
   private canReadCosts(user: JwtPayload): boolean {
-    return (
-      user.permissions.includes('*') || user.permissions.includes(COST_READ)
-    );
+    return user.permissions.includes(COST_READ);
   }
 }
