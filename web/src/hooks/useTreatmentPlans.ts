@@ -76,7 +76,7 @@ export function useTreatmentPlans(patientId: string, filter?: { status?: string 
   const r = () => refetch();
   return {
     plans, total, loading, error: error?.message || null,
-    create: (input: any) => createMut({ variables: { input } }).then(r),
+    create: (input: any) => createMut({ variables: { input } }).then((res) => { r(); return res; }),
     update: (id: string, input: any) => updateMut({ variables: { id, input } }).then(r),
     addItem: (input: any) => addItemMut({ variables: { input } }).then(r),
     archiveItem: (id: string) => archiveItemMut({ variables: { id } }).then(r),

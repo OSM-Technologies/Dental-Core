@@ -311,7 +311,14 @@ export default function ClinicalRecordPage() {
 
       {/* Timeline Section */}
       <Card>
-        <SectionHeader title="Clinical Timeline" count={timelineEvents.length} open={openSections.timeline || false} onToggle={() => toggle('timeline')} onAdd={() => {}} />
+        <button onClick={() => toggle('timeline')} className="flex items-center justify-between w-full p-3 text-left hover:bg-gray-50 rounded transition-colors">
+          <div className="flex items-center gap-2">
+            {openSections.timeline || false ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+            <span className="font-semibold text-sm">Clinical Timeline</span>
+            <span className="text-xs text-[rgba(29,43,46,0.50)]">({timelineEvents.length})</span>
+          </div>
+          <span className="text-xs text-[rgba(29,43,46,0.40)] italic">auto-generated</span>
+        </button>
         {(openSections.timeline || false) && (
           <div className="px-3 pb-3 space-y-0">
             {timelineEvents.length === 0 && <p className="text-xs text-[rgba(29,43,46,0.50)] py-2">No events recorded.</p>}
