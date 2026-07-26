@@ -1,5 +1,6 @@
 import { gql } from '@apollo/client';
 import { useQuery, useMutation } from '@apollo/client/react';
+import type { Page } from '@/types/gql';
 
 export interface Patient {
   id: string; firstName: string; lastName: string;
@@ -15,6 +16,15 @@ export interface PatientInput {
   dateOfBirth: string; gender?: string; address?: string; allergies?: string;
   emergencyContactName: string; emergencyContactPhone: string;
   emergencyContactRelationship?: string;
+}
+
+interface PatientFilter {
+  search?: string;
+  isActive?: boolean;
+}
+
+interface PatientsQueryData {
+  patients: Page<Patient>;
 }
 
 const PATIENTS_QUERY = gql`
@@ -51,11 +61,11 @@ const REACTIVATE_MUTATION = gql`
 `;
 
 export function usePatients(search?: string, activeOnly?: boolean) {
-  const filter: any = {};
+  const filter: PatientFilter = {};
   if (search) filter.search = search;
   if (activeOnly !== undefined) filter.isActive = activeOnly;
 
-  const { data, loading, error, refetch, fetchMore } = useQuery<any>(PATIENTS_QUERY, {
+  const { data, loading, error, refetch, fetchMore } = useQuery<PatientsQueryData>(PATIENTS_QUERY, {
     variables: { filter, skip: 0, take: 20 },
     notifyOnNetworkStatusChange: true,
   });

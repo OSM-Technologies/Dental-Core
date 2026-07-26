@@ -1,13 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
 import {
+  checkPermissions,
   clearSession,
   getAccessToken,
   getRefreshToken,
-  hasAllPermissions,
-  hasAnyPermission,
   refreshSession,
 } from '@/lib/auth';
+import { ForbiddenPage } from '@/components/shared/ForbiddenPage';
 
 type AuthState = 'authenticated' | 'refreshing' | 'unauthenticated';
 
@@ -47,20 +47,7 @@ export function ProtectedRoute({ children }: { children?: ReactNode }) {
   return children ? <>{children}</> : <Outlet />;
 }
 
-export function Forbidden() {
-  return (
-    <div className="flex min-h-[60vh] items-center justify-center px-4">
-      <div className="max-w-md rounded-lg border border-border bg-card p-6 text-center shadow-sm">
-        <h1 className="font-heading text-xl font-semibold text-foreground">
-          Acceso restringido
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Tu usuario no tiene permisos para abrir esta seccion.
-        </p>
-      </div>
-    </div>
-  );
-}
+export { ForbiddenPage as Forbidden };
 
 export function PermissionRoute({
   permission,
@@ -73,13 +60,9 @@ export function PermissionRoute({
   allPermissions?: string[];
   children: ReactNode;
 }) {
-  const requiredAll = [
-    ...(permission ? [permission] : []),
-    ...(allPermissions ?? []),
-  ];
-  const allowed =
-    hasAllPermissions(requiredAll) &&
-    (!anyPermissions || hasAnyPermission(anyPermissions));
-
-  return allowed ? <>{children}</> : <Forbidden />;
+  return checkPermissions({ permission, anyPermissions, allPermissions }) ? (
+    <>{children}</>
+  ) : (
+    <ForbiddenPage />
+  );
 }

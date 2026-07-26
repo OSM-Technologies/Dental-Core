@@ -1,7 +1,5 @@
 import {
   Calendar,
-  ClipboardList,
-  FileText,
   FlaskConical,
   LayoutDashboard,
   Package,
@@ -40,14 +38,10 @@ export const NAVIGATION: NavItem[] = [
   { label: 'Configuración',path: '/settings',    icon: Settings,        enabled: true,  permission: 'clinic_settings.read' },
 ];
 
-export const FUTURE_NAV: NavItem[] = [
-  { label: 'Expedientes',   path: '/records',      icon: FileText,       enabled: false, future: true },
-  { label: 'Planes',        path: '/treatment-plans', icon: ClipboardList,enabled: false, future: true },
-];
-
 export function isActive(path: string, current: string): boolean {
   if (path === '/dashboard') return current === '/dashboard';
   if (path === '/access') return current === '/access';
+  if (path === '/patients') return current.startsWith('/patients');
   return current.startsWith(path);
 }
 

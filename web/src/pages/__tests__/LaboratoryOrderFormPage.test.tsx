@@ -26,6 +26,7 @@ vi.mock('@apollo/client/react', () => ({
       },
     };
   }),
+  useMutation: vi.fn(() => [vi.fn().mockResolvedValue({ data: {} }), { loading: false }]),
 }));
 
 vi.mock('@/hooks/usePatients', () => ({

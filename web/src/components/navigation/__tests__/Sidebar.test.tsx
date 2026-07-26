@@ -49,22 +49,23 @@ describe('Sidebar', () => {
     expect(screen.getByText('Citas')).toBeDefined();
     expect(screen.getByText('Personal')).toBeDefined();
     expect(screen.getByText('Tratamientos')).toBeDefined();
+    expect(screen.getByText('Inventario')).toBeDefined();
+    expect(screen.getByText('Laboratorio')).toBeDefined();
     expect(screen.getByText('Accesos')).toBeDefined();
     expect(screen.getByText('Auditoria')).toBeDefined();
     expect(screen.getByText('Configuración')).toBeDefined();
   });
 
-  it('renders future nav items as disabled', () => {
+  it('highlights Pacientes on all patient child routes', () => {
     render(
-      <MemoryRouter initialEntries={['/dashboard']}>
+      <MemoryRouter initialEntries={['/patients/123/records']}>
         <Sidebar collapsed={false} onToggle={vi.fn()} />
       </MemoryRouter>,
     );
 
-    expect(screen.getByText('Expedientes')).toBeDefined();
-    expect(screen.getByText('Planes')).toBeDefined();
-    expect(screen.getByText('Inventario')).toBeDefined();
-    expect(screen.getByText('Laboratorio')).toBeDefined();
+    const patientsLink = screen.getByText('Pacientes').closest('a');
+    expect(patientsLink?.className).toContain('bg-muted');
+    expect(patientsLink?.className).toContain('text-secondary');
   });
 
   it('hides labels in collapsed mode', () => {

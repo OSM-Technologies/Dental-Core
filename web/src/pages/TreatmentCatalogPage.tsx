@@ -9,7 +9,6 @@ import { Label } from '@/components/ui/label';
 import { FormField, FormMessage } from '@/components/ui/form-field';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import {
   Dialog,
@@ -19,6 +18,10 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { X } from 'lucide-react';
+import { CardListSkeleton } from '@/components/shared/CardListSkeleton';
+import { EmptyState } from '@/components/shared/EmptyState';
+import { SearchInput } from '@/components/shared/SearchInput';
+import { ErrorAlert } from '@/components/shared/ErrorAlert';
 
 type Tab = 'catalog' | 'patient';
 
@@ -198,31 +201,21 @@ export default function TreatmentCatalogPage() {
 
           <TabsContent value="catalog" className="mt-4">
             <div className="mb-4">
-              <Input
+              <SearchInput
                 placeholder="Search treatments..."
                 value={query}
                 onChange={(e) => handleSearch(e.target.value)}
               />
             </div>
 
-            {loading && (
-              <div className="space-y-2">
-                {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}
-              </div>
-            )}
-            {error && (
-              <p className="text-center py-8 text-destructive">Error: {error}</p>
-            )}
+            {loading && <CardListSkeleton count={3} />}
+            {error && <ErrorAlert error={error} />}
 
             {!loading && !error && treatments.length === 0 && (
-              <Card>
-                <CardContent className="text-center py-12 text-muted-foreground">
-                  <p className="mb-2">No treatments found</p>
-                  <Button onClick={() => setShowDialog(true)}>
-                    + New Treatment
-                  </Button>
-                </CardContent>
-              </Card>
+              <EmptyState
+                message="No treatments found"
+                action={<Button onClick={() => setShowDialog(true)}>+ New Treatment</Button>}
+              />
             )}
 
             <div className="space-y-2">

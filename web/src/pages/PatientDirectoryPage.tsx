@@ -8,8 +8,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { FormField, FormMessage } from '@/components/ui/form-field';
 import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Select,
   SelectContent,
@@ -25,15 +23,15 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { UserPlus } from 'lucide-react';
+import { getAvatarColor, getInitials } from '@/lib/avatar';
+import { CardListSkeleton } from '@/components/shared/CardListSkeleton';
+import { EmptyState } from '@/components/shared/EmptyState';
+import { PageHeader } from '@/components/shared/PageHeader';
+import { SearchInput } from '@/components/shared/SearchInput';
+import { ErrorAlert } from '@/components/shared/ErrorAlert';
+import { FilterTabs } from '@/components/shared/FilterTabs';
 
-const AVATAR_COLORS = ['#4FC3F7', '#4DB6AC', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#10B981', '#6366F1'];
 const PHONE_FORMAT_MESSAGE = 'Enter 7 to 15 digits. Country code is optional.';
-
-function getAvatarColor(name: string) {
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
-  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
-}
 
 function normalizePhone(value: string): string {
   return value.trim().replace(/[\s()-]/g, '');
@@ -77,7 +75,7 @@ function buildPatientPayload(form: PatientInput): PatientInput {
 }
 
 function PatientCard({ patient, onEdit, onToggle }: { patient: Patient; onEdit: () => void; onToggle: () => void }) {
-  const initials = `${patient.firstName[0]}${patient.lastName[0]}`;
+  const initials = getInitials(`${patient.firstName} ${patient.lastName}`);
   return (
     <Card className="hover:shadow-sm transition-shadow">
       <CardContent className="flex items-center gap-4 py-4">
@@ -96,10 +94,10 @@ function PatientCard({ patient, onEdit, onToggle }: { patient: Patient; onEdit: 
         </div>
         <div className="flex gap-1 shrink-0">
           <Link to={`/patients/${patient.id}/records`}>
-            <Button variant="secondary" className="text-xs h-7 px-2">Record</Button>
+            <Button variant="secondary" className="text-xs h-7 px-2">Expediente</Button>
           </Link>
           <Link to={`/patients/${patient.id}/treatment-plans`}>
-            <Button variant="secondary" className="text-xs h-7 px-2">Plans</Button>
+            <Button variant="secondary" className="text-xs h-7 px-2">Planes</Button>
           </Link>
           <Link to={`/lab?patientId=${patient.id}`}>
             <Button variant="secondary" className="text-xs h-7 px-2">Lab</Button>
@@ -215,10 +213,10 @@ function PatientDialog({ open, patient, onClose, onSave }: {
   );
 }
 
-const FILTERS = [
-  { label: 'All', value: undefined as boolean | undefined },
-  { label: 'Active', value: true },
-  { label: 'Inactive', value: false },
+const PATIENT_FILTER_OPTIONS = [
+  { value: 'all', label: 'All' },
+  { value: 'active', label: 'Active' },
+  { value: 'inactive', label: 'Inactive' },
 ];
 
 export default function PatientDirectoryPage() {
@@ -244,39 +242,29 @@ export default function PatientDirectoryPage() {
   return (
     <div className="min-h-svh bg-background">
       <div className="max-w-3xl mx-auto p-4 md:p-6">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h1 className="text-2xl font-heading font-bold text-foreground">Patient Directory</h1>
-            <p className="text-sm text-muted-foreground">{total} patients</p>
-          </div>
-          <Button onClick={() => setShowDialog(true)}><UserPlus className="size-4" /> New Patient</Button>
-        </div>
+        <PageHeader
+          title="Patient Directory"
+          count={`${total} patients`}
+          action={<Button onClick={() => setShowDialog(true)}><UserPlus className="size-4" /> New Patient</Button>}
+        />
 
         <div className="flex gap-3 mb-4">
-          <Input className="flex-1" placeholder="Search by name, ID, or phone..." value={search} onChange={(e) => setSearch(e.target.value)} />
-          <Tabs value={activeTab} onValueChange={(v) => setActiveFilter(v === 'all' ? undefined : v === 'active')}>
-            <TabsList>
-              {FILTERS.map(f => (
-                <TabsTrigger key={f.label} value={f.label.toLowerCase()}>{f.label}</TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
+          <SearchInput containerClassName="flex-1" placeholder="Search by name, ID, or phone..." value={search} onChange={(e) => setSearch(e.target.value)} />
+          <FilterTabs
+            options={PATIENT_FILTER_OPTIONS}
+            value={activeTab}
+            onChange={(v) => setActiveFilter(v === 'all' ? undefined : v === 'active')}
+          />
         </div>
 
-        {loading && (
-          <div className="space-y-2">
-            {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}
-          </div>
-        )}
-        {error && <p className="text-center py-8 text-destructive">{error}</p>}
+        {loading && <CardListSkeleton count={3} />}
+        {error && <ErrorAlert error={error} />}
 
         <div className="space-y-2">
           {patients.map((p) => (
             <PatientCard key={p.id} patient={p} onEdit={() => setEditing(p)} onToggle={() => p.isActive ? deactivate(p.id) : reactivate(p.id)} />
           ))}
-          {!loading && patients.length === 0 && (
-            <Card><CardContent className="text-center py-12 text-muted-foreground">No patients found</CardContent></Card>
-          )}
+          {!loading && patients.length === 0 && <EmptyState message="No patients found" />}
         </div>
 
         {patients.length < total && (

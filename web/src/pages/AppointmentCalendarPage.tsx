@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
-import { useQuery } from '@apollo/client/react';
 import { useAppointments } from '@/hooks/useAppointments';
 import type { Appointment, AppointmentInput } from '@/hooks/useAppointments';
 import { usePatients } from '@/hooks/usePatients';
 import type { Patient } from '@/hooks/usePatients';
-import { STAFF_QUERY } from '@/hooks/useStaff';
+import { useStaff } from '@/hooks/useStaff';
+import type { StaffMember } from '@/hooks/useStaff';
 import { Button } from '@/components/ui/button';
 import { buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,18 +26,9 @@ import {
 } from '@/components/ui/dialog';
 import { CalendarCheck2, CalendarIcon, Clock } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { PageHeader } from '@/components/shared/PageHeader';
 
 type ViewMode = 'day' | 'week';
-
-type StaffMember = {
-  id: string;
-  userName: string;
-  userEmail?: string | null;
-  role?: string | null;
-  specialty?: string | null;
-  status?: string | null;
-  isActive?: boolean | null;
-};
 
 const DURATION_OPTIONS = [15, 30, 45, 60, 90, 120];
 const SEARCH_THRESHOLD = 8;
@@ -517,12 +508,10 @@ export default function AppointmentCalendarPage() {
   const filter = { fromDate, toDate: toDate + 'T23:59:59Z', ...(staffFilter ? { staffId: staffFilter } : {}) };
   const { appointments, loading, error, create, update, confirm, complete, cancel, noShow } = useAppointments(filter);
   const { patients } = usePatients(undefined, true);
-  const { data: staffData } = useQuery<{ staff: StaffMember[] }>(STAFF_QUERY, {
-    variables: { status: 'ACTIVE', role: undefined, search: undefined },
-  });
+  const { staff: allStaff } = useStaff({ status: 'ACTIVE' });
   const staff = useMemo(
-    () => (staffData?.staff || []).filter((member) => member.isActive !== false && member.status !== 'INACTIVE'),
-    [staffData],
+    () => allStaff.filter((member) => member.isActive !== false && member.status !== 'INACTIVE'),
+    [allStaff],
   );
 
   const grouped = useMemo(() => {
@@ -576,13 +565,11 @@ export default function AppointmentCalendarPage() {
   return (
     <div className="min-h-svh bg-background">
       <div className="max-w-4xl mx-auto p-4 md:p-6">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h1 className="text-2xl font-heading font-bold text-foreground">Schedule</h1>
-            <p className="text-sm text-muted-foreground">{appointments.length} appointments</p>
-          </div>
-          <Button onClick={() => { setEditAppointment(undefined); setShowForm(true); }}><CalendarCheck2 className="size-4" /> New Appointment</Button>
-        </div>
+        <PageHeader
+          title="Schedule"
+          count={`${appointments.length} appointments`}
+          action={<Button onClick={() => { setEditAppointment(undefined); setShowForm(true); }}><CalendarCheck2 className="size-4" /> New Appointment</Button>}
+        />
 
         <div className="flex items-center gap-4 mb-4 flex-wrap">
           <Tabs value={view} onValueChange={(v) => setView(v as ViewMode)}>

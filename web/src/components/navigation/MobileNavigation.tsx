@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { NAVIGATION, FUTURE_NAV, canViewNavItem, isActive } from './NavConfig';
+import { NAVIGATION, canViewNavItem, isActive } from './NavConfig';
 import { UserMenu } from './UserMenu';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 
@@ -35,16 +35,6 @@ export function MobileNavigation({ open, onClose }: Props) {
               <item.icon size={20} />
               <span>{item.label}</span>
             </NavLink>
-          ))}
-          <div className="mx-4 mt-3 mb-1">
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground/40 font-semibold">Próximamente</span>
-          </div>
-          {FUTURE_NAV.map((item) => (
-            <div key={item.path}
-              className="flex items-center gap-3 mx-3 px-3 py-2.5 rounded-lg text-sm font-medium text-muted-foreground/30 cursor-not-allowed">
-              <item.icon size={20} />
-              <span>{item.label}</span>
-            </div>
           ))}
         </nav>
         <UserMenu />

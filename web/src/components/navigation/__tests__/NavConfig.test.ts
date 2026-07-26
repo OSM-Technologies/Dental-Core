@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { NAVIGATION, FUTURE_NAV, isActive } from '../NavConfig';
+import { NAVIGATION, isActive } from '../NavConfig';
 
 describe('NavConfig', () => {
   describe('NAVIGATION', () => {
@@ -49,21 +49,6 @@ describe('NavConfig', () => {
     });
   });
 
-  describe('FUTURE_NAV', () => {
-    it('has 2 disabled items', () => {
-      expect(FUTURE_NAV).toHaveLength(2);
-      expect(FUTURE_NAV.every((n) => !n.enabled)).toBe(true);
-    });
-
-    it('each item has label, path, and icon', () => {
-      for (const item of FUTURE_NAV) {
-        expect(item.label).toBeTruthy();
-        expect(item.path).toMatch(/^\//);
-        expect(item.icon).toBeDefined();
-      }
-    });
-  });
-
   describe('isActive', () => {
     it('matches exact dashboard path', () => {
       expect(isActive('/dashboard', '/dashboard')).toBe(true);
@@ -73,8 +58,15 @@ describe('NavConfig', () => {
       expect(isActive('/dashboard', '/patients')).toBe(false);
     });
 
-    it('matches prefix for sub-paths', () => {
+    it('matches /patients prefix for child routes', () => {
       expect(isActive('/patients', '/patients')).toBe(true);
+      expect(isActive('/patients', '/patients/123/records')).toBe(true);
+      expect(isActive('/patients', '/patients/456/treatment-plans')).toBe(true);
+      expect(isActive('/patients', '/patients/789/treatment-plans/new')).toBe(true);
+    });
+
+    it('does not match /patients prefix on unrelated routes', () => {
+      expect(isActive('/patients', '/patient')).toBe(false);
     });
 
     it('keeps access control exact when audit logs are active', () => {

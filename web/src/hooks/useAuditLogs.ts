@@ -1,5 +1,6 @@
 import { gql } from '@apollo/client';
 import { useQuery } from '@apollo/client/react';
+import type { Page } from '@/types/gql';
 
 export type AuditMetadata =
   | null
@@ -38,13 +39,6 @@ export interface AuditLogFilter {
   resourceId?: string;
   fromDate?: string;
   toDate?: string;
-}
-
-interface Page<T> {
-  items: T[];
-  total: number;
-  skip: number;
-  take: number;
 }
 
 interface AuditLogsQueryData {

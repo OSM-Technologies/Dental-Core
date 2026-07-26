@@ -69,20 +69,23 @@ describe('MobileNavigation', () => {
     expect(screen.getByText('Citas')).toBeDefined();
     expect(screen.getByText('Personal')).toBeDefined();
     expect(screen.getByText('Tratamientos')).toBeDefined();
+    expect(screen.getByText('Inventario')).toBeDefined();
+    expect(screen.getByText('Laboratorio')).toBeDefined();
     expect(screen.getByText('Accesos')).toBeDefined();
     expect(screen.getByText('Auditoria')).toBeDefined();
     expect(screen.getByText('Configuración')).toBeDefined();
   });
 
-  it('renders future nav items as disabled', () => {
+  it('highlights Pacientes on patient record route', () => {
     render(
-      <MemoryRouter initialEntries={['/dashboard']}>
+      <MemoryRouter initialEntries={['/patients/123/records']}>
         <MobileNavigation open={true} onClose={vi.fn()} />
       </MemoryRouter>,
     );
 
-    expect(screen.getByText('Expedientes')).toBeDefined();
-    expect(screen.getByText('Laboratorio')).toBeDefined();
+    const patientsLink = screen.getByText('Pacientes').closest('a');
+    expect(patientsLink?.className).toContain('bg-muted');
+    expect(patientsLink?.className).toContain('text-secondary');
   });
 
   it('closes on Escape key', () => {

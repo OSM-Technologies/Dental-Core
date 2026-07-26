@@ -1,13 +1,17 @@
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { FlaskConical, Plus, Search, AlertTriangle, CheckCircle2, Clock } from 'lucide-react';
 import { useLaboratoryOrders, type LaboratoryOrderStatus } from '@/hooks/useLaboratoryOrders';
+import { useQueryParams } from '@/hooks/useQueryParams';
 import { hasPermission } from '@/lib/auth';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
+import { CardListSkeleton } from '@/components/shared/CardListSkeleton';
+import { EmptyState } from '@/components/shared/EmptyState';
+import { formatDate } from '@/lib/formatters';
+import { PageHeader } from '@/components/shared/PageHeader';
 
 const STATUS_LABELS: Record<LaboratoryOrderStatus, string> = {
   DRAFT: 'Borrador',
@@ -30,10 +34,6 @@ const STATUS_OPTIONS: { label: string; value?: LaboratoryOrderStatus }[] = [
   { label: 'Cancelada', value: 'CANCELLED' },
 ];
 
-function dateLabel(value?: string | null) {
-  return value ? new Date(value).toLocaleDateString() : 'Sin fecha';
-}
-
 function statusVariant(status: LaboratoryOrderStatus) {
   if (status === 'CANCELLED') return 'destructive';
   if (status === 'READY' || status === 'DELIVERED') return 'secondary';
@@ -41,12 +41,12 @@ function statusVariant(status: LaboratoryOrderStatus) {
 }
 
 export default function LaboratoryOrdersPage() {
-  const [params, setParams] = useSearchParams();
-  const search = params.get('search') || '';
-  const status = (params.get('status') || undefined) as LaboratoryOrderStatus | undefined;
-  const patientId = params.get('patientId') || undefined;
-  const treatmentPlanId = params.get('treatmentPlanId') || undefined;
-  const page = Number(params.get('page') || '0');
+  const { get, set } = useQueryParams();
+  const search = get('search') || '';
+  const status = (get('status') || undefined) as LaboratoryOrderStatus | undefined;
+  const patientId = get('patientId') || undefined;
+  const treatmentPlanId = get('treatmentPlanId') || undefined;
+  const page = Number(get('page') || '0');
   const take = 10;
 
   const canCreate = hasPermission('laboratory_order.create');
@@ -77,19 +77,11 @@ export default function LaboratoryOrdersPage() {
       status,
       patientId,
       treatmentPlanId,
-      overdue: params.get('overdue') === 'true' || undefined,
+      overdue: get('overdue') === 'true' || undefined,
     },
     page * take,
     take,
   );
-
-  const updateParam = (key: string, value?: string) => {
-    const next = new URLSearchParams(params);
-    if (value) next.set(key, value);
-    else next.delete(key);
-    if (key !== 'page') next.delete('page');
-    setParams(next);
-  };
 
   const handleAction = async (action: string, id: string) => {
     if (action === 'request') await requestOrder(id);
@@ -120,16 +112,15 @@ export default function LaboratoryOrdersPage() {
 
   return (
     <div className="p-4 md:p-6 max-w-6xl mx-auto space-y-4">
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-2xl font-heading font-bold flex items-center gap-2"><FlaskConical className="size-6" /> Laboratorio</h1>
-          <p className="text-sm text-muted-foreground">Seguimiento de trabajos enviados a laboratorios externos.</p>
-        </div>
-        <div className="flex gap-2">
+      <PageHeader
+        responsive
+        title={<><FlaskConical className="size-6" /> Laboratorio</>}
+        description="Seguimiento de trabajos enviados a laboratorios externos."
+        action={<>
           <Link to="/lab/laboratories"><Button variant="outline">Catálogo</Button></Link>
           {canCreate && <Link to={`/lab/new${patientId ? `?patientId=${patientId}` : ''}`}><Button><Plus className="size-4" /> Nueva orden</Button></Link>}
-        </div>
-      </div>
+        </>}
+      />
 
       {summary && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
@@ -144,18 +135,18 @@ export default function LaboratoryOrdersPage() {
         <div className="flex flex-col md:flex-row gap-2">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-            <Input className="pl-9" placeholder="Buscar por número, paciente o laboratorio" value={search} onChange={(e) => updateParam('search', e.target.value)} />
+            <Input className="pl-9" placeholder="Buscar por número, paciente o laboratorio" value={search} onChange={(e) => set('search', e.target.value)} />
           </div>
-          <NativeSelect value={status || ''} onChange={(e) => updateParam('status', e.target.value || undefined)} className="md:w-52">
+          <NativeSelect value={status || ''} onChange={(e) => set('status', e.target.value || undefined)} className="md:w-52">
             {STATUS_OPTIONS.map((option) => <option key={option.label} value={option.value || ''}>{option.label}</option>)}
           </NativeSelect>
-          <Button variant={params.get('overdue') ? 'default' : 'outline'} onClick={() => updateParam('overdue', params.get('overdue') ? undefined : 'true')}>Atrasadas</Button>
+          <Button variant={get('overdue') ? 'default' : 'outline'} onClick={() => set('overdue', get('overdue') ? undefined : 'true')}>Atrasadas</Button>
         </div>
       </CardContent></Card>
 
-      {loading && <div className="space-y-2">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-2xl" />)}</div>}
+      {loading && <CardListSkeleton count={4} className="h-28 rounded-2xl" />}
       {error && <Card><CardContent className="py-8 text-center text-destructive">{error}</CardContent></Card>}
-      {!loading && !error && orders.length === 0 && <Card><CardContent className="py-12 text-center text-muted-foreground">No hay órdenes de laboratorio.</CardContent></Card>}
+      {!loading && !error && orders.length === 0 && <EmptyState message="No hay órdenes de laboratorio." />}
 
       <div className="space-y-2">
         {orders.map((order) => (
@@ -174,8 +165,8 @@ export default function LaboratoryOrdersPage() {
                   <p className="text-sm">{order.workType} · Piezas {order.toothNumbers.join(', ')} · {order.description}</p>
                 </div>
                 <div className="text-sm md:text-right">
-                  <p>Solicitada: {dateLabel(order.requestedAt)}</p>
-                  <p>Entrega estimada: {dateLabel(order.expectedDeliveryAt)}</p>
+                  <p>Solicitada: {formatDate(order.requestedAt)}</p>
+                  <p>Entrega estimada: {formatDate(order.expectedDeliveryAt)}</p>
                   <p>{canReadCost ? `Costo: $${(order.finalCost ?? order.estimatedCost ?? 0).toFixed(2)}` : 'Costo: sin permiso'}</p>
                 </div>
               </div>
@@ -196,8 +187,8 @@ export default function LaboratoryOrdersPage() {
 
       {total > take && (
         <div className="flex justify-center gap-2">
-          <Button variant="outline" disabled={page === 0} onClick={() => updateParam('page', String(page - 1))}>Anterior</Button>
-          <Button variant="outline" disabled={(page + 1) * take >= total} onClick={() => updateParam('page', String(page + 1))}>Siguiente</Button>
+          <Button variant="outline" disabled={page === 0} onClick={() => set('page', String(page - 1))}>Anterior</Button>
+          <Button variant="outline" disabled={(page + 1) * take >= total} onClick={() => set('page', String(page + 1))}>Siguiente</Button>
         </div>
       )}
     </div>

@@ -9,7 +9,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
 } from 'lucide-react';
-import { useSearchParams } from 'react-router-dom';
+import { useQueryParams } from '@/hooks/useQueryParams';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -408,17 +408,17 @@ function AuditLogDetail({
 }
 
 export default function AuditLogsPage() {
-  const [params, setParams] = useSearchParams();
+  const { get, set, clear } = useQueryParams();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectedLogId, setSelectedLogId] = useState<string | null>(null);
-  const page = Number(params.get('page') || '0');
-  const search = params.get('search') || '';
-  const action = params.get('action') || '';
-  const resourceType = params.get('resourceType') || '';
-  const resourceId = params.get('resourceId') || '';
-  const userId = params.get('userId') || '';
-  const fromDate = params.get('fromDate') || '';
-  const toDate = params.get('toDate') || '';
+  const page = Number(get('page') || '0');
+  const search = get('search') || '';
+  const action = get('action') || '';
+  const resourceType = get('resourceType') || '';
+  const resourceId = get('resourceId') || '';
+  const userId = get('userId') || '';
+  const fromDate = get('fromDate') || '';
+  const toDate = get('toDate') || '';
   const filter = useMemo(
     () => ({
       search: search || undefined,
@@ -450,18 +450,6 @@ export default function AuditLogsPage() {
   const totalPages = Math.ceil(total / PAGE_SIZE);
   const from = total === 0 ? 0 : page * PAGE_SIZE + 1;
   const to = Math.min((page + 1) * PAGE_SIZE, total);
-
-  function updateParam(key: string, value?: string) {
-    const next = new URLSearchParams(params);
-    if (value) next.set(key, value);
-    else next.delete(key);
-    if (key !== 'page') next.delete('page');
-    setParams(next);
-  }
-
-  function clearFilters() {
-    setParams(new URLSearchParams());
-  }
 
   if (!hasAuditAccess) {
     return (
@@ -521,8 +509,8 @@ export default function AuditLogsPage() {
             userId={userId}
             fromDate={fromDate}
             toDate={toDate}
-            onChange={updateParam}
-            onClear={clearFilters}
+            onChange={set}
+            onClear={clear}
           />
         </CardContent>
       </Card>
@@ -545,8 +533,8 @@ export default function AuditLogsPage() {
               userId={userId}
               fromDate={fromDate}
               toDate={toDate}
-              onChange={updateParam}
-              onClear={clearFilters}
+              onChange={set}
+              onClear={clear}
               compact
             />
           </div>
@@ -601,7 +589,7 @@ export default function AuditLogsPage() {
                   : 'No hay registros de auditoría.'}
               </p>
               {activeFilterCount > 0 && (
-                <Button variant="outline" size="sm" onClick={clearFilters}>
+                <Button variant="outline" size="sm" onClick={clear}>
                   <RotateCcw className="size-4" />
                   Limpiar filtros
                 </Button>
@@ -625,7 +613,7 @@ export default function AuditLogsPage() {
             variant="outline"
             size="sm"
             disabled={page === 0}
-            onClick={() => updateParam('page', String(page - 1))}
+            onClick={() => set('page', String(page - 1))}
           >
             Anterior
           </Button>
@@ -637,7 +625,7 @@ export default function AuditLogsPage() {
             variant="outline"
             size="sm"
             disabled={page >= totalPages - 1}
-            onClick={() => updateParam('page', String(page + 1))}
+            onClick={() => set('page', String(page + 1))}
           >
             Siguiente
           </Button>

@@ -100,7 +100,7 @@ describe('TreatmentCatalogPage', () => {
       </MockedProvider>,
     );
 
-    expect(await screen.findByText(/Error:/)).toBeDefined();
+    expect(await screen.findByText('Failed to fetch')).toBeDefined();
   });
 
   it('has search input', async () => {
