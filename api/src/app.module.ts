@@ -15,14 +15,24 @@ import { DashboardModule } from './dashboard/dashboard.module';
 import { ClinicalRecordsModule } from './clinical-records/clinical-records.module';
 import { TreatmentPlansModule } from './treatment-plans/treatment-plans.module';
 import { InventoryModule } from './inventory/inventory.module';
+import { LaboratoryOrdersModule } from './laboratory-orders/laboratory-orders.module';
 import { HealthController } from './health.controller';
 
 @Module({
   imports: [
-    ConfigModule, DatabaseModule, AuthModule,
-    ClinicSettingsModule, StaffModule, TreatmentCatalogModule,
-    PatientManagementModule, AppointmentSchedulingModule,
-    DashboardModule, ClinicalRecordsModule, TreatmentPlansModule, InventoryModule,
+    ConfigModule,
+    DatabaseModule,
+    AuthModule,
+    ClinicSettingsModule,
+    StaffModule,
+    TreatmentCatalogModule,
+    PatientManagementModule,
+    AppointmentSchedulingModule,
+    DashboardModule,
+    ClinicalRecordsModule,
+    TreatmentPlansModule,
+    InventoryModule,
+    LaboratoryOrdersModule,
     GraphQLModule.forRoot<ApolloDriverConfig>({
       driver: ApolloDriver,
       autoSchemaFile: true,

@@ -55,6 +55,28 @@ enum AuditAction {
   CLINICAL_NOTE_CREATED
   CLINICAL_NOTE_FINALIZED
   CLINICAL_NOTE_AMENDED
+  TREATMENT_PLAN_CREATED
+  TREATMENT_PLAN_UPDATED
+  TREATMENT_PLAN_ITEM_ADDED
+  TREATMENT_PLAN_APPROVED
+  TREATMENT_PLAN_STARTED
+  TREATMENT_PLAN_COMPLETED
+  TREATMENT_PLAN_CANCELLED
+  LABORATORY_CREATED
+  LABORATORY_UPDATED
+  LABORATORY_DEACTIVATED
+  LABORATORY_REACTIVATED
+  LABORATORY_ORDER_CREATED
+  LABORATORY_ORDER_UPDATED
+  LABORATORY_ORDER_REQUESTED
+  LABORATORY_ORDER_SENT
+  LABORATORY_ORDER_IN_PROGRESS
+  LABORATORY_ORDER_READY
+  LABORATORY_ORDER_DELIVERED
+  LABORATORY_ORDER_CANCELLED
+  LABORATORY_ORDER_COST_CHANGED
+  LABORATORY_ORDER_LABORATORY_CHANGED
+  LABORATORY_ORDER_EXPECTED_DELIVERY_CHANGED
 }
 
 // ═══════════════════════════════════════════
@@ -113,6 +135,11 @@ model User {
   inventoryItemsUpdated  InventoryItem[] @relation("InventoryItemUpdatedBy")
   movementsPerformed     InventoryMovement[] @relation("MovementPerformedBy")
   movementsReversed      InventoryMovement[] @relation("MovementReversedBy")
+  laboratoriesCreated     Laboratory[] @relation("LaboratoryCreatedBy")
+  laboratoriesUpdated     Laboratory[] @relation("LaboratoryUpdatedBy")
+  laboratoryOrdersCreated LaboratoryOrder[] @relation("LaboratoryOrderCreatedBy")
+  laboratoryOrdersUpdated LaboratoryOrder[] @relation("LaboratoryOrderUpdatedBy")
+  laboratoryOrderHistory  LaboratoryOrderHistory[] @relation("LaboratoryOrderHistoryChangedBy")
   odontogramCreated      Odontogram[] @relation("OdontogramCreatedBy")
   toothRecordsCreated    ToothRecord[] @relation("ToothRecordCreatedBy")
   diagnosesCreated       Diagnosis[] @relation("DiagnosisCreatedBy")
@@ -626,6 +653,7 @@ model TreatmentPlan {
   items    TreatmentPlanItem[]
   sessions TreatmentPlanSession[]
   inventoryMovements InventoryMovement[]
+  laboratoryOrders LaboratoryOrder[]
 
   @@index([patientId, status])
   @@index([status])
@@ -664,6 +692,7 @@ model TreatmentPlanItem {
   archivedAt DateTime?
   sessions TreatmentPlanSession[]
   inventoryMovements InventoryMovement[]
+  laboratoryOrders LaboratoryOrder[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -696,6 +725,132 @@ model TreatmentPlanSession {
   @@unique([treatmentPlanId, sessionNumber])
   @@index([treatmentPlanId])
   @@map("treatment_plan_sessions")
+}
+
+// ═══════════════════════════════════════════
+// LABORATORY ORDERS
+// ═══════════════════════════════════════════
+
+enum LaboratoryOrderStatus {
+  DRAFT
+  REQUESTED
+  SENT
+  IN_PROGRESS
+  READY
+  DELIVERED
+  CANCELLED
+}
+
+model Laboratory {
+  id        String  @id @default(uuid()) @db.Uuid
+  name      String  @unique
+  contactName String?
+  phone     String?
+  email     String?
+  address   String?
+  specialties String[] @default([])
+  estimatedTurnaroundDays Int?
+  notes     String?
+  isActive Boolean @default(true)
+
+  createdById String @db.Uuid
+  createdBy   User   @relation("LaboratoryCreatedBy", fields: [createdById], references: [id])
+  updatedById String? @db.Uuid
+  updatedBy   User?  @relation("LaboratoryUpdatedBy", fields: [updatedById], references: [id])
+
+  deactivatedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orders LaboratoryOrder[]
+
+  @@index([isActive])
+  @@index([name])
+  @@map("laboratories")
+}
+
+model LaboratoryOrder {
+  id              String @id @default(uuid()) @db.Uuid
+  patientId       String @db.Uuid
+  patient         Patient @relation(fields: [patientId], references: [id])
+  staffId         String @db.Uuid
+  staff           StaffMember @relation(fields: [staffId], references: [id])
+  laboratoryId    String @db.Uuid
+  laboratory      Laboratory @relation(fields: [laboratoryId], references: [id])
+
+  treatmentId        String? @db.Uuid
+  treatment          Treatment? @relation(fields: [treatmentId], references: [id])
+  treatmentPlanId    String? @db.Uuid
+  treatmentPlan      TreatmentPlan? @relation(fields: [treatmentPlanId], references: [id])
+  treatmentPlanItemId String? @db.Uuid
+  treatmentPlanItem   TreatmentPlanItem? @relation(fields: [treatmentPlanItemId], references: [id])
+  appointmentId      String? @db.Uuid
+  appointment        Appointment? @relation(fields: [appointmentId], references: [id])
+
+  orderNumber String @unique
+  workType    String
+  toothNumbers Int[]
+  description String
+  material    String?
+  shade       String?
+  status      LaboratoryOrderStatus @default(DRAFT)
+
+  requestedAt DateTime?
+  sentAt DateTime?
+  expectedDeliveryAt DateTime?
+  readyAt DateTime?
+  receivedAt DateTime?
+  deliveredAt DateTime?
+  cancelledAt DateTime?
+  cancellationReason String?
+
+  estimatedCost Decimal? @db.Decimal(10, 2)
+  finalCost     Decimal? @db.Decimal(10, 2)
+
+  clinicalNotes String?
+  internalNotes String?
+
+  createdById String @db.Uuid
+  createdBy   User   @relation("LaboratoryOrderCreatedBy", fields: [createdById], references: [id])
+  updatedById String? @db.Uuid
+  updatedBy   User?  @relation("LaboratoryOrderUpdatedBy", fields: [updatedById], references: [id])
+
+  archivedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  history LaboratoryOrderHistory[]
+
+  @@index([patientId, status])
+  @@index([staffId, status])
+  @@index([laboratoryId, status])
+  @@index([treatmentId])
+  @@index([treatmentPlanId])
+  @@index([treatmentPlanItemId])
+  @@index([appointmentId])
+  @@index([status, expectedDeliveryAt])
+  @@index([orderNumber])
+  @@index([createdAt])
+  @@map("laboratory_orders")
+}
+
+model LaboratoryOrderHistory {
+  id        String @id @default(uuid()) @db.Uuid
+  orderId   String @db.Uuid
+  order     LaboratoryOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  action    String
+  fromStatus LaboratoryOrderStatus?
+  toStatus   LaboratoryOrderStatus?
+  notes     String?
+  changedById String @db.Uuid
+  changedBy   User @relation("LaboratoryOrderHistoryChangedBy", fields: [changedById], references: [id])
+  createdAt DateTime @default(now())
+
+  @@index([orderId, createdAt])
+  @@index([changedById])
+  @@map("laboratory_order_history")
 }
 
 // ═══════════════════════════════════════════
@@ -919,6 +1074,7 @@ model StaffMember {
   user   User   @relation(fields: [userId], references: [id])
 
   appointments Appointment[]
+  laboratoryOrders LaboratoryOrder[]
 
   @@map("staff_members")
 }
@@ -935,6 +1091,7 @@ model Treatment {
 
   appointments Appointment[]
   treatmentPlanItems TreatmentPlanItem[]
+  laboratoryOrders LaboratoryOrder[]
 
   @@map("treatments")
 }
@@ -960,6 +1117,7 @@ model Patient {
   appointments Appointment[]
   clinicalRecord ClinicalRecord?
   treatmentPlans TreatmentPlan[]
+  laboratoryOrders LaboratoryOrder[]
 
   @@index([firstName, lastName])
   @@index([phone])
@@ -994,6 +1152,7 @@ model Appointment {
   clinicalNotes ClinicalNote[]
   treatmentPlanSessions TreatmentPlanSession[]
   inventoryMovements InventoryMovement[]
+  laboratoryOrders LaboratoryOrder[]
 
   @@index([startAt])
   @@index([staffId, startAt])

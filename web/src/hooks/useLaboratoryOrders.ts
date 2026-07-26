@@ -1,0 +1,301 @@
+import { gql } from '@apollo/client';
+import { useMutation, useQuery } from '@apollo/client/react';
+
+export type LaboratoryOrderStatus =
+  | 'DRAFT'
+  | 'REQUESTED'
+  | 'SENT'
+  | 'IN_PROGRESS'
+  | 'READY'
+  | 'DELIVERED'
+  | 'CANCELLED';
+
+export interface Laboratory {
+  id: string;
+  name: string;
+  contactName?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  specialties: string[];
+  estimatedTurnaroundDays?: number | null;
+  notes?: string | null;
+  isActive: boolean;
+  createdById: string;
+  updatedById?: string | null;
+  deactivatedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LaboratoryOrder {
+  id: string;
+  patientId: string;
+  patientName: string;
+  staffId: string;
+  dentistName: string;
+  laboratoryId: string;
+  laboratoryName: string;
+  treatmentId?: string | null;
+  treatmentName?: string | null;
+  treatmentPlanId?: string | null;
+  treatmentPlanItemId?: string | null;
+  appointmentId?: string | null;
+  orderNumber: string;
+  workType: string;
+  toothNumbers: number[];
+  description: string;
+  material?: string | null;
+  shade?: string | null;
+  status: LaboratoryOrderStatus;
+  requestedAt?: string | null;
+  sentAt?: string | null;
+  expectedDeliveryAt?: string | null;
+  readyAt?: string | null;
+  receivedAt?: string | null;
+  deliveredAt?: string | null;
+  cancelledAt?: string | null;
+  cancellationReason?: string | null;
+  estimatedCost?: number | null;
+  finalCost?: number | null;
+  clinicalNotes?: string | null;
+  internalNotes?: string | null;
+  createdById: string;
+  updatedById?: string | null;
+  archivedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  isOverdue: boolean;
+  isDueSoon: boolean;
+  isReadyForPickup: boolean;
+  history: {
+    id: string;
+    action: string;
+    fromStatus?: LaboratoryOrderStatus | null;
+    toStatus?: LaboratoryOrderStatus | null;
+    notes?: string | null;
+    changedById: string;
+    createdAt: string;
+  }[];
+}
+
+export interface LaboratoryOrderInput {
+  patientId: string;
+  staffId: string;
+  laboratoryId: string;
+  treatmentId?: string;
+  treatmentPlanId?: string;
+  treatmentPlanItemId?: string;
+  appointmentId?: string;
+  workType: string;
+  toothNumbers: number[];
+  description: string;
+  material?: string;
+  shade?: string;
+  expectedDeliveryAt?: string;
+  estimatedCost?: number;
+  finalCost?: number;
+  clinicalNotes?: string;
+  internalNotes?: string;
+}
+
+export interface LaboratoryOrderFilter {
+  search?: string;
+  status?: LaboratoryOrderStatus;
+  patientId?: string;
+  staffId?: string;
+  laboratoryId?: string;
+  treatmentId?: string;
+  treatmentPlanId?: string;
+  treatmentPlanItemId?: string;
+  overdue?: boolean;
+}
+
+interface Page<T> {
+  items: T[];
+  total: number;
+  skip: number;
+  take: number;
+}
+
+interface LaboratoryOrderSummary {
+  total: number;
+  overdueCount: number;
+  dueSoonCount: number;
+  readyForPickupCount: number;
+  cancelledCount: number;
+}
+
+interface LaboratoryOrdersQueryData {
+  laboratoryOrders: Page<LaboratoryOrder>;
+  laboratoryOrderSummary: LaboratoryOrderSummary;
+}
+
+interface LaboratoryOrderQueryData {
+  laboratoryOrderById: LaboratoryOrder | null;
+}
+
+interface LaboratoriesQueryData {
+  laboratories: Page<Laboratory>;
+}
+
+interface CreateLaboratoryOrderMutationData {
+  createLaboratoryOrder: LaboratoryOrder;
+}
+
+interface UpdateLaboratoryOrderMutationData {
+  updateLaboratoryOrder: LaboratoryOrder;
+}
+
+export const ORDER_FIELDS = gql`
+  fragment LaboratoryOrderFields on LaboratoryOrderPayload {
+    id patientId patientName staffId dentistName laboratoryId laboratoryName
+    treatmentId treatmentName treatmentPlanId treatmentPlanItemId appointmentId
+    orderNumber workType toothNumbers description material shade status
+    requestedAt sentAt expectedDeliveryAt readyAt receivedAt deliveredAt
+    cancelledAt cancellationReason estimatedCost finalCost clinicalNotes internalNotes
+    createdById updatedById archivedAt createdAt updatedAt
+    isOverdue isDueSoon isReadyForPickup
+    history { id action fromStatus toStatus notes changedById createdAt }
+  }
+`;
+
+const ORDERS_QUERY = gql`
+  ${ORDER_FIELDS}
+  query LaboratoryOrders($filter: LaboratoryOrderFilterInput, $skip: Int, $take: Int) {
+    laboratoryOrders(filter: $filter, skip: $skip, take: $take) {
+      items { ...LaboratoryOrderFields }
+      total skip take
+    }
+    laboratoryOrderSummary {
+      total overdueCount dueSoonCount readyForPickupCount cancelledCount
+    }
+  }
+`;
+
+const ORDER_QUERY = gql`
+  ${ORDER_FIELDS}
+  query LaboratoryOrder($id: String!) {
+    laboratoryOrderById(id: $id) { ...LaboratoryOrderFields }
+  }
+`;
+
+const LABS_QUERY = gql`
+  query Laboratories($filter: LaboratoryFilterInput, $skip: Int, $take: Int) {
+    laboratories(filter: $filter, skip: $skip, take: $take) {
+      items {
+        id name contactName phone email address specialties estimatedTurnaroundDays
+        notes isActive createdById updatedById deactivatedAt createdAt updatedAt
+      }
+      total skip take
+    }
+  }
+`;
+
+const CREATE_LAB = gql`
+  mutation CreateLaboratory($input: CreateLaboratoryInput!) {
+    createLaboratory(input: $input) { id name isActive }
+  }
+`;
+const UPDATE_LAB = gql`
+  mutation UpdateLaboratory($id: String!, $input: UpdateLaboratoryInput!) {
+    updateLaboratory(id: $id, input: $input) { id name isActive }
+  }
+`;
+const DEACTIVATE_LAB = gql`mutation DeactivateLaboratory($id: String!) { deactivateLaboratory(id: $id) { id isActive } }`;
+const REACTIVATE_LAB = gql`mutation ReactivateLaboratory($id: String!) { reactivateLaboratory(id: $id) { id isActive } }`;
+
+const CREATE_ORDER = gql`
+  ${ORDER_FIELDS}
+  mutation CreateLaboratoryOrder($input: CreateLaboratoryOrderInput!) {
+    createLaboratoryOrder(input: $input) { ...LaboratoryOrderFields }
+  }
+`;
+const UPDATE_ORDER = gql`
+  ${ORDER_FIELDS}
+  mutation UpdateLaboratoryOrder($id: String!, $input: UpdateLaboratoryOrderInput!) {
+    updateLaboratoryOrder(id: $id, input: $input) { ...LaboratoryOrderFields }
+  }
+`;
+const REQUEST_ORDER = gql`mutation RequestLaboratoryOrder($id: String!) { requestLaboratoryOrder(id: $id) { id status requestedAt } }`;
+const SENT_ORDER = gql`mutation MarkLaboratoryOrderSent($id: String!, $input: MarkLaboratoryOrderSentInput!) { markLaboratoryOrderSent(id: $id, input: $input) { id status sentAt } }`;
+const IN_PROGRESS_ORDER = gql`mutation MarkLaboratoryOrderInProgress($id: String!) { markLaboratoryOrderInProgress(id: $id) { id status } }`;
+const READY_ORDER = gql`mutation MarkLaboratoryOrderReady($id: String!) { markLaboratoryOrderReady(id: $id) { id status readyAt } }`;
+const DELIVER_ORDER = gql`mutation MarkLaboratoryOrderDelivered($id: String!, $input: MarkLaboratoryOrderDeliveredInput!) { markLaboratoryOrderDelivered(id: $id, input: $input) { id status deliveredAt finalCost } }`;
+const CANCEL_ORDER = gql`mutation CancelLaboratoryOrder($id: String!, $input: CancelLaboratoryOrderInput!) { cancelLaboratoryOrder(id: $id, input: $input) { id status cancellationReason } }`;
+
+export function useLaboratoryOrders(filter?: LaboratoryOrderFilter, skip = 0, take = 20) {
+  const { data, loading, error, refetch } = useQuery<LaboratoryOrdersQueryData>(ORDERS_QUERY, {
+    variables: { filter: filter || {}, skip, take },
+    notifyOnNetworkStatusChange: true,
+  });
+  const [requestMut] = useMutation(REQUEST_ORDER);
+  const [sentMut] = useMutation(SENT_ORDER);
+  const [progressMut] = useMutation(IN_PROGRESS_ORDER);
+  const [readyMut] = useMutation(READY_ORDER);
+  const [deliverMut] = useMutation(DELIVER_ORDER);
+  const [cancelMut] = useMutation(CANCEL_ORDER);
+  const r = () => refetch();
+
+  return {
+    orders: (data?.laboratoryOrders?.items || []) as LaboratoryOrder[],
+    total: data?.laboratoryOrders?.total || 0,
+    summary: data?.laboratoryOrderSummary || null,
+    loading,
+    error: error?.message || null,
+    refetch: r,
+    requestOrder: (id: string) => requestMut({ variables: { id } }).then(r),
+    markSent: (id: string, sentAt: string) => sentMut({ variables: { id, input: { sentAt } } }).then(r),
+    markInProgress: (id: string) => progressMut({ variables: { id } }).then(r),
+    markReady: (id: string) => readyMut({ variables: { id } }).then(r),
+    markDelivered: (id: string, input: { receivedAt?: string; deliveredAt?: string; finalCost?: number; notes?: string }) => deliverMut({ variables: { id, input } }).then(r),
+    cancelOrder: (id: string, reason: string) => cancelMut({ variables: { id, input: { reason } } }).then(r),
+  };
+}
+
+export function useLaboratoryOrder(id: string) {
+  const { data, loading, error, refetch } = useQuery<LaboratoryOrderQueryData>(ORDER_QUERY, {
+    variables: { id },
+    skip: !id,
+  });
+  const [updateMut] = useMutation(UPDATE_ORDER);
+  return {
+    order: (data?.laboratoryOrderById || null) as LaboratoryOrder | null,
+    loading,
+    error: error?.message || null,
+    update: (input: Partial<LaboratoryOrderInput>) => updateMut({ variables: { id, input } }).then(() => refetch()),
+    refetch,
+  };
+}
+
+export function useLaboratories(filter?: { search?: string; isActive?: boolean }, skip = 0, take = 50) {
+  const { data, loading, error, refetch } = useQuery<LaboratoriesQueryData>(LABS_QUERY, {
+    variables: { filter: filter || {}, skip, take },
+  });
+  const [createMut] = useMutation(CREATE_LAB);
+  const [updateMut] = useMutation(UPDATE_LAB);
+  const [deactivateMut] = useMutation(DEACTIVATE_LAB);
+  const [reactivateMut] = useMutation(REACTIVATE_LAB);
+  const r = () => refetch();
+  return {
+    laboratories: (data?.laboratories?.items || []) as Laboratory[],
+    total: data?.laboratories?.total || 0,
+    loading,
+    error: error?.message || null,
+    create: (input: Partial<Laboratory>) => createMut({ variables: { input } }).then(r),
+    update: (id: string, input: Partial<Laboratory>) => updateMut({ variables: { id, input } }).then(r),
+    deactivate: (id: string) => deactivateMut({ variables: { id } }).then(r),
+    reactivate: (id: string) => reactivateMut({ variables: { id } }).then(r),
+    refetch: r,
+  };
+}
+
+export function useLaboratoryOrderMutations() {
+  const [createMut] = useMutation<CreateLaboratoryOrderMutationData>(CREATE_ORDER);
+  const [updateMut] = useMutation<UpdateLaboratoryOrderMutationData>(UPDATE_ORDER);
+  return {
+    createOrder: (input: LaboratoryOrderInput) => createMut({ variables: { input } }),
+    updateOrder: (id: string, input: Partial<LaboratoryOrderInput>) =>
+      updateMut({ variables: { id, input } }),
+  };
+}

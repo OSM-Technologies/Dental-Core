@@ -20,7 +20,8 @@ export default function TreatmentPlanFormPage() {
     setSaving(true);
     try {
       const result = await create({ patientId, title: form.title, description: form.description || undefined, discountAmount: form.discountAmount || undefined });
-      nav(`/patients/${patientId}/treatment-plans/${result.data.createTreatmentPlan.id}`);
+      const planId = (result.data as { createTreatmentPlan?: { id: string } } | undefined)?.createTreatmentPlan?.id;
+      nav(planId ? `/patients/${patientId}/treatment-plans/${planId}` : `/patients/${patientId}/treatment-plans`);
     } catch { setSaving(false); }
   };
 

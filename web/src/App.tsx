@@ -13,6 +13,10 @@ import TreatmentPlanListPage from './pages/TreatmentPlanListPage';
 import TreatmentPlanFormPage from './pages/TreatmentPlanFormPage';
 import TreatmentPlanDetailPage from './pages/TreatmentPlanDetailPage';
 import InventoryPage from './pages/InventoryPage';
+import LaboratoryOrdersPage from './pages/LaboratoryOrdersPage';
+import LaboratoryOrderFormPage from './pages/LaboratoryOrderFormPage';
+import LaboratoryOrderDetailPage from './pages/LaboratoryOrderDetailPage';
+import LaboratoriesPage from './pages/LaboratoriesPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AppShell } from './components/navigation/AppShell';
@@ -38,6 +42,11 @@ function App() {
                 <Route path="/patients/:patientId/treatment-plans/new" element={<TreatmentPlanFormPage />} />
                 <Route path="/patients/:patientId/treatment-plans/:planId" element={<TreatmentPlanDetailPage />} />
                 <Route path="/inventory" element={<InventoryPage />} />
+                <Route path="/lab" element={<LaboratoryOrdersPage />} />
+                <Route path="/lab/new" element={<LaboratoryOrderFormPage />} />
+                <Route path="/lab/laboratories" element={<LaboratoriesPage />} />
+                <Route path="/lab/:orderId" element={<LaboratoryOrderDetailPage />} />
+                <Route path="/lab/:orderId/edit" element={<LaboratoryOrderFormPage />} />
                 </Route>
               <Route path="*" element={<Navigate to="/login" replace />} />
             </Routes>

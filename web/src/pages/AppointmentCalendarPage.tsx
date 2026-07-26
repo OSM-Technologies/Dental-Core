@@ -187,7 +187,7 @@ export default function AppointmentCalendarPage() {
   const toDate = toDateObj.toISOString().slice(0, 10);
 
   const filter = { fromDate, toDate: toDate + 'T23:59:59Z', ...(staffFilter ? { staffId: staffFilter } : {}) };
-  const { appointments, loading, error, create, confirm, complete, cancel, noShow } = useAppointments(filter);
+  const { appointments, loading, error, create, update, confirm, complete, cancel, noShow } = useAppointments(filter);
 
   const grouped = useMemo(() => {
     const map: Record<string, Appointment[]> = {};

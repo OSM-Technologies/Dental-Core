@@ -41,7 +41,10 @@ export default function TreatmentPlanDetailPage() {
           <h1 className="text-xl font-bold font-heading">{plan.title}</h1>
           <p className="text-xs text-gray-500">{plan.description || 'No description'}</p>
         </div>
-        <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ml-auto ${STATUS_COLORS[plan.status]}`}>{plan.status}</span>
+        <Link to={`/lab?patientId=${patientId}&treatmentPlanId=${plan.id}`} className="ml-auto">
+          <Button variant="secondary" className="h-8 text-xs">Lab orders</Button>
+        </Link>
+        <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${STATUS_COLORS[plan.status]}`}>{plan.status}</span>
       </div>
 
       {/* Progress */}

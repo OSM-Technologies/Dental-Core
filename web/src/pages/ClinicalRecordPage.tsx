@@ -138,6 +138,9 @@ export default function ClinicalRecordPage() {
       <div className="flex items-center gap-3">
         <Link to="/patients"><Button variant="outline" className="h-8 w-8 p-0"><ArrowLeft size={16} /></Button></Link>
         <div><h1 className="text-xl font-bold font-heading text-foreground">{summary.patientName}</h1><p className="text-xs text-muted-foreground">ID: #{patientId.slice(0, 8).toUpperCase()}</p></div>
+        <Link to={`/lab?patientId=${patientId}`} className="ml-auto">
+          <Button variant="secondary" className="h-8 text-xs">Órdenes lab</Button>
+        </Link>
       </div>
 
       {/* Allergy Alert */}

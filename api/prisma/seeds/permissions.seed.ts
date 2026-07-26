@@ -147,6 +147,90 @@ const PERMISSIONS = [
     module: 'treatment_plan',
     action: 'approve',
   },
+  {
+    code: 'laboratory.read',
+    name: 'Ver laboratorios',
+    module: 'laboratory',
+    action: 'read',
+  },
+  {
+    code: 'laboratory.create',
+    name: 'Crear laboratorios',
+    module: 'laboratory',
+    action: 'create',
+  },
+  {
+    code: 'laboratory.update',
+    name: 'Editar laboratorios',
+    module: 'laboratory',
+    action: 'update',
+  },
+  {
+    code: 'laboratory.deactivate',
+    name: 'Desactivar laboratorios',
+    module: 'laboratory',
+    action: 'deactivate',
+  },
+  {
+    code: 'laboratory_order.read',
+    name: 'Ver ordenes de laboratorio',
+    module: 'laboratory_order',
+    action: 'read',
+  },
+  {
+    code: 'laboratory_order.create',
+    name: 'Crear ordenes de laboratorio',
+    module: 'laboratory_order',
+    action: 'create',
+  },
+  {
+    code: 'laboratory_order.update',
+    name: 'Editar ordenes de laboratorio',
+    module: 'laboratory_order',
+    action: 'update',
+  },
+  {
+    code: 'laboratory_order.request',
+    name: 'Solicitar ordenes de laboratorio',
+    module: 'laboratory_order',
+    action: 'request',
+  },
+  {
+    code: 'laboratory_order.send',
+    name: 'Enviar ordenes de laboratorio',
+    module: 'laboratory_order',
+    action: 'send',
+  },
+  {
+    code: 'laboratory_order.mark_in_progress',
+    name: 'Marcar ordenes de laboratorio en progreso',
+    module: 'laboratory_order',
+    action: 'mark_in_progress',
+  },
+  {
+    code: 'laboratory_order.mark_ready',
+    name: 'Marcar ordenes de laboratorio listas',
+    module: 'laboratory_order',
+    action: 'mark_ready',
+  },
+  {
+    code: 'laboratory_order.deliver',
+    name: 'Entregar ordenes de laboratorio',
+    module: 'laboratory_order',
+    action: 'deliver',
+  },
+  {
+    code: 'laboratory_order.cancel',
+    name: 'Cancelar ordenes de laboratorio',
+    module: 'laboratory_order',
+    action: 'cancel',
+  },
+  {
+    code: 'laboratory_order.cost.read',
+    name: 'Ver costos de laboratorio',
+    module: 'laboratory_order',
+    action: 'cost.read',
+  },
 ] as const;
 
 type PermissionCode = (typeof PERMISSIONS)[number]['code'];

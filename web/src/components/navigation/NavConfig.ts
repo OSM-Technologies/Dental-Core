@@ -17,13 +17,13 @@ export const NAVIGATION: NavItem[] = [
   { label: 'Personal',     path: '/staff',       icon: UserCog,         enabled: true,  permission: 'staff.read' },
   { label: 'Tratamientos', path: '/treatments',  icon: Stethoscope,     enabled: true,  permission: 'treatment.read' },
   { label: 'Inventario',   path: '/inventory',   icon: Package,         enabled: true,  permission: 'inventory.read' },
+  { label: 'Laboratorio',   path: '/lab',         icon: FlaskConical,    enabled: true,  permission: 'laboratory_order.read' },
   { label: 'Configuración',path: '/settings',    icon: Settings,        enabled: true,  permission: 'clinic.read' },
 ];
 
 export const FUTURE_NAV: NavItem[] = [
   { label: 'Expedientes',   path: '/records',      icon: FileText,       enabled: false },
   { label: 'Planes',        path: '/treatment-plans', icon: ClipboardList,enabled: false },
-  { label: 'Laboratorio',   path: '/lab',          icon: FlaskConical,   enabled: false },
 ];
 
 export function isActive(path: string, current: string): boolean {
