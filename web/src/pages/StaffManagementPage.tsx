@@ -190,7 +190,7 @@ export default function StaffManagementPage() {
           />
         </div>
 
-        {loading && <CardListSkeleton count={3} />}
+        {loading && staff.length === 0 && <CardListSkeleton count={3} />}
         {error && <ErrorAlert message="Error loading staff" />}
 
         <div className="space-y-2">

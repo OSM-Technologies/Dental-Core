@@ -257,7 +257,7 @@ export default function PatientDirectoryPage() {
           />
         </div>
 
-        {loading && <CardListSkeleton count={3} />}
+        {loading && patients.length === 0 && <CardListSkeleton count={3} />}
         {error && <ErrorAlert error={error} />}
 
         <div className="space-y-2">

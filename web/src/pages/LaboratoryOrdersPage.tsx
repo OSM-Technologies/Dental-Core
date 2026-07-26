@@ -144,7 +144,7 @@ export default function LaboratoryOrdersPage() {
         </div>
       </CardContent></Card>
 
-      {loading && <CardListSkeleton count={4} className="h-28 rounded-2xl" />}
+      {loading && orders.length === 0 && <CardListSkeleton count={4} className="h-28 rounded-2xl" />}
       {error && <Card><CardContent className="py-8 text-center text-destructive">{error}</CardContent></Card>}
       {!loading && !error && orders.length === 0 && <EmptyState message="No hay órdenes de laboratorio." />}
 

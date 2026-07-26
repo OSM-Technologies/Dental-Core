@@ -208,7 +208,7 @@ export default function TreatmentCatalogPage() {
               />
             </div>
 
-            {loading && <CardListSkeleton count={3} />}
+            {loading && treatments.length === 0 && <CardListSkeleton count={3} />}
             {error && <ErrorAlert error={error} />}
 
             {!loading && !error && treatments.length === 0 && (
