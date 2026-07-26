@@ -445,7 +445,7 @@ export class PbacService {
     );
     if (escalated.length === 0) return;
 
-    await this.audit(tx, actorId, 'PBAC_ESCALATION_BLOCKED', 'user', actorId, {
+    await this.auditBlockedEscalation(actorId, {
       roleId,
       deniedPermissions: escalated,
     });
@@ -466,7 +466,7 @@ export class PbacService {
     );
     if (actorAccess.permissions.includes(permissionCode)) return;
 
-    await this.audit(tx, actorId, 'PBAC_ESCALATION_BLOCKED', 'user', actorId, {
+    await this.auditBlockedEscalation(actorId, {
       permissionCode,
     });
     throw new ForbiddenException('Self-escalation is not allowed');
@@ -536,6 +536,21 @@ export class PbacService {
         action: action as never,
         resourceType,
         resourceId,
+        metadata: metadata as Prisma.InputJsonValue,
+      },
+    });
+  }
+
+  private async auditBlockedEscalation(
+    actorId: string,
+    metadata: Record<string, unknown>,
+  ) {
+    await this.prisma.auditLog.create({
+      data: {
+        userId: actorId,
+        action: 'PBAC_ESCALATION_BLOCKED' as never,
+        resourceType: 'user',
+        resourceId: actorId,
         metadata: metadata as Prisma.InputJsonValue,
       },
     });

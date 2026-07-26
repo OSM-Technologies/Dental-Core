@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { FormField } from '@/components/ui/form-field';
 import { ArrowLeft, ClipboardList, CheckCircle, Play, XCircle, Plus, Archive } from 'lucide-react';
+import { hasPermission } from '@/lib/auth';
 
 const STATUS_COLORS: Record<string, string> = { PROPOSED: 'bg-gray-100 text-gray-600', APPROVED: 'bg-blue-100 text-blue-700', IN_PROGRESS: 'bg-amber-100 text-amber-700', COMPLETED: 'bg-[#E6F5F3] text-[#4DB6AC]', CANCELLED: 'bg-red-100 text-red-600' };
 
@@ -21,6 +22,7 @@ export default function TreatmentPlanDetailPage() {
   const [cancelReason, setCancelReason] = useState('');
   const [showCancel, setShowCancel] = useState(false);
   const [itemForm, setItemForm] = useState({ treatmentId: '', quantity: 1, unitPrice: 0, plannedSessions: 1, toothNumber: '', notes: '' });
+  const canViewFinancial = hasPermission('treatment_plan.financial.read');
 
   if (loading) return <div className="p-6 animate-pulse space-y-3"><div className="h-8 bg-gray-200 rounded w-1/3" /></div>;
   if (error || !plan) return <div className="p-6"><Card><CardContent className="py-8 text-center"><ClipboardList className="mx-auto h-12 w-12 text-gray-300 mb-3" /><p className="text-gray-500 mb-3">{error || 'Plan not found'}</p><Link to={`/patients/${patientId}/treatment-plans`}><Button>Back to Plans</Button></Link></CardContent></Card></div>;
@@ -54,7 +56,7 @@ export default function TreatmentPlanDetailPage() {
         <ProgressBar pct={plan.progressPercentage} />
         <div className="flex justify-between text-xs text-gray-500">
           <span>{plan.totalCompletedSessions}/{plan.totalPlannedSessions} sessions</span>
-          <span>${plan.finalTotal?.toFixed(2)} MXN</span>
+          {canViewFinancial && <span>${plan.finalTotal?.toFixed(2)} MXN</span>}
         </div>
       </CardContent></Card>
 
@@ -98,9 +100,9 @@ export default function TreatmentPlanDetailPage() {
           <div key={i.id} className="flex items-center justify-between p-2 rounded text-sm border-b last:border-0">
             <div>
               <p className="font-medium">{i.treatmentName || `Treatment ${i.treatmentId.slice(0,8)}`}</p>
-              <p className="text-xs text-gray-500">{i.quantity}x ${i.unitPrice?.toFixed(2)} | {i.completedSessions}/{i.plannedSessions} sess | {i.toothNumber ? `Tooth #${i.toothNumber}` : 'General'}</p>
+              <p className="text-xs text-gray-500">{i.quantity}x {canViewFinancial ? `$${i.unitPrice?.toFixed(2)} | ` : ''}{i.completedSessions}/{i.plannedSessions} sess | {i.toothNumber ? `Tooth #${i.toothNumber}` : 'General'}</p>
             </div>
-            <div className="text-right"><p className="font-semibold text-sm">${i.subtotal?.toFixed(2)}</p>{canEdit && <Button variant="outline" className="text-xs h-6 px-2 border-red-200 text-red-500 mt-1" onClick={() => archiveItem(i.id)}><Archive size={10} /></Button>}</div>
+            <div className="text-right">{canViewFinancial && <p className="font-semibold text-sm">${i.subtotal?.toFixed(2)}</p>}{canEdit && <Button variant="outline" className="text-xs h-6 px-2 border-red-200 text-red-500 mt-1" onClick={() => archiveItem(i.id)}><Archive size={10} /></Button>}</div>
           </div>
         ))}
       </CardContent></Card>
@@ -119,14 +121,16 @@ export default function TreatmentPlanDetailPage() {
       )}
 
       {/* Financial summary */}
-      <Card><CardContent className="p-4 space-y-2 text-sm">
-        <h3 className="font-semibold text-xs uppercase text-gray-500 tracking-wide">Financial Summary</h3>
-        <div className="flex justify-between"><span>Subtotal</span><span>${plan.estimatedTotal?.toFixed(2)}</span></div>
-        {plan.discountAmount ? <div className="flex justify-between"><span>Discount</span><span>-${plan.discountAmount?.toFixed(2)}</span></div> : null}
-        <div className="flex justify-between font-semibold border-t pt-1"><span>Total</span><span>${plan.finalTotal?.toFixed(2)} MXN</span></div>
-        <div className="flex justify-between text-gray-500"><span>Paid</span><span>$0.00 (not implemented)</span></div>
-        <div className="flex justify-between font-semibold text-[#4DB6AC]"><span>Balance</span><span>${plan.balance?.toFixed(2)}</span></div>
-      </CardContent></Card>
+      {canViewFinancial && (
+        <Card><CardContent className="p-4 space-y-2 text-sm">
+          <h3 className="font-semibold text-xs uppercase text-gray-500 tracking-wide">Financial Summary</h3>
+          <div className="flex justify-between"><span>Subtotal</span><span>${plan.estimatedTotal?.toFixed(2)}</span></div>
+          {plan.discountAmount ? <div className="flex justify-between"><span>Discount</span><span>-${plan.discountAmount?.toFixed(2)}</span></div> : null}
+          <div className="flex justify-between font-semibold border-t pt-1"><span>Total</span><span>${plan.finalTotal?.toFixed(2)} MXN</span></div>
+          <div className="flex justify-between text-gray-500"><span>Paid</span><span>$0.00 (not implemented)</span></div>
+          <div className="flex justify-between font-semibold text-[#4DB6AC]"><span>Balance</span><span>${plan.balance?.toFixed(2)}</span></div>
+        </CardContent></Card>
+      )}
     </div>
   );
 }

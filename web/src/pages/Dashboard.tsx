@@ -7,7 +7,8 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Users, UserPlus, CalendarCheck2, CheckCircle2, XCircle, ArrowUpRight, ArrowDownRight, Stethoscope, Clock } from 'lucide-react';
+import { Users, UserPlus, CalendarCheck2, CheckCircle2, XCircle, ArrowUpRight, ArrowDownRight, Stethoscope, Clock, type LucideIcon } from 'lucide-react';
+import { Can, hasPermission } from '@/lib/auth';
 
 function fmtStatus(s: string) { return s.charAt(0) + s.slice(1).toLowerCase(); }
 function fmtTime(iso: string) { return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
@@ -41,15 +42,31 @@ const STATUS_VARIANTS: Record<string, "default" | "secondary" | "destructive" | 
   NO_SHOW: "destructive",
 };
 
-const KPIS = [
+type KpiKey =
+  | 'totalPatients'
+  | 'newPatients'
+  | 'todayAppointments'
+  | 'completedAppointments'
+  | 'cancelledAppointments'
+  | 'estimatedRevenue'
+  | 'confirmedRevenue';
+
+interface KpiDefinition {
+  key: KpiKey;
+  label: string;
+  icon: LucideIcon;
+  permission?: string;
+}
+
+const KPIS: KpiDefinition[] = [
   { key: 'totalPatients', label: 'Total Patients', icon: Users },
   { key: 'newPatients', label: 'New Patients', icon: UserPlus },
   { key: 'todayAppointments', label: "Today's Appts", icon: CalendarCheck2 },
   { key: 'completedAppointments', label: 'Completed', icon: CheckCircle2 },
   { key: 'cancelledAppointments', label: 'Cancelled', icon: XCircle },
-  { key: 'estimatedRevenue', label: 'Est. Revenue', icon: ArrowUpRight },
-  { key: 'confirmedRevenue', label: 'Conf. Revenue', icon: ArrowDownRight },
-] as const;
+  { key: 'estimatedRevenue', label: 'Est. Revenue', icon: ArrowUpRight, permission: 'dashboard.revenue.read' },
+  { key: 'confirmedRevenue', label: 'Conf. Revenue', icon: ArrowDownRight, permission: 'dashboard.revenue.read' },
+];
 
 export default function DashboardPage() {
   const navigate = useNavigate();
@@ -58,6 +75,7 @@ export default function DashboardPage() {
   const [endDate, setEndDate] = useState(() => todayRange()[1]);
 
   const { dashboard, loading, error, refetch } = useDashboard(startDate, endDate);
+  const canViewRevenue = hasPermission('dashboard.revenue.read');
 
   const applyRange = (label: string) => {
     let [s, e]: [string, string] = ['', ''];
@@ -110,8 +128,12 @@ export default function DashboardPage() {
             <p className="text-sm text-muted-foreground">Operational overview</p>
           </div>
           <div className="flex gap-2 flex-wrap">
-            <Button variant="secondary" onClick={() => navigate('/patients')}><UserPlus className="size-4" /> New Patient</Button>
-            <Button variant="default" onClick={() => navigate('/schedule')}><CalendarCheck2 className="size-4" /> New Appointment</Button>
+            <Can permission="patient.create">
+              <Button variant="secondary" onClick={() => navigate('/patients')}><UserPlus className="size-4" /> New Patient</Button>
+            </Can>
+            <Can permission="appointment.create">
+              <Button variant="default" onClick={() => navigate('/schedule')}><CalendarCheck2 className="size-4" /> New Appointment</Button>
+            </Can>
           </div>
         </div>
 
@@ -135,7 +157,7 @@ export default function DashboardPage() {
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-          {KPIS.map(({ key, label, icon: Icon }) => (
+          {KPIS.filter((kpi) => !kpi.permission || hasPermission(kpi.permission)).map(({ key, label, icon: Icon }) => (
             <Card key={key}>
               <CardContent className="p-4">
                 <Icon className="size-5 mb-2 text-muted-foreground" />
@@ -195,7 +217,7 @@ export default function DashboardPage() {
                     <div className="text-sm font-medium">{t.treatmentName}</div>
                     <div className="text-xs text-muted-foreground">{t.count} appts</div>
                   </div>
-                  <span className="text-sm font-semibold text-secondary">{fmtCurrency(t.revenue)}</span>
+                  {canViewRevenue && <span className="text-sm font-semibold text-secondary">{fmtCurrency(t.revenue)}</span>}
                 </div>
               ))}
               {dashboard.mostUsedTreatments.length === 0 && <p className="text-sm text-muted-foreground">No treatment data in this period</p>}
@@ -204,9 +226,15 @@ export default function DashboardPage() {
         </div>
 
         <div className="flex gap-2 flex-wrap">
-          <Button variant="outline" onClick={() => navigate('/schedule')}><CalendarCheck2 className="size-4" /> View Schedule</Button>
-          <Button variant="outline" onClick={() => navigate('/patients')}><Users className="size-4" /> View Patients</Button>
-          <Button variant="outline" onClick={() => navigate('/treatments')}><Stethoscope className="size-4" /> View Treatments</Button>
+          <Can permission="appointment.read">
+            <Button variant="outline" onClick={() => navigate('/schedule')}><CalendarCheck2 className="size-4" /> View Schedule</Button>
+          </Can>
+          <Can permission="patient.read">
+            <Button variant="outline" onClick={() => navigate('/patients')}><Users className="size-4" /> View Patients</Button>
+          </Can>
+          <Can permission="treatment.read">
+            <Button variant="outline" onClick={() => navigate('/treatments')}><Stethoscope className="size-4" /> View Treatments</Button>
+          </Can>
         </div>
       </div>
     </div>

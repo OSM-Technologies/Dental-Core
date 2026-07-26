@@ -10,6 +10,7 @@ export const USER_IDS = {
   assistant: '00000000-0000-0000-0000-000000000016',
   inventoryLabManager: '00000000-0000-0000-0000-000000000017',
   auditor: '00000000-0000-0000-0000-000000000018',
+  noAccess: '00000000-0000-0000-0000-000000000019',
 } as const;
 
 export const STAFF_IDS = {
@@ -111,6 +112,14 @@ export const TEST_USERS = [
     lastName: 'Rivas',
     email: 'auditor@dentalcore.test',
     password: 'Auditor123!',
+    status: 'ACTIVE' as const,
+  },
+  {
+    id: USER_IDS.noAccess,
+    firstName: 'Nora',
+    lastName: 'SinPermisos',
+    email: 'noaccess@dentalcore.test',
+    password: 'NoAccess123!',
     status: 'ACTIVE' as const,
   },
 ] as const;

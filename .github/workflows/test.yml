@@ -1,0 +1,106 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - test/automated-testing
+
+jobs:
+  backend-web:
+    name: Backend and Web
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            api/package-lock.json
+            web/package-lock.json
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Install API dependencies
+        run: npm --prefix api ci
+
+      - name: Install web dependencies
+        run: npm --prefix web ci
+
+      - name: Prepare test database
+        run: npm run test:setup
+
+      - name: API static checks
+        run: npm --prefix api run check
+
+      - name: API unit tests
+        run: npm --prefix api test -- --runInBand
+
+      - name: API integration tests
+        run: npm --prefix api run test:e2e
+
+      - name: Web lint
+        run: npm --prefix web run lint
+
+      - name: Web tests
+        run: npm --prefix web test
+
+      - name: API build
+        run: npm --prefix api run build
+
+      - name: Web build
+        run: npm --prefix web run build
+
+      - name: Cleanup test database
+        if: always()
+        run: npm run test:cleanup
+
+  e2e:
+    name: Playwright E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            api/package-lock.json
+            web/package-lock.json
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Install API dependencies
+        run: npm --prefix api ci
+
+      - name: Install web dependencies
+        run: npm --prefix web ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Prepare test database
+        run: npm run test:setup
+
+      - name: Run Playwright
+        run: npx playwright test
+
+      - name: Cleanup test database
+        if: always()
+        run: npm run test:cleanup

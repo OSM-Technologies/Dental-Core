@@ -14,9 +14,12 @@
     "start:prod": "node dist/main",
     "test": "jest",
     "test:watch": "jest --watch",
-    "test:cov": "jest --coverage",
+    "test:cov": "jest --coverage --runInBand",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
-    "test:e2e": "node --experimental-vm-modules node_modules/.bin/jest --config ./test/jest-e2e.json",
+    "test:setup": "DOTENV_CONFIG_PATH=${DOTENV_CONFIG_PATH:-../.env.test.example} NODE_ENV=test DENTALCORE_TEST_ENV=true tsx test/setup/setup-test-db.ts",
+    "test:cleanup": "DOTENV_CONFIG_PATH=${DOTENV_CONFIG_PATH:-../.env.test.example} NODE_ENV=test DENTALCORE_TEST_ENV=true tsx test/setup/cleanup-test-db.ts",
+    "test:integration": "npm run test:e2e",
+    "test:e2e": "DOTENV_CONFIG_PATH=${DOTENV_CONFIG_PATH:-../.env.test.example} NODE_ENV=test DENTALCORE_TEST_ENV=true node --experimental-vm-modules node_modules/.bin/jest --config ./test/jest-e2e.json --runInBand",
     "prisma:generate": "POSTGRES_HOST=. POSTGRES_PORT=. POSTGRES_USERNAME=. POSTGRES_PASSWORD=. POSTGRES_DATABASE=. prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "prisma db seed"
@@ -84,7 +87,7 @@
     "transform": {
       "^.+\\.(t|j)s$": "ts-jest"
     },
-    "collectCoverageFrom": ["**/*.(t|j)s"],
+    "collectCoverageFrom": ["**/*.(t|j)s", "!generated/**"],
     "coverageDirectory": "../coverage",
     "testEnvironment": "node",
     "moduleNameMapper": {

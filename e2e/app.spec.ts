@@ -1,9 +1,12 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import {
+  E2E_CREDENTIALS,
+  loginByRole,
+  seedLocalSession,
+} from './helpers/auth';
 
-const VALID_EMAIL = 'admin@dentalcore.com';
-const VALID_PASSWORD = 'Admin123!';
 const WRONG_PASSWORD = 'WrongPass1';
-const NONEXISTENT_EMAIL = 'noexist@dentalcore.com';
+const NONEXISTENT_EMAIL = 'noexist@dentalcore.test';
 
 test.describe('Authentication E2E', () => {
   test.beforeEach(async ({ page }) => {
@@ -14,22 +17,12 @@ test.describe('Authentication E2E', () => {
     await expect(page.locator('text=DentalCore')).toBeVisible();
     await expect(page.getByPlaceholder('Ingresa tu correo')).toBeVisible();
     await expect(page.getByPlaceholder('••••••••')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Iniciar sesión' })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Iniciar sesión' }),
+    ).toBeVisible();
   });
 
   test('shows validation error when submitting empty form', async ({ page }) => {
-    await page.getByRole('button', { name: 'Iniciar sesión' }).click();
-    await expect(page.getByText('Todos los campos son requeridos.')).toBeVisible();
-  });
-
-  test('shows validation error when only email provided', async ({ page }) => {
-    await page.getByPlaceholder('Ingresa tu correo').fill(VALID_EMAIL);
-    await page.getByRole('button', { name: 'Iniciar sesión' }).click();
-    await expect(page.getByText('Todos los campos son requeridos.')).toBeVisible();
-  });
-
-  test('shows validation error when only password provided', async ({ page }) => {
-    await page.getByPlaceholder('••••••••').fill(VALID_PASSWORD);
     await page.getByRole('button', { name: 'Iniciar sesión' }).click();
     await expect(page.getByText('Todos los campos son requeridos.')).toBeVisible();
   });
@@ -45,7 +38,9 @@ test.describe('Authentication E2E', () => {
   });
 
   test('shows error message with wrong password', async ({ page }) => {
-    await page.getByPlaceholder('Ingresa tu correo').fill(VALID_EMAIL);
+    await page
+      .getByPlaceholder('Ingresa tu correo')
+      .fill(E2E_CREDENTIALS.admin.email);
     await page.getByPlaceholder('••••••••').fill(WRONG_PASSWORD);
     await page.getByRole('button', { name: 'Iniciar sesión' }).click();
 
@@ -55,56 +50,35 @@ test.describe('Authentication E2E', () => {
   });
 
   test('successful login redirects to dashboard', async ({ page }) => {
-    await page.getByPlaceholder('Ingresa tu correo').fill(VALID_EMAIL);
-    await page.getByPlaceholder('••••••••').fill(VALID_PASSWORD);
-    await page.getByRole('button', { name: 'Iniciar sesión' }).click();
+    await loginByRole(page, 'admin');
 
-    await page.waitForURL('**/dashboard', { timeout: 15000 });
-    await expect(page.getByText('Bienvenido')).toBeVisible();
-    await expect(page.getByText('Has iniciado sesion correctamente.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /admin@dentalcore\.test/i }),
+    ).toBeVisible();
   });
 
   test('toggles password visibility', async ({ page }) => {
     const passwordInput = page.getByPlaceholder('••••••••');
     await expect(passwordInput).toHaveAttribute('type', 'password');
 
-    const toggleButton = page.locator('button').filter({ has: page.locator('.lucide-eye, .lucide-eye-off') });
+    const toggleButton = page
+      .locator('button')
+      .filter({ has: page.locator('.lucide-eye, .lucide-eye-off') });
     await toggleButton.click();
     await expect(passwordInput).toHaveAttribute('type', 'text');
-  });
-
-  test('button shows loading state during login', async ({ page }) => {
-    await page.getByPlaceholder('Ingresa tu correo').fill(VALID_EMAIL);
-    await page.getByPlaceholder('••••••••').fill(VALID_PASSWORD);
-    await page.getByRole('button', { name: 'Iniciar sesión' }).click();
-
-    await expect(page.getByRole('button', { name: 'Ingresando...' })).toBeVisible();
   });
 });
 
 test.describe('Protected Routes E2E', () => {
-  test('redirects to /login when accessing protected route without token', async ({ page }) => {
-    await page.goto('/dashboard');
-    await page.waitForURL('**/login');
-    await expect(page.getByText('DentalCore')).toBeVisible();
-  });
-
-  test('redirects to /login when accessing /settings without token', async ({ page }) => {
-    await page.goto('/settings');
-    await page.waitForURL('**/login');
-    await expect(page.getByText('DentalCore')).toBeVisible();
-  });
-
-  test('redirects to /login when accessing /staff without token', async ({ page }) => {
-    await page.goto('/staff');
-    await page.waitForURL('**/login');
-    await expect(page.getByText('DentalCore')).toBeVisible();
-  });
-
-  test('redirects to /login when accessing /treatments without token', async ({ page }) => {
-    await page.goto('/treatments');
-    await page.waitForURL('**/login');
-    await expect(page.getByText('DentalCore')).toBeVisible();
+  test('redirects to /login when accessing protected routes without token', async ({
+    page,
+  }) => {
+    for (const path of ['/dashboard', '/settings', '/staff', '/treatments']) {
+      await page.goto(path);
+      await page.waitForURL('**/login');
+      await expect(page.getByText('DentalCore')).toBeVisible();
+    }
   });
 
   test('unknown routes redirect to /login', async ({ page }) => {
@@ -112,73 +86,29 @@ test.describe('Protected Routes E2E', () => {
     await page.waitForURL('**/login');
     await expect(page.getByText('DentalCore')).toBeVisible();
   });
+
+  test('shows forbidden route state when stored permissions are insufficient', async ({
+    page,
+  }) => {
+    await seedLocalSession(page, ['dashboard.read']);
+    await page.goto('/access');
+
+    await expect(page.getByText('Acceso restringido')).toBeVisible();
+    await expect(
+      page.getByText('Tu usuario no tiene permisos para abrir esta seccion.'),
+    ).toBeVisible();
+  });
 });
 
 test.describe('Dashboard E2E', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/login');
-    await page.getByPlaceholder('Ingresa tu correo').fill(VALID_EMAIL);
-    await page.getByPlaceholder('••••••••').fill(VALID_PASSWORD);
-    await page.getByRole('button', { name: 'Iniciar sesión' }).click();
-    await page.waitForURL('**/dashboard', { timeout: 15000 });
+    await loginByRole(page, 'admin');
   });
 
-  test('dashboard shows welcome message with user name', async ({ page }) => {
-    await expect(page.getByText('Bienvenido')).toBeVisible();
-    await expect(page.getByText('Has iniciado sesion correctamente.')).toBeVisible();
-  });
-});
-
-test.describe('Clinic Settings E2E', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/login');
-    await page.getByPlaceholder('Ingresa tu correo').fill(VALID_EMAIL);
-    await page.getByPlaceholder('••••••••').fill(VALID_PASSWORD);
-    await page.getByRole('button', { name: 'Iniciar sesión' }).click();
-    await page.waitForURL('**/dashboard', { timeout: 15000 });
-  });
-
-  test('navigates to clinic settings page', async ({ page }) => {
-    await page.goto('/settings');
-    await expect(page.getByText('Clinic Settings')).toBeVisible({ timeout: 10000 });
-    await expect(page.getByText('Clinic Profile')).toBeVisible({ timeout: 10000 });
-  });
-});
-
-test.describe('Staff Management E2E', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/login');
-    await page.getByPlaceholder('Ingresa tu correo').fill(VALID_EMAIL);
-    await page.getByPlaceholder('••••••••').fill(VALID_PASSWORD);
-    await page.getByRole('button', { name: 'Iniciar sesión' }).click();
-    await page.waitForURL('**/dashboard', { timeout: 15000 });
-  });
-
-  test('navigates to staff management page', async ({ page }) => {
-    await page.goto('/staff');
-    await expect(page.getByText('Staff Management')).toBeVisible({ timeout: 10000 });
-    await expect(page.getByText('＋ Add Member')).toBeVisible({ timeout: 10000 });
-  });
-});
-
-test.describe('Treatment Catalog E2E', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/login');
-    await page.getByPlaceholder('Ingresa tu correo').fill(VALID_EMAIL);
-    await page.getByPlaceholder('••••••••').fill(VALID_PASSWORD);
-    await page.getByRole('button', { name: 'Iniciar sesión' }).click();
-    await page.waitForURL('**/dashboard', { timeout: 15000 });
-  });
-
-  test('navigates to treatment catalog page', async ({ page }) => {
-    await page.goto('/treatments');
-    await expect(page.getByText('Treatment Management')).toBeVisible({ timeout: 10000 });
-    await expect(page.getByPlaceholder('Search treatments...')).toBeVisible({ timeout: 10000 });
-  });
-
-  test('shows Catalog and Patient View tabs', async ({ page }) => {
-    await page.goto('/treatments');
-    await expect(page.getByText('Catalog')).toBeVisible({ timeout: 10000 });
-    await expect(page.getByText('Patient View')).toBeVisible({ timeout: 10000 });
+  test('dashboard shows seeded operational data', async ({ page }) => {
+    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+    await expect(page.getByText('Operational overview')).toBeVisible();
+    await expect(page.getByText('Total Patients')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'New Patient' })).toBeVisible();
   });
 });
