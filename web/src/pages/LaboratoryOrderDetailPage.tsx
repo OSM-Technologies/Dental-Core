@@ -42,7 +42,7 @@ export default function LaboratoryOrderDetailPage() {
     await refetch();
   };
 
-  if (loading) return <div className="p-6 animate-pulse">Cargando orden...</div>;
+  if (loading && !order) return <div className="p-6 animate-pulse">Cargando orden...</div>;
   if (error || !order) return <div className="p-6"><Card><CardContent className="py-12 text-center text-destructive">{error || 'Orden no encontrada'}</CardContent></Card></div>;
 
   return (

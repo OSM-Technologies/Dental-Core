@@ -28,7 +28,7 @@ export default function InventoryPage() {
   const canCreateMovement = hasPermission('inventory.movement.create');
   const canAdjustMovement = hasPermission('inventory.movement.adjust');
 
-  if (loading) return <div className="p-6 animate-pulse space-y-3"><div className="h-8 bg-gray-200 rounded w-1/4" /><div className="grid grid-cols-2 md:grid-cols-4 gap-3">{[1,2,3,4].map(i=><div key={i} className="h-20 bg-gray-100 rounded" />)}</div></div>;
+  if (loading && items.length === 0) return <div className="p-6 animate-pulse space-y-3"><div className="h-8 bg-gray-200 rounded w-1/4" /><div className="grid grid-cols-2 md:grid-cols-4 gap-3">{[1,2,3,4].map(i=><div key={i} className="h-20 bg-gray-100 rounded" />)}</div></div>;
   if (error) return <div className="p-6"><Card><CardContent className="py-8 text-center"><Package className="mx-auto h-12 w-12 text-gray-300 mb-3" /><p className="text-gray-500">{error}</p></CardContent></Card></div>;
 
   const handleSubmit = async (e: React.FormEvent) => {
