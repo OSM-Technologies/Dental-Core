@@ -66,7 +66,9 @@ export default function DashboardPage() {
       case '7d': [s, e] = dateRange(7); break;
       case '30d': [s, e] = dateRange(30); break;
       case 'month': [s, e] = monthRange(); break;
-      case 'custom': return;
+      case 'custom':
+        setRangeLabel('custom');
+        return;
     }
     setRangeLabel(label); setStartDate(s); setEndDate(e);
     setTimeout(() => refetch({ input: { startDate: s, endDate: e } }), 0);
@@ -124,9 +126,10 @@ export default function DashboardPage() {
             </TabsList>
           </Tabs>
           {rangeLabel === 'custom' && (
-            <div className="flex gap-2 mt-3">
+            <div className="flex gap-2 mt-3 items-end">
               <Input type="date" className="w-40" value={startDate.slice(0, 10)} onChange={e => { setStartDate(e.target.value + 'T00:00:00Z'); setRangeLabel('custom'); }} />
               <Input type="date" className="w-40" value={endDate.slice(0, 10)} onChange={e => { setEndDate(e.target.value + 'T23:59:59Z'); setRangeLabel('custom'); }} />
+              <Button variant="secondary" size="sm" onClick={() => refetch({ input: { startDate, endDate } })}>Apply</Button>
             </div>
           )}
         </div>

@@ -95,9 +95,22 @@ function CancelDialog({ open, onClose, onConfirm }: { open: boolean; onClose: ()
   );
 }
 
-function AppointmentForm({ open, onClose, onSave, staffId }: { open: boolean; onClose: () => void; onSave: (d: AppointmentInput) => void; staffId?: string }) {
-  const [form, setForm] = useState<AppointmentInput>({ patientId: '', staffId: staffId || '', treatmentId: '', startAt: '', endAt: '', durationMinutes: 30, reason: '', notes: '' });
+function AppointmentForm({ open, onClose, onSave, staffId, appointment }: {
+  open: boolean; onClose: () => void; onSave: (d: AppointmentInput, id?: string) => void;
+  staffId?: string; appointment?: Appointment;
+}) {
+  const [form, setForm] = useState<AppointmentInput>({
+    patientId: appointment?.patientId || '',
+    staffId: appointment?.staffId || staffId || '',
+    treatmentId: appointment?.treatmentId || '',
+    startAt: appointment?.startAt?.slice(0, 16) || '',
+    endAt: appointment?.endAt?.slice(0, 16) || '',
+    durationMinutes: appointment?.durationMinutes || 30,
+    reason: appointment?.reason || '',
+    notes: appointment?.notes || '',
+  });
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const isEdit = !!appointment;
 
   const set = (f: string, v: string | number) => setForm(p => ({ ...p, [f]: v }));
   const validate = (): boolean => {
@@ -124,7 +137,7 @@ function AppointmentForm({ open, onClose, onSave, staffId }: { open: boolean; on
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>New Appointment</DialogTitle>
+          <DialogTitle>{isEdit ? 'Edit Appointment' : 'New Appointment'}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           <div><Label>Patient ID</Label><Input value={form.patientId} onChange={e => set('patientId', e.target.value)} placeholder="UUID" />{errors.patientId && <p className="text-destructive text-xs">{errors.patientId}</p>}</div>
@@ -154,7 +167,7 @@ function AppointmentForm({ open, onClose, onSave, staffId }: { open: boolean; on
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={() => { if (validate()) { onSave(form); onClose(); } }}>Create Appointment</Button>
+          <Button onClick={() => { if (validate()) { onSave(form, appointment?.id); onClose(); } }}>{isEdit ? 'Save Changes' : 'Create Appointment'}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -166,6 +179,7 @@ export default function AppointmentCalendarPage() {
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().slice(0, 10));
   const [staffFilter, setStaffFilter] = useState('');
   const [showForm, setShowForm] = useState(false);
+  const [editAppointment, setEditAppointment] = useState<Appointment | undefined>(undefined);
   const [cancelTarget, setCancelTarget] = useState<string | null>(null);
 
   const fromDate = view === 'day' ? selectedDate : new Date(addDays(new Date(selectedDate + 'T00:00:00'), -new Date(selectedDate + 'T00:00:00').getDay())).toISOString().slice(0, 10);
@@ -193,7 +207,12 @@ export default function AppointmentCalendarPage() {
       case 'complete': complete(id); break;
       case 'cancel': setCancelTarget(id); break;
       case 'noshow': noShow(id); break;
-      case 'edit': setShowForm(true); break;
+      case 'edit': {
+        const found = appointments.find(a => a.id === id);
+        setEditAppointment(found);
+        setShowForm(true);
+        break;
+      }
     }
   };
 
@@ -226,7 +245,7 @@ export default function AppointmentCalendarPage() {
             <h1 className="text-2xl font-heading font-bold text-foreground">Schedule</h1>
             <p className="text-sm text-muted-foreground">{appointments.length} appointments</p>
           </div>
-          <Button onClick={() => setShowForm(true)}><CalendarCheck2 className="size-4" /> New Appointment</Button>
+          <Button onClick={() => { setEditAppointment(undefined); setShowForm(true); }}><CalendarCheck2 className="size-4" /> New Appointment</Button>
         </div>
 
         <div className="flex items-center gap-4 mb-4 flex-wrap">
@@ -254,7 +273,13 @@ export default function AppointmentCalendarPage() {
           ))}
         </div>
       </div>
-      <AppointmentForm open={showForm} onClose={() => setShowForm(false)} onSave={create} staffId={staffFilter} />
+      <AppointmentForm
+        open={showForm}
+        onClose={() => { setShowForm(false); setEditAppointment(undefined); }}
+        onSave={(data, id) => { if (id) { update(id, data); } else { create(data); } }}
+        staffId={staffFilter}
+        appointment={editAppointment}
+      />
       <CancelDialog open={!!cancelTarget} onClose={() => setCancelTarget(null)} onConfirm={handleCancelConfirm} />
     </div>
   );
