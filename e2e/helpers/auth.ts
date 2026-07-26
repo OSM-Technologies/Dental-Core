@@ -6,6 +6,7 @@ export type E2ERole =
   | 'assistant'
   | 'reception'
   | 'inventoryLab'
+  | 'auditor'
   | 'noAccess';
 
 export const E2E_CREDENTIALS: Record<
@@ -20,6 +21,7 @@ export const E2E_CREDENTIALS: Record<
     email: 'inventory.lab@dentalcore.test',
     password: 'Inventory123!',
   },
+  auditor: { email: 'auditor@dentalcore.test', password: 'Auditor123!' },
   noAccess: { email: 'noaccess@dentalcore.test', password: 'NoAccess123!' },
 };
 

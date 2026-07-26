@@ -3,8 +3,8 @@ import { NAVIGATION, FUTURE_NAV, isActive } from '../NavConfig';
 
 describe('NavConfig', () => {
   describe('NAVIGATION', () => {
-    it('has 9 enabled items', () => {
-      expect(NAVIGATION).toHaveLength(9);
+    it('has 10 enabled items', () => {
+      expect(NAVIGATION).toHaveLength(10);
       expect(NAVIGATION.every((n) => n.enabled)).toBe(true);
     });
 
@@ -28,6 +28,7 @@ describe('NavConfig', () => {
       expect(paths).toContain('/treatments');
       expect(paths).toContain('/lab');
       expect(paths).toContain('/access');
+      expect(paths).toContain('/access/audit-logs');
       expect(paths).toContain('/settings');
     });
 
@@ -35,6 +36,14 @@ describe('NavConfig', () => {
       expect(NAVIGATION.find((n) => n.path === '/lab')).toMatchObject({
         label: 'Laboratorio',
         permission: 'laboratory_order.read',
+        enabled: true,
+      });
+    });
+
+    it('enables audit logs with audit permission', () => {
+      expect(NAVIGATION.find((n) => n.path === '/access/audit-logs')).toMatchObject({
+        label: 'Auditoria',
+        permission: 'audit_log.read',
         enabled: true,
       });
     });
@@ -66,6 +75,11 @@ describe('NavConfig', () => {
 
     it('matches prefix for sub-paths', () => {
       expect(isActive('/patients', '/patients')).toBe(true);
+    });
+
+    it('keeps access control exact when audit logs are active', () => {
+      expect(isActive('/access', '/access/audit-logs')).toBe(false);
+      expect(isActive('/access/audit-logs', '/access/audit-logs')).toBe(true);
     });
 
     it('does not match unrelated paths', () => {

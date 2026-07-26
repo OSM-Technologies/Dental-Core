@@ -4,6 +4,8 @@ import {
   loginByRole,
   seedLocalSession,
 } from './helpers/auth';
+import { createIntegrationPrismaClient } from '../api/test/helpers/prisma';
+import { USER_IDS } from '../api/prisma/seeds/constants';
 
 const WRONG_PASSWORD = 'WrongPass1';
 const NONEXISTENT_EMAIL = 'noexist@dentalcore.test';
@@ -97,6 +99,73 @@ test.describe('Protected Routes E2E', () => {
     await expect(
       page.getByText('Tu usuario no tiene permisos para abrir esta seccion.'),
     ).toBeVisible();
+  });
+});
+
+test.describe('Audit Logs E2E', () => {
+  test.describe.configure({ mode: 'serial' });
+
+  const prisma = createIntegrationPrismaClient();
+  const resourceType = `PlaywrightAudit-${Date.now()}`;
+  let auditLogId: string;
+
+  test.beforeAll(async () => {
+    const auditLog = await prisma.auditLog.create({
+      data: {
+        userId: USER_IDS.admin,
+        action: 'USER_UPDATED',
+        resourceType,
+        resourceId: 'playwright-user',
+        metadata: {
+          accessToken: 'browser-secret-token',
+          changes: {
+            previousValues: { firstName: 'Admin' },
+            newValues: { firstName: 'Administrador' },
+          },
+        },
+        createdAt: new Date(),
+      },
+    });
+    auditLogId = auditLog.id;
+  });
+
+  test.afterAll(async () => {
+    if (auditLogId) {
+      await prisma.auditLog.deleteMany({ where: { id: auditLogId } });
+    }
+    await prisma.$disconnect();
+  });
+
+  test('auditor filters audit logs and opens sanitized detail', async ({ page }) => {
+    const today = new Date().toISOString().slice(0, 10);
+
+    await loginByRole(page, 'auditor');
+    await page.goto('/access/audit-logs');
+
+    await expect(page.getByRole('heading', { name: 'Auditoria' })).toBeVisible();
+    await page.getByLabel('Entidad').first().fill(resourceType);
+    await page.getByLabel('Desde').first().fill(today);
+    await page.getByLabel('Hasta').first().fill(today);
+
+    await expect(page.getByText(resourceType).first()).toBeVisible({
+      timeout: 10000,
+    });
+    await page.getByRole('button', { name: 'Detalle' }).first().click();
+
+    const dialog = page.locator('[data-slot="dialog-content"]').last();
+    await expect(dialog.getByText('Detalle de auditoria')).toBeVisible();
+    await expect(dialog.getByText('Admin DentalCore')).toBeVisible();
+    await expect(dialog.getByText('Usuario actualizado')).toBeVisible();
+    await expect(dialog.getByRole('cell', { name: 'Administrador' })).toBeVisible();
+    await expect(dialog.getByText('[REDACTED]').first()).toBeVisible();
+    await expect(page.getByText('browser-secret-token')).toHaveCount(0);
+  });
+
+  test('blocks direct audit route without audit permission', async ({ page }) => {
+    await seedLocalSession(page, ['dashboard.read']);
+    await page.goto('/access/audit-logs');
+
+    await expect(page.getByText('Acceso restringido')).toBeVisible();
   });
 });
 

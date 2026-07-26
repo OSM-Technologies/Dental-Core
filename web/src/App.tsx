@@ -18,6 +18,7 @@ import LaboratoryOrderFormPage from './pages/LaboratoryOrderFormPage';
 import LaboratoryOrderDetailPage from './pages/LaboratoryOrderDetailPage';
 import LaboratoriesPage from './pages/LaboratoriesPage';
 import AccessControlPage from './pages/AccessControlPage';
+import AuditLogsPage from './pages/AuditLogsPage';
 import { PermissionRoute, ProtectedRoute } from './components/ProtectedRoute';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AppShell } from './components/navigation/AppShell';
@@ -39,6 +40,7 @@ function App() {
                 <Route path="/treatments" element={<PermissionRoute permission="treatment.read"><TreatmentCatalogPage /></PermissionRoute>} />
                 <Route path="/settings" element={<PermissionRoute permission="clinic_settings.read"><ClinicSettingsPage /></PermissionRoute>} />
                 <Route path="/access" element={<PermissionRoute allPermissions={['role.read', 'permission.read', 'user.read']}><AccessControlPage /></PermissionRoute>} />
+                <Route path="/access/audit-logs" element={<PermissionRoute permission="audit_log.read"><AuditLogsPage /></PermissionRoute>} />
                 <Route path="/patients/:patientId/records" element={<PermissionRoute permission="clinical_record.read"><ClinicalRecordPage /></PermissionRoute>} />
                 <Route path="/patients/:patientId/treatment-plans" element={<PermissionRoute permission="treatment_plan.read"><TreatmentPlanListPage /></PermissionRoute>} />
                 <Route path="/patients/:patientId/treatment-plans/new" element={<PermissionRoute permission="treatment_plan.create"><TreatmentPlanFormPage /></PermissionRoute>} />

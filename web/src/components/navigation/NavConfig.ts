@@ -5,6 +5,7 @@ import {
   FlaskConical,
   LayoutDashboard,
   Package,
+  ScrollText,
   Settings,
   ShieldCheck,
   Stethoscope,
@@ -35,6 +36,7 @@ export const NAVIGATION: NavItem[] = [
   { label: 'Inventario',   path: '/inventory',   icon: Package,         enabled: true,  permission: 'inventory.read' },
   { label: 'Laboratorio',   path: '/lab',         icon: FlaskConical,    enabled: true,  permission: 'laboratory_order.read' },
   { label: 'Accesos',      path: '/access',      icon: ShieldCheck,     enabled: true,  allPermissions: ['role.read', 'permission.read', 'user.read'] },
+  { label: 'Auditoria',    path: '/access/audit-logs', icon: ScrollText, enabled: true,  permission: 'audit_log.read' },
   { label: 'Configuración',path: '/settings',    icon: Settings,        enabled: true,  permission: 'clinic_settings.read' },
 ];
 
@@ -45,6 +47,7 @@ export const FUTURE_NAV: NavItem[] = [
 
 export function isActive(path: string, current: string): boolean {
   if (path === '/dashboard') return current === '/dashboard';
+  if (path === '/access') return current === '/access';
   return current.startsWith(path);
 }
 
