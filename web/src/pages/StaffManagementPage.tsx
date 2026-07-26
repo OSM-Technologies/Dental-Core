@@ -182,7 +182,7 @@ export default function StaffManagementPage() {
   return (
     <div className="min-h-svh bg-background">
       <div className="max-w-3xl mx-auto p-4 md:p-6">
-        <Button variant="link" onClick={() => navigate(-1)} className="mb-4 inline-block px-0">← Back</Button>
+        <Button variant="link" onClick={() => { if (window.history.length > 1) navigate(-1); else navigate('/dashboard'); }} className="mb-4 inline-block px-0">← Back</Button>
         <div className="flex items-center justify-between mb-4">
           <div>
             <h1 className="text-2xl font-heading font-bold text-foreground">Staff Management</h1>

@@ -19,7 +19,7 @@ function SectionHeader({ title, count, open, onToggle, onAdd }: { title: string;
       <div className="flex items-center gap-2">
         {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
         <span className="font-semibold text-sm">{title}</span>
-        <span className="text-xs text-[rgba(29,43,46,0.50)]">({count})</span>
+        <span className="text-xs text-muted-foreground/60">({count})</span>
       </div>
       <Button variant="secondary" className="text-xs h-7 px-2" onClick={(e) => { e.stopPropagation(); onAdd(); }}><Plus size={12} className="mr-1" />Add</Button>
     </button>
@@ -120,13 +120,13 @@ export default function ClinicalRecordPage() {
 
   const toggle = (s: string) => setOpenSections((p) => ({ ...p, [s]: !p[s] }));
 
-  if (!patientId) return <div className="p-6 text-center text-[rgba(29,43,46,0.70)]">No patient ID provided.</div>;
+  if (!patientId) return <div className="p-6 text-center text-muted-foreground">No patient ID provided.</div>;
   if (data.loading) return <div className="p-6 space-y-4 animate-pulse"><div className="h-8 bg-gray-200 rounded w-1/3" /><div className="h-4 bg-gray-200 rounded w-2/3" /></div>;
   if (data.error) return (
-    <div className="p-6"><Card><CardContent className="py-8 text-center"><FileText className="mx-auto h-12 w-12 text-[rgba(29,43,46,0.30)] mb-3" /><p className="text-[rgba(29,43,46,0.70)] mb-3">{data.error}</p><Link to="/patients"><Button>Back to Patients</Button></Link></CardContent></Card></div>
+    <div className="p-6"><Card><CardContent className="py-8 text-center"><FileText className="mx-auto h-12 w-12 text-muted-foreground/30 mb-3" /><p className="text-muted-foreground mb-3">{data.error}</p><Link to="/patients"><Button>Back to Patients</Button></Link></CardContent></Card></div>
   );
   if (!data.summary) return (
-    <div className="p-6"><Card><CardContent className="py-8 text-center"><FileText className="mx-auto h-12 w-12 text-[rgba(29,43,46,0.30)] mb-3" /><p className="text-[rgba(29,43,46,0.70)]">Clinical record not available.</p></CardContent></Card></div>
+    <div className="p-6"><Card><CardContent className="py-8 text-center"><FileText className="mx-auto h-12 w-12 text-muted-foreground/30 mb-3" /><p className="text-muted-foreground">Clinical record not available.</p></CardContent></Card></div>
   );
 
   const { summary, record, historyItems, allergyItems, medicationItems, toothData, diagnosisItems, noteItems, timelineEvents } = data;
@@ -137,7 +137,7 @@ export default function ClinicalRecordPage() {
       {/* Header */}
       <div className="flex items-center gap-3">
         <Link to="/patients"><Button variant="outline" className="h-8 w-8 p-0"><ArrowLeft size={16} /></Button></Link>
-        <div><h1 className="text-xl font-bold font-heading text-[#1D2B2E]">{summary.patientName}</h1><p className="text-xs text-[rgba(29,43,46,0.70)]">ID: #{patientId.slice(0, 8).toUpperCase()}</p></div>
+        <div><h1 className="text-xl font-bold font-heading text-foreground">{summary.patientName}</h1><p className="text-xs text-muted-foreground">ID: #{patientId.slice(0, 8).toUpperCase()}</p></div>
       </div>
 
       {/* Allergy Alert */}
@@ -151,7 +151,7 @@ export default function ClinicalRecordPage() {
       {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <Card><CardContent className="p-4 space-y-2 text-sm">
-          <h3 className="font-semibold text-[rgba(29,43,46,0.70)] text-xs uppercase tracking-wide">Personal Information</h3>
+          <h3 className="font-semibold text-muted-foreground text-xs uppercase tracking-wide">Personal Information</h3>
           <div className="space-y-1">
             {summary.age != null && <p>Age: <span className="font-medium">{summary.age} years</span></p>}
             {summary.gender && <p>Gender: <span className="font-medium">{summary.gender}</span></p>}
@@ -159,23 +159,23 @@ export default function ClinicalRecordPage() {
           </div>
         </CardContent></Card>
         <Card><CardContent className="p-4 space-y-2 text-sm">
-          <h3 className="font-semibold text-[rgba(29,43,46,0.70)] text-xs uppercase tracking-wide">Contact</h3>
+          <h3 className="font-semibold text-muted-foreground text-xs uppercase tracking-wide">Contact</h3>
           <div className="space-y-1">
-            {summary.phone && <p className="flex items-center gap-2"><Phone size={14} className="text-[rgba(29,43,46,0.50)]" />{summary.phone}</p>}
-            {summary.email && <p className="flex items-center gap-2"><Mail size={14} className="text-[rgba(29,43,46,0.50)]" />{summary.email}</p>}
-            {summary.emergencyContact && <p className="text-xs text-[rgba(29,43,46,0.70)]">Emergency: {summary.emergencyContact}</p>}
+            {summary.phone && <p className="flex items-center gap-2"><Phone size={14} className="text-muted-foreground/60" />{summary.phone}</p>}
+            {summary.email && <p className="flex items-center gap-2"><Mail size={14} className="text-muted-foreground/60" />{summary.email}</p>}
+            {summary.emergencyContact && <p className="text-xs text-muted-foreground">Emergency: {summary.emergencyContact}</p>}
           </div>
         </CardContent></Card>
         <Card><CardContent className="p-4 space-y-2 text-sm">
-          <h3 className="font-semibold text-[rgba(29,43,46,0.70)] text-xs uppercase tracking-wide">Appointments</h3>
+          <h3 className="font-semibold text-muted-foreground text-xs uppercase tracking-wide">Appointments</h3>
           <div className="space-y-1">
-            {summary.lastVisit && <p className="flex items-center gap-2"><Clock size={14} className="text-[rgba(29,43,46,0.50)]" />Last visit: {new Date(summary.lastVisit).toLocaleDateString()}</p>}
-            {summary.nextAppointment && <p className="flex items-center gap-2 text-[#4DB6AC] font-medium"><Calendar size={14} />Next: {new Date(summary.nextAppointment).toLocaleDateString()}</p>}
+            {summary.lastVisit && <p className="flex items-center gap-2"><Clock size={14} className="text-muted-foreground/60" />Last visit: {new Date(summary.lastVisit).toLocaleDateString()}</p>}
+            {summary.nextAppointment && <p className="flex items-center gap-2 text-secondary font-medium"><Calendar size={14} />Next: {new Date(summary.nextAppointment).toLocaleDateString()}</p>}
           </div>
         </CardContent></Card>
         <Card><CardContent className="p-4 space-y-2 text-sm">
-          <h3 className="font-semibold text-[rgba(29,43,46,0.70)] text-xs uppercase tracking-wide">Record Status</h3>
-          <span className={`font-semibold px-2 py-0.5 rounded-full text-xs ${summary.recordStatus === 'ACTIVE' ? 'bg-[#E6F5F3] text-[#4DB6AC]' : 'bg-gray-100 text-gray-400'}`}>{summary.recordStatus || 'NONE'}</span>
+          <h3 className="font-semibold text-muted-foreground text-xs uppercase tracking-wide">Record Status</h3>
+          <span className={`font-semibold px-2 py-0.5 rounded-full text-xs ${summary.recordStatus === 'ACTIVE' ? 'bg-secondary/10 text-secondary' : 'bg-muted text-muted-foreground'}`}>{summary.recordStatus || 'NONE'}</span>
         </CardContent></Card>
       </div>
 
@@ -186,13 +186,13 @@ export default function ClinicalRecordPage() {
           {showForm === 'history' && <HistoryForm recordId={recordId} onSave={(d) => data.addHistoryItem(d).then(() => setShowForm(null))} onCancel={() => setShowForm(null)} />}
           {openSections.history && (
             <div className="px-3 pb-3 space-y-2">
-              {historyItems.length === 0 && <p className="text-xs text-[rgba(29,43,46,0.50)]">No medical history recorded.</p>}
+              {historyItems.length === 0 && <p className="text-xs text-muted-foreground/60">No medical history recorded.</p>}
               {historyItems.map((h: MedicalHistoryItem) => (
                 <div key={h.id} className={`flex items-start justify-between p-2 rounded text-sm ${h.isActive ? '' : 'opacity-50'}`}>
                   <div>
                     <p className="font-medium">{h.condition}</p>
-                    {h.description && <p className="text-xs text-[rgba(29,43,46,0.70)]">{h.description}</p>}
-                    {h.diagnosedAt && <p className="text-xs text-[rgba(29,43,46,0.50)]">Diagnosed: {new Date(h.diagnosedAt).toLocaleDateString()}</p>}
+                    {h.description && <p className="text-xs text-muted-foreground">{h.description}</p>}
+                    {h.diagnosedAt && <p className="text-xs text-muted-foreground/60">Diagnosed: {new Date(h.diagnosedAt).toLocaleDateString()}</p>}
                   </div>
                   {h.isActive && <Button variant="outline" className="text-xs h-6 px-2 border-red-200 text-red-500" onClick={() => data.archiveHistoryItem(h.id)}>Archive</Button>}
                 </div>
@@ -209,13 +209,13 @@ export default function ClinicalRecordPage() {
           {showForm === 'allergies' && <AllergyForm recordId={recordId} onSave={(d) => data.addAllergyItem(d).then(() => setShowForm(null))} onCancel={() => setShowForm(null)} />}
           {openSections.allergies && (
             <div className="px-3 pb-3 space-y-2">
-              {allergyItems.length === 0 && <p className="text-xs text-[rgba(29,43,46,0.50)]">No allergies recorded.</p>}
+              {allergyItems.length === 0 && <p className="text-xs text-muted-foreground/60">No allergies recorded.</p>}
               {allergyItems.map((a: AllergyItem) => (
                 <div key={a.id} className={`flex items-start justify-between p-2 rounded text-sm ${a.isActive ? '' : 'opacity-50'}`}>
                   <div className="flex items-center gap-2">
                     <span className={`font-medium ${a.isActive ? severityColor(a.severity) : ''}`}>{a.allergen}</span>
                     <span className="text-xs px-1.5 py-0.5 rounded-full bg-gray-100">{a.severity}</span>
-                    {a.reaction && <span className="text-xs text-[rgba(29,43,46,0.70)]">— {a.reaction}</span>}
+                    {a.reaction && <span className="text-xs text-muted-foreground">— {a.reaction}</span>}
                   </div>
                   {a.isActive && <Button variant="outline" className="text-xs h-6 px-2 border-red-200 text-red-500" onClick={() => data.archiveAllergyItem(a.id)}>Archive</Button>}
                 </div>
@@ -232,17 +232,17 @@ export default function ClinicalRecordPage() {
           {showForm === 'medications' && <MedicationForm recordId={recordId} onSave={(d) => data.addMedicationItem(d).then(() => setShowForm(null))} onCancel={() => setShowForm(null)} />}
           {openSections.medications && (
             <div className="px-3 pb-3 space-y-2">
-              {medicationItems.length === 0 && <p className="text-xs text-[rgba(29,43,46,0.50)]">No medications recorded.</p>}
+              {medicationItems.length === 0 && <p className="text-xs text-muted-foreground/60">No medications recorded.</p>}
               {medicationItems.map((m: MedicationItem) => (
                 <div key={m.id} className={`flex items-start justify-between p-2 rounded text-sm ${m.isActive ? '' : 'opacity-50'}`}>
                   <div>
                     <p className="font-medium">{m.name}{m.dosage ? ` — ${m.dosage}` : ''}</p>
-                    <p className="text-xs text-[rgba(29,43,46,0.70)]">
+                    <p className="text-xs text-muted-foreground">
                       {[m.frequency, m.route].filter(Boolean).join(' · ')}
                       {m.startedAt && ` · Since ${new Date(m.startedAt).toLocaleDateString()}`}
                       {m.endedAt && ` · Until ${new Date(m.endedAt).toLocaleDateString()}`}
                     </p>
-                    {m.notes && <p className="text-xs text-[rgba(29,43,46,0.50)]">{m.notes}</p>}
+                    {m.notes && <p className="text-xs text-muted-foreground/60">{m.notes}</p>}
                   </div>
                   <div className="flex gap-1">
                     {m.isActive && !m.endedAt && <Button variant="outline" className="text-xs h-6 px-2" onClick={() => data.endMedicationItem(m.id)}>End</Button>}
@@ -294,12 +294,12 @@ export default function ClinicalRecordPage() {
           )}
           {openSections.diagnoses && (
             <div className="px-3 pb-3 space-y-2">
-              {diagnosisItems.length === 0 && <p className="text-xs text-[rgba(29,43,46,0.50)]">No diagnoses recorded.</p>}
+              {diagnosisItems.length === 0 && <p className="text-xs text-muted-foreground/60">No diagnoses recorded.</p>}
               {diagnosisItems.map((d: any) => (
                 <div key={d.id} className={`flex items-start justify-between p-2 rounded text-sm ${d.isActive ? '' : 'opacity-50'}`}>
                   <div>
                     <p className="font-medium">{d.title}{d.toothNumber ? ` (#${d.toothNumber})` : ''}</p>
-                    {d.description && <p className="text-xs text-[rgba(29,43,46,0.70)]">{d.description}</p>}
+                    {d.description && <p className="text-xs text-muted-foreground">{d.description}</p>}
                   </div>
                   {d.isActive && <Button variant="outline" className="text-xs h-6 px-2 border-red-200 text-red-500" onClick={() => data.archiveDiagnosisItem(d.id)}>Archive</Button>}
                 </div>
@@ -315,13 +315,13 @@ export default function ClinicalRecordPage() {
           <div className="flex items-center gap-2">
             {openSections.timeline || false ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
             <span className="font-semibold text-sm">Clinical Timeline</span>
-            <span className="text-xs text-[rgba(29,43,46,0.50)]">({timelineEvents.length})</span>
+            <span className="text-xs text-muted-foreground/60">({timelineEvents.length})</span>
           </div>
-          <span className="text-xs text-[rgba(29,43,46,0.40)] italic">auto-generated</span>
+          <span className="text-xs text-muted-foreground/40 italic">auto-generated</span>
         </button>
         {(openSections.timeline || false) && (
           <div className="px-3 pb-3 space-y-0">
-            {timelineEvents.length === 0 && <p className="text-xs text-[rgba(29,43,46,0.50)] py-2">No events recorded.</p>}
+            {timelineEvents.length === 0 && <p className="text-xs text-muted-foreground/60 py-2">No events recorded.</p>}
             {timelineEvents.map((e: any, i: number) => (
               <div key={e.id} className="flex gap-3 py-2">
                 <div className="flex flex-col items-center">
@@ -331,11 +331,11 @@ export default function ClinicalRecordPage() {
                 <div className="flex-1 min-w-0 pb-1">
                   <div className="flex items-center gap-2">
                     <span className="text-xs px-1.5 py-0.5 rounded-full bg-gray-100 font-medium">{e.eventType}</span>
-                    <span className="text-xs text-[rgba(29,43,46,0.50)]">{new Date(e.date).toLocaleDateString()}</span>
+                    <span className="text-xs text-muted-foreground/60">{new Date(e.date).toLocaleDateString()}</span>
                   </div>
                   <p className="text-sm font-medium mt-0.5">{e.title}</p>
-                  {e.summary && <p className="text-xs text-[rgba(29,43,46,0.70)] truncate">{e.summary}</p>}
-                  {e.authorName && <p className="text-xs text-[rgba(29,43,46,0.40)]">{e.authorName}</p>}
+                  {e.summary && <p className="text-xs text-muted-foreground truncate">{e.summary}</p>}
+                  {e.authorName && <p className="text-xs text-muted-foreground/40">{e.authorName}</p>}
                 </div>
               </div>
             ))}
@@ -352,7 +352,7 @@ export default function ClinicalRecordPage() {
           )}
           {(openSections.notes || false) && (
             <div className="px-3 pb-3 space-y-2">
-              {noteItems.length === 0 && <p className="text-xs text-[rgba(29,43,46,0.50)]">No clinical notes.</p>}
+              {noteItems.length === 0 && <p className="text-xs text-muted-foreground/60">No clinical notes.</p>}
               {noteItems.map((n: any) => (
                 <div key={n.id} className={`p-2 rounded text-sm ${n.status === 'ARCHIVED' ? 'opacity-50' : ''} ${n.status === 'DRAFT' ? 'border-l-2 border-amber-400 pl-3' : ''}`}>
                   <div className="flex items-center justify-between">
@@ -364,7 +364,7 @@ export default function ClinicalRecordPage() {
                     </div>
                   </div>
                   {(n.subjective || n.objective || n.assessment || n.plan || n.generalNote) && (
-                    <div className="mt-1 space-y-1 text-xs text-[rgba(29,43,46,0.70)]">
+                    <div className="mt-1 space-y-1 text-xs text-muted-foreground">
                       {n.subjective && <p><strong>S:</strong> {n.subjective.slice(0, 120)}</p>}
                       {n.objective && <p><strong>O:</strong> {n.objective.slice(0, 120)}</p>}
                       {n.assessment && <p><strong>A:</strong> {n.assessment.slice(0, 120)}</p>}
@@ -372,7 +372,7 @@ export default function ClinicalRecordPage() {
                       {n.generalNote && <p>{n.generalNote.slice(0, 120)}</p>}
                     </div>
                   )}
-                  {n.amendedAt && <p className="text-xs text-[rgba(29,43,46,0.40)] mt-1">Amended: {new Date(n.amendedAt).toLocaleString()}{n.amendmentReason ? ` — ${n.amendmentReason}` : ''}</p>}
+                  {n.amendedAt && <p className="text-xs text-muted-foreground/40 mt-1">Amended: {new Date(n.amendedAt).toLocaleString()}{n.amendmentReason ? ` — ${n.amendmentReason}` : ''}</p>}
                 </div>
               ))}
             </div>
@@ -382,7 +382,7 @@ export default function ClinicalRecordPage() {
 
       {/* General Notes */}
       {record?.generalNotes && (
-        <Card><CardContent className="p-4"><h3 className="font-semibold text-[rgba(29,43,46,0.70)] text-xs uppercase tracking-wide mb-2">Clinical Notes</h3><p className="text-sm whitespace-pre-wrap">{record.generalNotes}</p></CardContent></Card>
+        <Card><CardContent className="p-4"><h3 className="font-semibold text-muted-foreground text-xs uppercase tracking-wide mb-2">Clinical Notes</h3><p className="text-sm whitespace-pre-wrap">{record.generalNotes}</p></CardContent></Card>
       )}
     </div>
   );
