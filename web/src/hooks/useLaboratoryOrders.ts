@@ -221,7 +221,6 @@ const CANCEL_ORDER = gql`mutation CancelLaboratoryOrder($id: String!, $input: Ca
 export function useLaboratoryOrders(filter?: LaboratoryOrderFilter, skip = 0, take = 20) {
   const { data, loading, error, refetch } = useQuery<LaboratoryOrdersQueryData>(ORDERS_QUERY, {
     variables: { filter: filter || {}, skip, take },
-    notifyOnNetworkStatusChange: true,
   });
   const [requestMut] = useMutation(REQUEST_ORDER);
   const [sentMut] = useMutation(SENT_ORDER);

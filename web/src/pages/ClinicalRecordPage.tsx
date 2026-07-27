@@ -17,14 +17,20 @@ import { AlertTriangle, Phone, Mail, Calendar, Clock, ArrowLeft, FileText, Plus,
 function severityColor(s: string) { return s === 'SEVERE' ? 'text-red-600' : s === 'MODERATE' ? 'text-amber-600' : 'text-gray-500'; }
 function SectionHeader({ title, count, open, onToggle, onAdd }: { title: string; count: number; open: boolean; onToggle: () => void; onAdd: () => void }) {
   return (
-    <button onClick={onToggle} className="flex items-center justify-between w-full p-3 text-left hover:bg-gray-50 rounded transition-colors">
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onToggle}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle(); } }}
+      className="flex items-center justify-between w-full p-3 text-left hover:bg-gray-50 rounded transition-colors cursor-pointer"
+    >
       <div className="flex items-center gap-2">
         {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
         <span className="font-semibold text-sm">{title}</span>
         <span className="text-xs text-muted-foreground/60">({count})</span>
       </div>
-      <Button variant="secondary" className="text-xs h-7 px-2" onClick={(e) => { e.stopPropagation(); onAdd(); }}><Plus size={12} className="mr-1" />Add</Button>
-    </button>
+      <Button variant="secondary" type="button" className="text-xs h-7 px-2" onClick={(e) => { e.stopPropagation(); onAdd(); }}><Plus size={12} className="mr-1" />Add</Button>
+    </div>
   );
 }
 
@@ -127,11 +133,10 @@ export default function ClinicalRecordPage() {
   const toggle = (s: string) => setOpenSections((p) => ({ ...p, [s]: !p[s] }));
 
   if (!patientId) return <div className="p-6 text-center text-muted-foreground">No patient ID provided.</div>;
-  if (data.loading) return <div className="p-6 space-y-4 animate-pulse"><div className="h-8 bg-gray-200 rounded w-1/3" /><div className="h-4 bg-gray-200 rounded w-2/3" /></div>;
   if (data.error) return (
     <div className="p-6"><Card><CardContent className="py-8 text-center"><FileText className="mx-auto h-12 w-12 text-muted-foreground/30 mb-3" /><p className="text-muted-foreground mb-3">{data.error}</p><Link to="/patients"><Button>Back to Patients</Button></Link></CardContent></Card></div>
   );
-  if (!data.summary) return (
+  if (!data.loading && !data.summary) return (
     <div className="p-6"><Card><CardContent className="py-8 text-center"><FileText className="mx-auto h-12 w-12 text-muted-foreground/30 mb-3" /><p className="text-muted-foreground">Clinical record not available.</p></CardContent></Card></div>
   );
 
@@ -143,13 +148,19 @@ export default function ClinicalRecordPage() {
       {/* Header */}
       <div className="flex items-center gap-3">
         <Link to="/patients"><Button variant="outline" className="h-8 w-8 p-0"><ArrowLeft size={16} /></Button></Link>
-        <div><h1 className="text-xl font-bold font-heading text-foreground">{summary.patientName}</h1><p className="text-xs text-muted-foreground">ID: #{patientId.slice(0, 8).toUpperCase()}</p></div>
+        {data.loading ? (
+          <div className="animate-pulse space-y-1"><div className="h-6 bg-gray-200 rounded w-32" /><div className="h-3 bg-gray-200 rounded w-20" /></div>
+        ) : summary ? (
+          <div><h1 className="text-xl font-bold font-heading text-foreground">{summary.patientName}</h1><p className="text-xs text-muted-foreground">ID: #{patientId.slice(0, 8).toUpperCase()}</p></div>
+        ) : null}
         <Link to={`/lab?patientId=${patientId}`} className="ml-auto">
           <Button variant="secondary" className="h-8 text-xs">Órdenes lab</Button>
         </Link>
       </div>
 
-      {/* Allergy Alert */}
+      {summary && (<>
+
+        {/* Allergy Alert */}
       {allergyItems.filter((a: AllergyItem) => a.severity === 'SEVERE' && a.isActive).length > 0 && (
         <div className="flex items-start gap-3 p-3 rounded border border-red-200 bg-red-50 text-red-800 text-sm">
           <AlertTriangle size={20} className="shrink-0 mt-0.5" />
@@ -267,7 +278,7 @@ export default function ClinicalRecordPage() {
       {/* Odontogram Section */}
       {recordId && (
         <Card>
-          <button onClick={() => toggle('odontogram')} className="flex items-center justify-between w-full p-3 text-left hover:bg-gray-50 rounded transition-colors">
+          <button type="button" onClick={() => toggle('odontogram')} className="flex items-center justify-between w-full p-3 text-left hover:bg-gray-50 rounded transition-colors">
             <div className="flex items-center gap-2">
               {openSections.odontogram ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
               <span className="font-semibold text-sm">Odontogram</span>
@@ -326,7 +337,7 @@ export default function ClinicalRecordPage() {
 
       {/* Timeline Section */}
       <Card>
-        <button onClick={() => toggle('timeline')} className="flex items-center justify-between w-full p-3 text-left hover:bg-gray-50 rounded transition-colors">
+        <button type="button" onClick={() => toggle('timeline')} className="flex items-center justify-between w-full p-3 text-left hover:bg-gray-50 rounded transition-colors">
           <div className="flex items-center gap-2">
             {openSections.timeline || false ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
             <span className="font-semibold text-sm">Clinical Timeline</span>
@@ -399,6 +410,8 @@ export default function ClinicalRecordPage() {
       {record?.generalNotes && (
         <Card><CardContent className="p-4"><h3 className="font-semibold text-muted-foreground text-xs uppercase tracking-wide mb-2">Clinical Notes</h3><p className="text-sm whitespace-pre-wrap">{record.generalNotes}</p></CardContent></Card>
       )}
+
+      </>)}
     </div>
   );
 }

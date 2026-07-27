@@ -37,26 +37,11 @@ export default function ClinicSettingsPage() {
   const [hours, setHours] = useState<BusinessHour[]>([]);
   const [showDeactivateDialog, setShowDeactivateDialog] = useState(false);
 
-  if (loading) {
-    return (
-      <div className="min-h-svh bg-background p-4 md:p-6">
-        <div className="max-w-6xl mx-auto space-y-4">
-          <Skeleton className="h-8 w-48" />
-          <Skeleton className="h-4 w-96" />
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-64 rounded-2xl" />)}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (error) return <div className="flex items-center justify-center min-h-svh text-destructive">Error loading settings</div>;
-  if (!settings) return <div className="flex items-center justify-center min-h-svh text-muted-foreground">No clinic configured</div>;
-
   const clinic = settings;
+  const hasData = !!clinic;
 
   const initProfile = () => {
+    if (!clinic) return;
     setProfile({ name: clinic.name, address: clinic.address || '', city: clinic.city || '', state: clinic.state || '', zipCode: clinic.zipCode || '', phone: clinic.phone || '', email: clinic.email || '', website: clinic.website || '' });
     setEditingProfile(true);
   };
@@ -64,7 +49,7 @@ export default function ClinicSettingsPage() {
   const handleProfileChange = (field: string, value: string) => setProfile((p) => ({ ...p, [field]: value }));
   const handleProfileSave = () => { updateClinic(profile); setEditingProfile(false); };
 
-  const initHours = () => { setHours(clinic.businessHours.map((h) => ({ ...h }))); setEditingHours(true); };
+  const initHours = () => { if (!clinic) return; setHours(clinic.businessHours.map((h) => ({ ...h }))); setEditingHours(true); };
   const handleHoursChange = (idx: number, field: string, value: string | boolean) => {
     setHours((h) => h.map((item, i) => i === idx ? { ...item, [field]: value } : item));
   };
@@ -83,44 +68,52 @@ export default function ClinicSettingsPage() {
         <h1 className="text-2xl font-heading font-bold text-foreground mb-1">Clinic Settings</h1>
         <p className="text-sm text-muted-foreground mb-6">Manage your practice information, staff members, and system preferences.</p>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          <div className="space-y-4">
-            <AdminProfileCard
-              {...clinic}
-              editing={editingProfile}
-              onChange={handleProfileChange}
-              onSave={handleProfileSave}
-              loading={saving}
-            />
-            {!editingProfile && (
-              <Button variant="link" onClick={initProfile} className="w-full">Edit Profile</Button>
-            )}
-          </div>
+        {error && !hasData && <div className="flex items-center justify-center py-16 text-destructive">Error loading settings</div>}
 
-          <div className="space-y-4">
-            <BusinessHoursCard
-              hours={editingHours ? hours : clinic.businessHours}
-              editing={editingHours}
-              onChange={handleHoursChange}
-              onSave={handleHoursSave}
-              loading={savingHours}
-            />
-            {!editingHours && (
-              <Button variant="link" onClick={initHours} className="w-full">Modify Schedule</Button>
-            )}
-            <StaffManagementCard staff={clinic.staffMembers} />
+        {loading && !hasData ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-64 rounded-2xl" />)}
           </div>
-
-          <div className="space-y-4">
-            <AppPreferencesCard
-              smsEnabled={clinic.smsEnabled}
-              autoSyncEnabled={clinic.autoSyncEnabled}
-              theme={clinic.theme}
-              onToggle={handlePrefToggle}
-            />
-            <DeactivateClinicCard onDeactivate={() => setShowDeactivateDialog(true)} />
+        ) : !hasData && !loading ? (
+          <div className="flex items-center justify-center py-16 text-muted-foreground">No clinic configured</div>
+        ) : clinic ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="space-y-4">
+              <AdminProfileCard
+                {...clinic}
+                editing={editingProfile}
+                onChange={handleProfileChange}
+                onSave={handleProfileSave}
+                loading={saving}
+              />
+              {!editingProfile && (
+                <Button variant="link" onClick={initProfile} className="w-full">Edit Profile</Button>
+              )}
+            </div>
+            <div className="space-y-4">
+              <BusinessHoursCard
+                hours={editingHours ? hours : clinic.businessHours}
+                editing={editingHours}
+                onChange={handleHoursChange}
+                onSave={handleHoursSave}
+                loading={savingHours}
+              />
+              {!editingHours && (
+                <Button variant="link" onClick={initHours} className="w-full">Modify Schedule</Button>
+              )}
+              <StaffManagementCard staff={clinic.staffMembers} />
+            </div>
+            <div className="space-y-4">
+              <AppPreferencesCard
+                smsEnabled={clinic.smsEnabled}
+                autoSyncEnabled={clinic.autoSyncEnabled}
+                theme={clinic.theme}
+                onToggle={handlePrefToggle}
+              />
+              <DeactivateClinicCard onDeactivate={() => setShowDeactivateDialog(true)} />
+            </div>
           </div>
-        </div>
+        ) : null}
       </div>
 
       <Dialog open={showDeactivateDialog} onOpenChange={(o) => { if (!o) setShowDeactivateDialog(false); }}>

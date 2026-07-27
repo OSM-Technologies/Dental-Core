@@ -211,8 +211,8 @@ export default function DashboardPage() {
           <Card>
             <CardContent className="p-4">
               <h3 className="font-heading font-bold text-foreground mb-3">Most Used Treatments</h3>
-              {dashboard.mostUsedTreatments.map((t, i) => (
-                <div key={i} className="flex justify-between items-center py-2 border-b border-border last:border-0">
+              {dashboard.mostUsedTreatments.map((t) => (
+                <div key={t.treatmentName} className="flex justify-between items-center py-2 border-b border-border last:border-0">
                   <div>
                     <div className="text-sm font-medium">{t.treatmentName}</div>
                     <div className="text-xs text-muted-foreground">{t.count} appts</div>

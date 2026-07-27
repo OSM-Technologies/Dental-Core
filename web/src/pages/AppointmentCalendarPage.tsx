@@ -607,7 +607,7 @@ export default function AppointmentCalendarPage() {
         </div>
       </div>
       <AppointmentForm
-        key={`${showForm ? 'open' : 'closed'}-${editAppointment?.id || 'new'}-${staffFilter || 'all'}`}
+        key={editAppointment?.id || 'new'}
         open={showForm}
         onClose={() => { setShowForm(false); setEditAppointment(undefined); }}
         onSave={(data, id) => { if (id) { update(id, data); } else { create(data); } }}

@@ -204,7 +204,7 @@ export default function StaffManagementPage() {
                   onDeactivate={() => handleDeactivateClick(m)}
                 />
               ))}
-              {staff.length === 0 && <EmptyState message="No staff members found" />}
+              {!loading && staff.length === 0 && <EmptyState message="No staff members found" />}
             </>
           )}
         </div>

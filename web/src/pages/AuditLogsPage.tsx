@@ -580,7 +580,7 @@ export default function AuditLogsPage() {
             </Alert>
           )}
 
-          {!loading && !error && logs.length === 0 && (
+          {!error && logs.length === 0 && (
             <div className="flex flex-col items-center gap-3 py-12 text-center">
               <FileSearch className="size-10 text-muted-foreground" />
               <p className="text-muted-foreground">
@@ -597,7 +597,7 @@ export default function AuditLogsPage() {
             </div>
           )}
 
-          {!loading && !error && logs.length > 0 && (
+          {!error && logs.length > 0 && (
             <>
               <AuditLogTable logs={logs} onOpen={setSelectedLogId} />
               <AuditLogCards logs={logs} onOpen={setSelectedLogId} />

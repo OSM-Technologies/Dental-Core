@@ -39,10 +39,11 @@ export const NAVIGATION: NavItem[] = [
 ];
 
 export function isActive(path: string, current: string): boolean {
-  if (path === '/dashboard') return current === '/dashboard';
-  if (path === '/access') return current === '/access';
-  if (path === '/patients') return current.startsWith('/patients');
-  return current.startsWith(path);
+  const match = NAVIGATION
+    .map((n) => n.path)
+    .filter((p) => current === p || current.startsWith(p + '/'))
+    .sort((a, b) => b.length - a.length)[0];
+  return match === path;
 }
 
 export function canViewNavItem(item: NavItem): boolean {

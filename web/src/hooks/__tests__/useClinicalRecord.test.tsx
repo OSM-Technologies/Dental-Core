@@ -1,37 +1,73 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 
-vi.mock('@apollo/client', async () => {
-  const actual = await vi.importActual('@apollo/client');
-  return { ...actual, gql: actual.gql };
-});
-vi.mock('@apollo/client/react', () => ({
-  useQuery: vi.fn(),
-  useMutation: vi.fn(),
+const mockSummary = vi.fn();
+const mockHistory = vi.fn();
+const mockAllergies = vi.fn();
+const mockMedications = vi.fn();
+const mockOdontogram = vi.fn();
+const mockDiagnoses = vi.fn();
+const mockNotes = vi.fn();
+const mockTimeline = vi.fn();
+
+vi.mock('../clinical-record/useClinicalSummary', () => ({
+  useClinicalSummary: (patientId: string) => mockSummary(patientId),
+}));
+vi.mock('../clinical-record/useMedicalHistory', () => ({
+  useMedicalHistory: (id?: string) => mockHistory(id),
+}));
+vi.mock('../clinical-record/useAllergies', () => ({
+  useAllergies: (id?: string) => mockAllergies(id),
+}));
+vi.mock('../clinical-record/useMedications', () => ({
+  useMedications: (id?: string) => mockMedications(id),
+}));
+vi.mock('../clinical-record/useOdontogram', () => ({
+  useOdontogram: (id?: string) => mockOdontogram(id),
+}));
+vi.mock('../clinical-record/useDiagnoses', () => ({
+  useDiagnoses: (id?: string) => mockDiagnoses(id),
+}));
+vi.mock('../clinical-record/useClinicalNotes', () => ({
+  useClinicalNotes: (id?: string) => mockNotes(id),
+}));
+vi.mock('../clinical-record/useTimeline', () => ({
+  useTimeline: (patientId: string) => mockTimeline(patientId),
 }));
 
-import { useQuery, useMutation } from '@apollo/client/react';
-
-const mockQuery = useQuery as any;
-const mockMutation = useMutation as any;
-
-function mockQueryReturn(data: any) {
-  mockQuery.mockReturnValue({ data, loading: false, error: undefined, refetch: vi.fn() });
+function defaultSubHook() {
+  return { items: [], loading: false, error: null, refetch: vi.fn() };
 }
 
-function mockMutationReturn() {
-  const mutate = vi.fn(() => Promise.resolve({ data: {} }));
-  mockMutation.mockReturnValue([mutate, { loading: false }]);
+function defaultToothHook() {
+  return { teeth: [], loading: false, error: null, refetch: vi.fn() };
+}
+
+function defaultTimelineHook() {
+  return { events: [], loading: false, error: null, refetch: vi.fn() };
 }
 
 describe('useClinicalRecord', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockMutationReturn();
+    mockSummary.mockReturnValue({
+      summary: null,
+      record: null,
+      loading: false,
+      error: null,
+      create: vi.fn(),
+      refetch: vi.fn(),
+    });
+    mockHistory.mockReturnValue(defaultSubHook());
+    mockAllergies.mockReturnValue(defaultSubHook());
+    mockMedications.mockReturnValue(defaultSubHook());
+    mockOdontogram.mockReturnValue(defaultToothHook());
+    mockDiagnoses.mockReturnValue(defaultSubHook());
+    mockNotes.mockReturnValue(defaultSubHook());
+    mockTimeline.mockReturnValue(defaultTimelineHook());
   });
 
   it('returns null summary and record when data is empty', async () => {
-    mockQueryReturn({});
     const { useClinicalRecord } = await import('../useClinicalRecord');
     const { result } = renderHook(() => useClinicalRecord('p1'));
     expect(result.current.summary).toBeNull();
@@ -39,9 +75,13 @@ describe('useClinicalRecord', () => {
   });
 
   it('returns patient summary data', async () => {
-    mockQueryReturn({
-      patientClinicalSummary: { patientId: 'p1', patientName: 'Elena', age: 30, gender: 'Female' },
-      clinicalRecordByPatientId: null,
+    mockSummary.mockReturnValue({
+      summary: { patientId: 'p1', patientName: 'Elena', age: 30, gender: 'Female' },
+      record: null,
+      loading: false,
+      error: null,
+      create: vi.fn(),
+      refetch: vi.fn(),
     });
     const { useClinicalRecord } = await import('../useClinicalRecord');
     const { result } = renderHook(() => useClinicalRecord('p1'));
@@ -50,9 +90,13 @@ describe('useClinicalRecord', () => {
   });
 
   it('returns clinical record data', async () => {
-    mockQueryReturn({
-      patientClinicalSummary: null,
-      clinicalRecordByPatientId: { id: 'cr1', patientId: 'p1', status: 'ACTIVE' },
+    mockSummary.mockReturnValue({
+      summary: null,
+      record: { id: 'cr1', patientId: 'p1', status: 'ACTIVE' },
+      loading: false,
+      error: null,
+      create: vi.fn(),
+      refetch: vi.fn(),
     });
     const { useClinicalRecord } = await import('../useClinicalRecord');
     const { result } = renderHook(() => useClinicalRecord('p1'));
@@ -61,7 +105,6 @@ describe('useClinicalRecord', () => {
   });
 
   it('returns empty arrays for lists when no data', async () => {
-    mockQueryReturn({});
     const { useClinicalRecord } = await import('../useClinicalRecord');
     const { result } = renderHook(() => useClinicalRecord('p1'));
     expect(result.current.historyItems).toEqual([]);
@@ -74,9 +117,40 @@ describe('useClinicalRecord', () => {
   });
 
   it('exposes error from summary query', async () => {
-    mockQuery.mockReturnValue({ data: null, loading: false, error: { message: 'Network error' }, refetch: vi.fn() });
+    mockSummary.mockReturnValue({
+      summary: null,
+      record: null,
+      loading: false,
+      error: 'Network error',
+      create: vi.fn(),
+      refetch: vi.fn(),
+    });
     const { useClinicalRecord } = await import('../useClinicalRecord');
     const { result } = renderHook(() => useClinicalRecord('p1'));
     expect(result.current.error).toBe('Network error');
+  });
+
+  it('exposes individual loading states', async () => {
+    mockHistory.mockReturnValue({ items: [], loading: true, error: null, refetch: vi.fn() });
+    mockAllergies.mockReturnValue({ items: [], loading: false, error: 'Allergy error', refetch: vi.fn() });
+    const { useClinicalRecord } = await import('../useClinicalRecord');
+    const { result } = renderHook(() => useClinicalRecord('p1'));
+    expect(result.current.historyLoading).toBe(true);
+    expect(result.current.allergiesError).toBe('Allergy error');
+  });
+
+  it('passes clinicalRecordId to dependent hooks', async () => {
+    mockSummary.mockReturnValue({
+      summary: { patientId: 'p1', patientName: 'Elena' },
+      record: { id: 'cr99', patientId: 'p1', status: 'ACTIVE' },
+      loading: false,
+      error: null,
+      create: vi.fn(),
+      refetch: vi.fn(),
+    });
+    const { useClinicalRecord } = await import('../useClinicalRecord');
+    const { result } = renderHook(() => useClinicalRecord('p1'));
+    expect(result.current.clinicalRecordId).toBe('cr99');
+    expect(mockHistory).toHaveBeenCalledWith('cr99');
   });
 });

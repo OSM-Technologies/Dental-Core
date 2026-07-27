@@ -1,4 +1,4 @@
-import { NavLink, useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { NAVIGATION, canViewNavItem, isActive } from './NavConfig';
 import { UserMenu } from './UserMenu';
 import { PanelLeftOpen, PanelLeftClose } from 'lucide-react';
@@ -8,17 +8,19 @@ interface SidebarProps { collapsed: boolean; onToggle: () => void; }
 
 function NavItem({ item, collapsed }: { item: typeof NAVIGATION[0]; collapsed: boolean }) {
   const location = useLocation();
+  const active = isActive(item.path, location.pathname);
   const link = (
-    <NavLink to={item.path} aria-label={collapsed ? item.label : undefined}
-      className={({ isActive: active }) =>
-        `flex items-center gap-3 mx-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-          active || isActive(item.path, location.pathname)
-            ? 'bg-muted text-secondary'
-            : 'text-muted-foreground hover:bg-muted/50'
-        }`}>
+    <Link to={item.path}
+      aria-label={collapsed ? item.label : undefined}
+      aria-current={active ? 'page' : undefined}
+      className={`flex items-center gap-3 mx-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+        active
+          ? 'bg-muted text-secondary'
+          : 'text-muted-foreground hover:bg-muted/50'
+      }`}>
       <item.icon size={20} />
       {!collapsed && <span>{item.label}</span>}
-    </NavLink>
+    </Link>
   );
 
   if (collapsed) {

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useInventory } from '@/hooks/useInventory';
-import type { InventoryItem, InventoryMovement } from '@/hooks/useInventory';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,11 +23,22 @@ export default function InventoryPage() {
   const [showForm, setShowForm] = useState<string | null>(null);
   const [form, setForm] = useState({ itemId: '', quantity: 1, reason: '', batchId: '' });
 
-  const { items, summary, lowStockItems, expiringBatches, recentMovements, loading, error, stockIn, consume, adjust } = useInventory(search ? { search } : undefined);
+  const {
+    items, summary, lowStockItems, expiringBatches, recentMovements,
+    itemsLoading, summaryLoading, lowStockLoading, expiringLoading, movementsLoading,
+    error, stockIn, consume, adjust,
+  } = useInventory(search ? { search } : undefined);
   const canCreateMovement = hasPermission('inventory.movement.create');
   const canAdjustMovement = hasPermission('inventory.movement.adjust');
 
-  if (loading && items.length === 0) return <div className="p-6 animate-pulse space-y-3"><div className="h-8 bg-gray-200 rounded w-1/4" /><div className="grid grid-cols-2 md:grid-cols-4 gap-3">{[1,2,3,4].map(i=><div key={i} className="h-20 bg-gray-100 rounded" />)}</div></div>;
+  if (itemsLoading && items.length === 0) return (
+    <div className="p-6 animate-pulse space-y-3">
+      <div className="h-8 bg-gray-200 rounded w-1/4" />
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        {[1,2,3,4].map(i => <div key={i} className="h-20 bg-gray-100 rounded" />)}
+      </div>
+    </div>
+  );
   if (error) return <div className="p-6"><Card><CardContent className="py-8 text-center"><Package className="mx-auto h-12 w-12 text-gray-300 mb-3" /><p className="text-gray-500">{error}</p></CardContent></Card></div>;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -45,23 +55,20 @@ export default function InventoryPage() {
     <div className="p-4 md:p-6 max-w-6xl mx-auto space-y-4">
       <h1 className="text-xl font-bold font-heading">Inventory</h1>
 
-      {/* Summary cards */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        <Card><CardContent className="p-3 text-center"><p className="text-2xl font-bold">{summary?.totalItems || 0}</p><p className="text-xs text-gray-500">Items</p></CardContent></Card>
-        <Card className="border-amber-200"><CardContent className="p-3 text-center"><p className="text-2xl font-bold text-amber-600">{summary?.lowStockCount || 0}</p><p className="text-xs text-gray-500">Low stock</p></CardContent></Card>
-        <Card className="border-red-200"><CardContent className="p-3 text-center"><p className="text-2xl font-bold text-red-600">{summary?.outOfStockCount || 0}</p><p className="text-xs text-gray-500">Out of stock</p></CardContent></Card>
-        <Card><CardContent className="p-3 text-center"><p className="text-2xl font-bold text-blue-600">{summary?.expiringSoonCount || 0}</p><p className="text-xs text-gray-500">Expiring soon</p></CardContent></Card>
-        <Card><CardContent className="p-3 text-center"><p className="text-2xl font-bold text-red-500">{summary?.expiredCount || 0}</p><p className="text-xs text-gray-500">Expired</p></CardContent></Card>
+        <Card><CardContent className="p-3 text-center">{summaryLoading ? <div className="animate-pulse h-6 bg-gray-200 rounded mx-auto w-12" /> : <p className="text-2xl font-bold">{summary?.totalItems ?? 0}</p>}<p className="text-xs text-gray-500">Items</p></CardContent></Card>
+        <Card className="border-amber-200"><CardContent className="p-3 text-center">{summaryLoading ? <div className="animate-pulse h-6 bg-gray-200 rounded mx-auto w-12" /> : <p className="text-2xl font-bold text-amber-600">{summary?.lowStockCount ?? 0}</p>}<p className="text-xs text-gray-500">Low stock</p></CardContent></Card>
+        <Card className="border-red-200"><CardContent className="p-3 text-center">{summaryLoading ? <div className="animate-pulse h-6 bg-gray-200 rounded mx-auto w-12" /> : <p className="text-2xl font-bold text-red-600">{summary?.outOfStockCount ?? 0}</p>}<p className="text-xs text-gray-500">Out of stock</p></CardContent></Card>
+        <Card><CardContent className="p-3 text-center">{summaryLoading ? <div className="animate-pulse h-6 bg-gray-200 rounded mx-auto w-12" /> : <p className="text-2xl font-bold text-blue-600">{summary?.expiringSoonCount ?? 0}</p>}<p className="text-xs text-gray-500">Expiring soon</p></CardContent></Card>
+        <Card><CardContent className="p-3 text-center">{summaryLoading ? <div className="animate-pulse h-6 bg-gray-200 rounded mx-auto w-12" /> : <p className="text-2xl font-bold text-red-500">{summary?.expiredCount ?? 0}</p>}<p className="text-xs text-gray-500">Expired</p></CardContent></Card>
       </div>
 
-      {/* Quick actions */}
       <div className="flex gap-2 flex-wrap">
         {canCreateMovement && <Button variant="secondary" className="text-xs" onClick={() => setShowForm('in')}><ArrowDown size={14} className="mr-1" />Stock In</Button>}
         {canCreateMovement && <Button variant="secondary" className="text-xs" onClick={() => setShowForm('out')}><ArrowUp size={14} className="mr-1" />Consume</Button>}
         {canAdjustMovement && <Button variant="outline" className="text-xs" onClick={() => setShowForm('adj')}><Wrench size={14} className="mr-1" />Adjust</Button>}
       </div>
 
-      {/* Form modal */}
       {showForm && (
         <Card className="border-[#4FC3F7]"><CardContent className="p-4">
           <form onSubmit={handleSubmit} className="space-y-3">
@@ -76,10 +83,15 @@ export default function InventoryPage() {
         </CardContent></Card>
       )}
 
-      {/* Alerts */}
+      {lowStockLoading && lowStockItems.length === 0 && expiringLoading && expiringBatches.length === 0 && (
+        <div className="animate-pulse space-y-2">
+          <div className="h-10 bg-gray-100 rounded" />
+        </div>
+      )}
+
       {(lowStockItems.length > 0 || expiringBatches.length > 0) && (
         <div className="space-y-2">
-          {lowStockItems.slice(0, 3).map((i: InventoryItem) => (
+          {lowStockItems.slice(0, 3).map((i) => (
             <div key={i.id} className="flex items-center gap-2 p-2 rounded bg-amber-50 border border-amber-200 text-sm">
               <AlertTriangle size={14} className="text-amber-600 shrink-0" />
               <span className="font-medium">{i.name}</span>
@@ -96,14 +108,12 @@ export default function InventoryPage() {
         </div>
       )}
 
-      {/* Search */}
       <div className="relative"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" /><Input placeholder="Search items..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9 h-9" /></div>
 
-      {/* Items directory */}
       <div className="space-y-2">
-        {items.length === 0 ? (
+        {!itemsLoading && items.length === 0 ? (
           <EmptyState message="No items found." icon={<Package className="mx-auto h-12 w-12 text-gray-300 mb-3" />} />
-        ) : items.map((item: InventoryItem) => (
+        ) : items.map((item) => (
           <Card key={item.id} className="hover:shadow-sm transition-shadow">
             <CardContent className="p-3 flex items-center justify-between gap-3">
               <div className="min-w-0 flex-1">
@@ -119,16 +129,25 @@ export default function InventoryPage() {
         ))}
       </div>
 
-      {/* Recent movements */}
       {recentMovements.length > 0 && (
         <Card><CardContent className="p-4 space-y-2">
           <h3 className="font-semibold text-sm">Recent Movements</h3>
-          {recentMovements.map((m: InventoryMovement) => (
+          {recentMovements.map((m) => (
             <div key={m.id} className="flex items-center justify-between text-xs border-b last:border-0 py-1">
               <div><span className="font-medium">{MOVEMENT_LABELS[m.movementType] || m.movementType}</span> <span className="text-gray-500">{m.quantity} units</span></div>
               <div className="text-right"><span className="text-gray-400">{formatDate(m.createdAt)}</span> <span className="text-gray-500">{m.previousStock}→{m.resultingStock}</span></div>
             </div>
           ))}
+        </CardContent></Card>
+      )}
+
+      {movementsLoading && recentMovements.length === 0 && (
+        <Card><CardContent className="p-4 space-y-2">
+          <h3 className="font-semibold text-sm">Recent Movements</h3>
+          <div className="animate-pulse space-y-2">
+            <div className="h-4 bg-gray-100 rounded" />
+            <div className="h-4 bg-gray-100 rounded" />
+          </div>
         </CardContent></Card>
       )}
     </div>

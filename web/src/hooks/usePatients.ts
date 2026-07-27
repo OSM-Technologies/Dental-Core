@@ -67,7 +67,6 @@ export function usePatients(search?: string, activeOnly?: boolean) {
 
   const { data, loading, error, refetch, fetchMore } = useQuery<PatientsQueryData>(PATIENTS_QUERY, {
     variables: { filter, skip: 0, take: 20 },
-    notifyOnNetworkStatusChange: true,
   });
 
   const [createMutation] = useMutation(CREATE_MUTATION);

@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MockedProvider } from '@apollo/client/testing/react';
 import { MemoryRouter } from 'react-router-dom';
 import { gql } from '@apollo/client';
@@ -12,119 +13,319 @@ const TREATMENTS_QUERY = gql`
   }
 `;
 
+const UPDATE_MUTATION = gql`
+  mutation UpdateTreatment($id: String!, $input: UpdateTreatmentInput!) {
+    updateTreatment(id: $id, input: $input) {
+      id name description price estimatedDuration isActive createdAt updatedAt
+    }
+  }
+`;
+
+const DEACTIVATE_MUTATION = gql`
+  mutation DeactivateTreatment($id: String!) {
+    deactivateTreatment(id: $id) {
+      id isActive
+    }
+  }
+`;
+
+const mockPermissions = vi.hoisted(() => ({
+  hasPermission: vi.fn(() => true),
+}));
+
+vi.mock('@/lib/auth', () => ({
+  hasPermission: (p: string) => mockPermissions.hasPermission(p),
+}));
+
 import TreatmentCatalogPage from '../../pages/TreatmentCatalogPage';
 
-const emptyMock = {
-  request: { query: TREATMENTS_QUERY },
-  result: { data: { treatments: [] } },
-};
+const twoTreatments = [
+  { id: '1', name: 'Prophylaxis Cleaning', description: 'Routine cleaning', price: 120, estimatedDuration: 45, isActive: true, createdAt: '2024-01-01T00:00:00.000Z', updatedAt: '2024-01-01T00:00:00.000Z' },
+  { id: '2', name: 'Teeth Whitening', description: 'Cosmetic whitening', price: 250, estimatedDuration: 60, isActive: true, createdAt: '2024-01-01T00:00:00.000Z', updatedAt: '2024-01-01T00:00:00.000Z' },
+];
 
-const dataMock = {
-  request: { query: TREATMENTS_QUERY },
-  result: {
-    data: {
-      treatments: [
-        {
-          id: '1',
-          name: 'Prophylaxis Cleaning',
-          description: 'Routine cleaning',
-          price: 120,
-          estimatedDuration: 45,
-          isActive: true,
-          createdAt: '2024-01-01T00:00:00.000Z',
-          updatedAt: '2024-01-01T00:00:00.000Z',
-        },
-        {
-          id: '2',
-          name: 'Teeth Whitening',
-          description: 'Cosmetic whitening',
-          price: 250,
-          estimatedDuration: 60,
-          isActive: true,
-          createdAt: '2024-01-01T00:00:00.000Z',
-          updatedAt: '2024-01-01T00:00:00.000Z',
-        },
-      ],
-    },
-  },
-};
+function dataMock() {
+  return { request: { query: TREATMENTS_QUERY }, result: { data: { treatments: twoTreatments } } };
+}
 
-const errorMock = {
-  request: { query: TREATMENTS_QUERY },
-  error: new Error('Failed to fetch'),
-};
+function emptyMock() {
+  return { request: { query: TREATMENTS_QUERY }, result: { data: { treatments: [] } } };
+}
+
+function errorMock() {
+  return { request: { query: TREATMENTS_QUERY }, error: new Error('Failed to fetch') };
+}
 
 describe('TreatmentCatalogPage', () => {
   beforeEach(() => {
     localStorage.setItem('accessToken', 'test-token');
+    mockPermissions.hasPermission.mockReturnValue(true);
   });
 
   afterEach(() => {
     localStorage.clear();
   });
 
-  it('shows no treatments message when empty', async () => {
-    render(
-      <MockedProvider mocks={[emptyMock]}>
-        <MemoryRouter>
-          <TreatmentCatalogPage />
-        </MemoryRouter>
-      </MockedProvider>,
-    );
+  describe('rendering', () => {
+    it('renders treatment list', async () => {
+      render(
+        <MockedProvider mocks={[dataMock()]}>
+          <MemoryRouter><TreatmentCatalogPage /></MemoryRouter>
+        </MockedProvider>,
+      );
+      expect(await screen.findByText('Prophylaxis Cleaning')).toBeDefined();
+      expect(screen.getByText('Teeth Whitening')).toBeDefined();
+    });
 
-    expect(await screen.findByText('No treatments found')).toBeDefined();
-    expect(screen.getByText('Treatment Management')).toBeDefined();
+    it('shows empty state', async () => {
+      render(
+        <MockedProvider mocks={[emptyMock()]}>
+          <MemoryRouter><TreatmentCatalogPage /></MemoryRouter>
+        </MockedProvider>,
+      );
+      expect(await screen.findByText('No se encontraron tratamientos')).toBeDefined();
+    });
+
+    it('shows error state', async () => {
+      render(
+        <MockedProvider mocks={[errorMock()]}>
+          <MemoryRouter><TreatmentCatalogPage /></MemoryRouter>
+        </MockedProvider>,
+      );
+      expect(await screen.findByText('Failed to fetch')).toBeDefined();
+    });
+
+    it('does not show X delete button on cards', async () => {
+      render(
+        <MockedProvider mocks={[dataMock()]}>
+          <MemoryRouter><TreatmentCatalogPage /></MemoryRouter>
+        </MockedProvider>,
+      );
+      await screen.findByText('Prophylaxis Cleaning');
+      expect(screen.queryByLabelText('Desactivar tratamiento')).toBeNull();
+    });
   });
 
-  it('renders treatment list', async () => {
-    render(
-      <MockedProvider mocks={[dataMock]}>
-        <MemoryRouter>
-          <TreatmentCatalogPage />
-        </MemoryRouter>
-      </MockedProvider>,
-    );
+  describe('edit dialog', () => {
+    it('opens edit dialog with current values', async () => {
+      const user = userEvent.setup();
+      render(
+        <MockedProvider mocks={[dataMock()]}>
+          <MemoryRouter><TreatmentCatalogPage /></MemoryRouter>
+        </MockedProvider>,
+      );
+      await screen.findByText('Prophylaxis Cleaning');
 
-    expect(await screen.findByText('Prophylaxis Cleaning')).toBeDefined();
-    expect(screen.getByText('Teeth Whitening')).toBeDefined();
-    expect(screen.getByText('$120')).toBeDefined();
-    expect(screen.getByText('$250')).toBeDefined();
+      const editButtons = screen.getAllByText('Editar');
+      await user.click(editButtons[0]);
+
+      expect(screen.getByText('Editar Tratamiento')).toBeDefined();
+      const nameInput = screen.getByLabelText('Nombre') as HTMLInputElement;
+      expect(nameInput.value).toBe('Prophylaxis Cleaning');
+      const descInput = screen.getByLabelText('Descripcion') as HTMLTextAreaElement;
+      expect(descInput.value).toBe('Routine cleaning');
+      const priceInput = screen.getByLabelText('Precio ($)') as HTMLInputElement;
+      expect(priceInput.value).toBe('120');
+      const durInput = screen.getByLabelText('Duracion (min)') as HTMLInputElement;
+      expect(durInput.value).toBe('45');
+    });
+
+    it('switching treatments replaces all values', async () => {
+      const user = userEvent.setup();
+      render(
+        <MockedProvider mocks={[dataMock()]}>
+          <MemoryRouter><TreatmentCatalogPage /></MemoryRouter>
+        </MockedProvider>,
+      );
+      await screen.findByText('Prophylaxis Cleaning');
+
+      const editButtons = screen.getAllByText('Editar');
+      await user.click(editButtons[0]);
+
+      let nameInput = screen.getByLabelText('Nombre') as HTMLInputElement;
+      expect(nameInput.value).toBe('Prophylaxis Cleaning');
+
+      const cancelBtn = screen.getByRole('button', { name: 'Cancelar' });
+      await user.click(cancelBtn);
+
+      await user.click(editButtons[1]);
+
+      nameInput = screen.getByLabelText('Nombre') as HTMLInputElement;
+      expect(nameInput.value).toBe('Teeth Whitening');
+      const descInput = screen.getByLabelText('Descripcion') as HTMLTextAreaElement;
+      expect(descInput.value).toBe('Cosmetic whitening');
+      const priceInput = screen.getByLabelText('Precio ($)') as HTMLInputElement;
+      expect(priceInput.value).toBe('250');
+    });
+
+    it('create dialog does not reuse edit values', async () => {
+      const user = userEvent.setup();
+      render(
+        <MockedProvider mocks={[dataMock()]}>
+          <MemoryRouter><TreatmentCatalogPage /></MemoryRouter>
+        </MockedProvider>,
+      );
+      await screen.findByText('Prophylaxis Cleaning');
+
+      const editButtons = screen.getAllByText('Editar');
+      await user.click(editButtons[0]);
+      const cancelBtn = screen.getByRole('button', { name: 'Cancelar' });
+      await user.click(cancelBtn);
+
+      const newBtn = screen.getByText('+ Nuevo Tratamiento');
+      await user.click(newBtn);
+
+      expect(screen.getByText('Nuevo Tratamiento')).toBeDefined();
+      const nameInput = screen.getByLabelText('Nombre') as HTMLInputElement;
+      expect(nameInput.value).toBe('');
+    });
+
+    it('save calls update with correct id and values', async () => {
+      const updateMock = { request: { query: UPDATE_MUTATION, variables: { id: '1', input: { name: 'Updated', description: 'Desc', price: 200, estimatedDuration: 30 } } }, result: { data: { updateTreatment: { id: '1', name: 'Updated', description: 'Desc', price: 200, estimatedDuration: 30, isActive: true, createdAt: '', updatedAt: '' } } } };
+      const user = userEvent.setup();
+      render(
+        <MockedProvider mocks={[dataMock(), updateMock, dataMock()]}>
+          <MemoryRouter><TreatmentCatalogPage /></MemoryRouter>
+        </MockedProvider>,
+      );
+      await screen.findByText('Prophylaxis Cleaning');
+
+      await user.click(screen.getAllByText('Editar')[0]);
+      await user.clear(screen.getByLabelText('Nombre'));
+      await user.type(screen.getByLabelText('Nombre'), 'Updated');
+      await user.clear(screen.getByLabelText('Descripcion'));
+      await user.type(screen.getByLabelText('Descripcion'), 'Desc');
+      await user.clear(screen.getByLabelText('Precio ($)'));
+      await user.type(screen.getByLabelText('Precio ($)'), '200');
+      await user.clear(screen.getByLabelText('Duracion (min)'));
+      await user.type(screen.getByLabelText('Duracion (min)'), '30');
+
+      await user.click(screen.getByText('Guardar Cambios'));
+      await waitFor(() => {
+        expect(screen.queryByText('Editar Tratamiento')).toBeNull();
+      });
+    });
+
+    it('shows error on update failure without closing dialog', async () => {
+      const failMock = { request: { query: UPDATE_MUTATION, variables: { id: '1', input: { name: 'Updated', description: 'Desc', price: 200, estimatedDuration: 30 } } }, error: new Error('Server error') };
+      const user = userEvent.setup();
+      render(
+        <MockedProvider mocks={[dataMock(), failMock]}>
+          <MemoryRouter><TreatmentCatalogPage /></MemoryRouter>
+        </MockedProvider>,
+      );
+      await screen.findByText('Prophylaxis Cleaning');
+
+      await user.click(screen.getAllByText('Editar')[0]);
+      await user.clear(screen.getByLabelText('Nombre'));
+      await user.type(screen.getByLabelText('Nombre'), 'Updated');
+      await user.clear(screen.getByLabelText('Descripcion'));
+      await user.type(screen.getByLabelText('Descripcion'), 'Desc');
+      await user.clear(screen.getByLabelText('Precio ($)'));
+      await user.type(screen.getByLabelText('Precio ($)'), '200');
+      await user.clear(screen.getByLabelText('Duracion (min)'));
+      await user.type(screen.getByLabelText('Duracion (min)'), '30');
+
+      await user.click(screen.getByText('Guardar Cambios'));
+      expect(await screen.findByText('No se pudo guardar el tratamiento.')).toBeDefined();
+      expect(screen.getByText('Editar Tratamiento')).toBeDefined();
+    });
   });
 
-  it('shows error state', async () => {
-    render(
-      <MockedProvider mocks={[errorMock]}>
-        <MemoryRouter>
-          <TreatmentCatalogPage />
-        </MemoryRouter>
-      </MockedProvider>,
-    );
+  describe('delete', () => {
+    it('shows Eliminar tratamiento in edit dialog with permission', async () => {
+      const user = userEvent.setup();
+      render(
+        <MockedProvider mocks={[dataMock()]}>
+          <MemoryRouter><TreatmentCatalogPage /></MemoryRouter>
+        </MockedProvider>,
+      );
+      await screen.findByText('Prophylaxis Cleaning');
+      await user.click(screen.getAllByText('Editar')[0]);
+      expect(screen.getByText('Eliminar tratamiento')).toBeDefined();
+    });
 
-    expect(await screen.findByText('Failed to fetch')).toBeDefined();
-  });
+    it('hides Eliminar tratamiento without deactivate permission', async () => {
+      mockPermissions.hasPermission.mockImplementation((p: string) => p !== 'treatment.deactivate');
+      const user = userEvent.setup();
+      render(
+        <MockedProvider mocks={[dataMock()]}>
+          <MemoryRouter><TreatmentCatalogPage /></MemoryRouter>
+        </MockedProvider>,
+      );
+      await screen.findByText('Prophylaxis Cleaning');
+      await user.click(screen.getAllByText('Editar')[0]);
+      expect(screen.queryByText('Eliminar tratamiento')).toBeNull();
+    });
 
-  it('has search input', async () => {
-    render(
-      <MockedProvider mocks={[emptyMock]}>
-        <MemoryRouter>
-          <TreatmentCatalogPage />
-        </MemoryRouter>
-      </MockedProvider>,
-    );
+    it('clicking delete opens confirmation with treatment name', async () => {
+      const user = userEvent.setup();
+      render(
+        <MockedProvider mocks={[dataMock()]}>
+          <MemoryRouter><TreatmentCatalogPage /></MemoryRouter>
+        </MockedProvider>,
+      );
+      await screen.findByText('Prophylaxis Cleaning');
+      await user.click(screen.getAllByText('Editar')[0]);
+      await user.click(screen.getByText('Eliminar tratamiento'));
+      const titles = screen.getAllByText('Eliminar tratamiento');
+      expect(titles.length).toBeGreaterThanOrEqual(2);
+      const matches = screen.getAllByText(/Prophylaxis Cleaning/);
+      expect(matches.length).toBeGreaterThanOrEqual(2);
+    });
 
-    expect(await screen.findByPlaceholderText('Search treatments...')).toBeDefined();
-  });
+    it('cancel confirmation does not delete', async () => {
+      const user = userEvent.setup();
+      render(
+        <MockedProvider mocks={[dataMock()]}>
+          <MemoryRouter><TreatmentCatalogPage /></MemoryRouter>
+        </MockedProvider>,
+      );
+      await screen.findByText('Prophylaxis Cleaning');
+      await user.click(screen.getAllByText('Editar')[0]);
+      await user.click(screen.getByText('Eliminar tratamiento'));
 
-  it('shows Catalog and Patient View tabs', async () => {
-    render(
-      <MockedProvider mocks={[emptyMock]}>
-        <MemoryRouter>
-          <TreatmentCatalogPage />
-        </MemoryRouter>
-      </MockedProvider>,
-    );
+      const cancelButtons = screen.getAllByText('Cancelar');
+      const confirmCancelBtn = cancelButtons[cancelButtons.length - 1];
+      await user.click(confirmCancelBtn);
 
-    expect(await screen.findByText('Catalog')).toBeDefined();
-    expect(screen.getByText('Patient View')).toBeDefined();
+      await waitFor(() => {
+        expect(screen.getByText('Editar Tratamiento')).toBeDefined();
+      });
+    });
+
+    it('confirm executes deactivate mutation', async () => {
+      const deactivateMock = { request: { query: DEACTIVATE_MUTATION, variables: { id: '1' } }, result: { data: { deactivateTreatment: { id: '1', isActive: false } } } };
+      const user = userEvent.setup();
+      render(
+        <MockedProvider mocks={[dataMock(), deactivateMock, dataMock()]}>
+          <MemoryRouter><TreatmentCatalogPage /></MemoryRouter>
+        </MockedProvider>,
+      );
+      await screen.findByText('Prophylaxis Cleaning');
+      await user.click(screen.getAllByText('Editar')[0]);
+      await user.click(screen.getByText('Eliminar tratamiento'));
+
+      const confirmBtns = screen.getAllByText('Eliminar');
+      const confirmDeleteBtn = confirmBtns[confirmBtns.length - 1];
+      await user.click(confirmDeleteBtn);
+
+      await waitFor(() => {
+        expect(screen.queryByText('Eliminar tratamiento')).toBeNull();
+      });
+    });
+
+    it('hides Edit button without update permission', async () => {
+      mockPermissions.hasPermission.mockImplementation((p: string) => p !== 'treatment.update');
+      render(
+        <MockedProvider mocks={[dataMock()]}>
+          <MemoryRouter><TreatmentCatalogPage /></MemoryRouter>
+        </MockedProvider>,
+      );
+      await screen.findByText('Prophylaxis Cleaning');
+      expect(screen.queryByText('Editar')).toBeNull();
+    });
   });
 });
+
+

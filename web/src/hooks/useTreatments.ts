@@ -94,5 +94,5 @@ export function useTreatments() {
       .catch((e) => { handleError('deactivate', e); throw e; });
   };
 
-  return { treatments, loading: loading || creating || updating, error: error?.message || actionError || null, search, create, update, deactivate };
+  return { treatments, loading, saving: creating || updating, error: error?.message || actionError || null, search, create, update, deactivate };
 }

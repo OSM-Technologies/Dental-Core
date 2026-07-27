@@ -77,5 +77,23 @@ describe('NavConfig', () => {
     it('does not match unrelated paths', () => {
       expect(isActive('/staff', '/treatments')).toBe(false);
     });
+
+    it('access and audit are never simultaneously active', () => {
+      expect(isActive('/access', '/access/audit-logs')).toBe(false);
+      expect(isActive('/access/audit-logs', '/access')).toBe(false);
+      expect(isActive('/access', '/access')).toBe(true);
+      expect(isActive('/access/audit-logs', '/access/audit-logs')).toBe(true);
+    });
+
+    it('matches /lab prefix for child routes', () => {
+      expect(isActive('/lab', '/lab')).toBe(true);
+      expect(isActive('/lab', '/lab/laboratories')).toBe(true);
+      expect(isActive('/lab', '/lab/123')).toBe(true);
+    });
+
+    it('does not match accidental prefix collisions', () => {
+      expect(isActive('/settings', '/setting')).toBe(false);
+      expect(isActive('/inventory', '/inventory-extra')).toBe(false);
+    });
   });
 });
