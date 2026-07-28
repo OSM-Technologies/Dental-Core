@@ -4,6 +4,13 @@ import * as React from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { cn } from "@/lib/utils"
 
 type CalendarProps = Omit<React.ComponentProps<"div">, "onSelect"> & {
@@ -13,6 +20,7 @@ type CalendarProps = Omit<React.ComponentProps<"div">, "onSelect"> & {
   onSelect?: (date: Date) => void
   disablePast?: boolean
   locale?: string
+  yearRange?: number
 }
 
 function startOfDay(date: Date): Date {
@@ -64,6 +72,7 @@ function Calendar({
   onSelect,
   disablePast = false,
   locale = "en-US",
+  yearRange = 150,
   ...props
 }: CalendarProps) {
   const [internalMonth, setInternalMonth] = React.useState<Date>(
@@ -81,6 +90,26 @@ function Calendar({
     )
   )
 
+  const months = React.useMemo(
+    () =>
+      Array.from({ length: 12 }, (_, i) => {
+        const label = new Intl.DateTimeFormat(locale, {
+          month: "long",
+        }).format(new Date(2024, i, 1))
+        return { value: String(i), label: label.charAt(0).toUpperCase() + label.slice(1) }
+      }),
+    [locale]
+  )
+
+  const years = React.useMemo(() => {
+    const currentYear = new Date().getFullYear()
+    const yearsBack = Math.floor(yearRange * (2 / 3))
+    const yearsForward = yearRange - yearsBack
+    return Array.from({ length: yearsBack + yearsForward + 1 }, (_, i) =>
+      String(currentYear - yearsBack + i)
+    )
+  }, [yearRange])
+
   const setMonth = (nextMonth: Date) => {
     const normalized = startOfDay(nextMonth)
     if (!month) {
@@ -97,7 +126,7 @@ function Calendar({
       className={cn("w-full max-w-[20rem] space-y-3", className)}
       {...props}
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-1">
         <Button
           type="button"
           variant="ghost"
@@ -107,8 +136,47 @@ function Calendar({
         >
           <ChevronLeft className="size-4" />
         </Button>
-        <div className="text-sm font-semibold text-foreground" aria-live="polite">
-          {monthLabel}
+        <div className="flex items-center gap-1">
+          <Select
+            value={String(visibleMonth.getMonth())}
+            onValueChange={(value) => {
+              setMonth(new Date(visibleMonth.getFullYear(), Number(value), 1))
+            }}
+          >
+            <SelectTrigger
+              size="sm"
+              className="h-7 w-[7.5rem] px-2 text-xs font-semibold [&_svg]:size-3.5"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent align="center" className="max-h-72" collisionAvoidance={{ side: 'none' }} alignItemWithTrigger={false}>
+              {months.map((m) => (
+                <SelectItem key={m.value} value={m.value}>
+                  {m.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            value={String(visibleMonth.getFullYear())}
+            onValueChange={(value) => {
+              setMonth(new Date(Number(value), visibleMonth.getMonth(), 1))
+            }}
+          >
+            <SelectTrigger
+              size="sm"
+              className="h-7 w-[5.5rem] px-2 text-xs font-semibold [&_svg]:size-3.5"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent align="center" className="max-h-72" collisionAvoidance={{ side: 'none' }} alignItemWithTrigger={false}>
+              {years.map((y) => (
+                <SelectItem key={y} value={y}>
+                  {y}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <Button
           type="button"

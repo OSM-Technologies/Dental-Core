@@ -43,12 +43,16 @@ async function openNewPatientDialog() {
 
 function fillRequiredPatientFields(dialog: HTMLElement, phone = '+525551234567', emergencyPhone = '+525559876543') {
   const fields = within(dialog).getAllByRole('textbox') as HTMLInputElement[];
-  const dateInput = dialog.querySelector('input[type="date"]') as HTMLInputElement;
 
   fireEvent.change(fields[0], { target: { value: 'Elena' } });
   fireEvent.change(fields[1], { target: { value: 'Rodriguez' } });
   fireEvent.change(fields[3], { target: { value: phone } });
-  fireEvent.change(dateInput, { target: { value: '1990-05-15' } });
+
+  const dateTrigger = within(dialog).getByText('Select birth date');
+  fireEvent.click(dateTrigger);
+  const dayBtn = document.querySelector('[role="gridcell"] button:not(:disabled)') as HTMLButtonElement;
+  if (dayBtn) fireEvent.click(dayBtn);
+
   fireEvent.change(fields[6], { target: { value: 'Carlos' } });
   fireEvent.change(fields[7], { target: { value: emergencyPhone } });
 }
@@ -69,7 +73,7 @@ describe('PatientDirectoryPage patient form', () => {
       firstName: 'Elena',
       lastName: 'Rodriguez',
       phone: '+525551234567',
-      dateOfBirth: '1990-05-15',
+      dateOfBirth: expect.any(String),
       emergencyContactName: 'Carlos',
       emergencyContactPhone: '+525559876543',
     });

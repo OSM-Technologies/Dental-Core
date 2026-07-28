@@ -30,6 +30,7 @@ import { PageHeader } from '@/components/shared/PageHeader';
 import { SearchInput } from '@/components/shared/SearchInput';
 import { ErrorAlert } from '@/components/shared/ErrorAlert';
 import { FilterTabs } from '@/components/shared/FilterTabs';
+import { DatePicker } from '@/components/shared/DatePicker';
 
 const PHONE_FORMAT_MESSAGE = 'Enter 7 to 15 digits. Country code is optional.';
 
@@ -179,7 +180,7 @@ function PatientDialog({ open, patient, onClose, onSave }: {
             <FormField><Label>Phone *</Label><Input value={form.phone} onChange={(e) => set('phone', e.target.value)} placeholder="5551234567" />{errors.phone && <FormMessage>{errors.phone}</FormMessage>}</FormField>
           </div>
           <div className="grid gap-3 md:grid-cols-2">
-            <FormField><Label>Date of Birth *</Label><Input value={form.dateOfBirth} onChange={(e) => set('dateOfBirth', e.target.value)} type="date" />{errors.dateOfBirth && <FormMessage>{errors.dateOfBirth}</FormMessage>}</FormField>
+            <FormField><Label>Date of Birth *</Label><DatePicker value={form.dateOfBirth ? new Date(form.dateOfBirth + 'T00:00:00') : null} onChange={(date) => set('dateOfBirth', `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`)} placeholder="Select birth date" locale="en-US" />{errors.dateOfBirth && <FormMessage>{errors.dateOfBirth}</FormMessage>}</FormField>
             <FormField>
               <Label>Gender</Label>
               <Select value={form.gender ?? ''} onValueChange={(v) => set('gender', v ?? '')}>

@@ -6,7 +6,6 @@ import type { Patient } from '@/hooks/usePatients';
 import { useStaff } from '@/hooks/useStaff';
 import type { StaffMember } from '@/hooks/useStaff';
 import { Button } from '@/components/ui/button';
-import { buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { FormDescription, FormField, FormMessage } from '@/components/ui/form-field';
@@ -15,8 +14,6 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { NativeSelect } from '@/components/ui/select';
-import { Calendar } from '@/components/ui/calendar';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   Dialog,
   DialogContent,
@@ -24,9 +21,9 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog';
-import { CalendarCheck2, CalendarIcon, Clock } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { CalendarCheck2, Clock } from 'lucide-react';
 import { PageHeader } from '@/components/shared/PageHeader';
+import { DatePicker } from '@/components/shared/DatePicker';
 
 type ViewMode = 'day' | 'week';
 
@@ -93,11 +90,6 @@ function toDateValue(date: Date): string {
 
 function parseDateValue(value: string): Date {
   return new Date(`${value}T00:00:00`);
-}
-
-function formatSelectedDate(date?: Date | null): string {
-  if (!date) return 'Choose date';
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 function formatProfessional(staff: StaffMember): string {
@@ -196,7 +188,6 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, patients
   const [startMinute, setStartMinute] = useState(initialMinute);
   const [patientSearch, setPatientSearch] = useState('');
   const [staffSearch, setStaffSearch] = useState('');
-  const [dateOpen, setDateOpen] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const isEdit = !!appointment;
 
@@ -282,18 +273,6 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, patients
   const patientErrorId = errors.patientId ? 'appointment-patient-error' : undefined;
   const staffErrorId = errors.staffId ? 'appointment-staff-error' : undefined;
 
-  const dateTriggerClassName = cn(
-    buttonVariants({ variant: 'outline' }),
-    'w-full justify-start overflow-hidden text-left font-normal',
-    !selectedStartDate && 'text-muted-foreground',
-    errors.startAt && 'border-destructive ring-2 ring-destructive/20',
-  );
-
-  const handleDateSelect = (date: Date) => {
-    updateStart(date);
-    setDateOpen(false);
-  };
-
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
@@ -356,26 +335,16 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, patients
           <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(10rem,0.8fr)]">
             <FormField>
               <Label htmlFor="appointment-start-date">Start date *</Label>
-              <Popover open={dateOpen} onOpenChange={(next) => setDateOpen(next)}>
-                <PopoverTrigger
-                  id="appointment-start-date"
-                  type="button"
-                  className={dateTriggerClassName}
-                  aria-label="Choose start date"
-                  aria-invalid={!!errors.startAt}
-                  aria-describedby={startErrorId}
-                >
-                  <CalendarIcon className="size-4 text-muted-foreground" />
-                  <span className="truncate">{selectedStartDate ? formatSelectedDate(selectedStartDate) : 'Choose start date'}</span>
-                </PopoverTrigger>
-                <PopoverContent className="w-[min(20rem,calc(100vw-2rem))]" initialFocus>
-                  <Calendar
-                    selected={selectedStartDate}
-                    onSelect={handleDateSelect}
-                    disablePast={!isEdit}
-                  />
-                </PopoverContent>
-              </Popover>
+              <DatePicker
+                value={selectedStartDate}
+                onChange={(date) => updateStart(date)}
+                placeholder="Choose start date"
+                disablePast={!isEdit}
+                id="appointment-start-date"
+                ariaLabel="Choose start date"
+                ariaInvalid={!!errors.startAt}
+                ariaDescribedby={startErrorId}
+              />
               {errors.startAt && <FormMessage id={startErrorId}>{errors.startAt}</FormMessage>}
             </FormField>
 
@@ -460,36 +429,6 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, patients
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function ScheduleDatePicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const selected = parseDateValue(value);
-
-  return (
-    <Popover open={open} onOpenChange={(next) => setOpen(next)}>
-      <PopoverTrigger
-        type="button"
-        className={cn(
-          buttonVariants({ variant: 'outline' }),
-          'w-full justify-start text-left font-normal sm:w-44',
-        )}
-        aria-label="Choose schedule date"
-      >
-        <CalendarIcon className="size-4 text-muted-foreground" />
-        <span className="truncate">{formatSelectedDate(selected)}</span>
-      </PopoverTrigger>
-      <PopoverContent className="w-[min(20rem,calc(100vw-2rem))]" initialFocus>
-        <Calendar
-          selected={selected}
-          onSelect={(date) => {
-            onChange(toDateValue(date));
-            setOpen(false);
-          }}
-        />
-      </PopoverContent>
-    </Popover>
   );
 }
 
@@ -578,7 +517,12 @@ export default function AppointmentCalendarPage() {
               <TabsTrigger value="week">Week</TabsTrigger>
             </TabsList>
           </Tabs>
-          <ScheduleDatePicker value={selectedDate} onChange={setSelectedDate} />
+          <DatePicker
+            className="sm:w-44"
+            value={parseDateValue(selectedDate)}
+            onChange={(date) => setSelectedDate(toDateValue(date))}
+            ariaLabel="Choose schedule date"
+          />
           <NativeSelect
             className="w-full sm:w-56"
             value={staffFilter}
