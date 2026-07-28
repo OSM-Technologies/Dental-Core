@@ -27,3 +27,10 @@ export class AvailabilitySlot {
   @Field() startAt: string;
   @Field() endAt: string;
 }
+
+@ObjectType()
+export class AppointmentProfessional {
+  @Field(() => ID) id: string;
+  @Field() name: string;
+  @Field({ nullable: true }) specialty?: string;
+}

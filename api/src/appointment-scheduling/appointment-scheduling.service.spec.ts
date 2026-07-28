@@ -16,7 +16,7 @@ const mockPrisma: any = {
     update: jest.fn(),
   },
   patient: { findUnique: jest.fn() },
-  staffMember: { findUnique: jest.fn() },
+  staffMember: { findMany: jest.fn(), findUnique: jest.fn() },
   treatment: { findUnique: jest.fn() },
   businessHours: { findMany: jest.fn() },
 };
@@ -87,6 +87,32 @@ describe('AppointmentSchedulingService', () => {
     endAt: '2026-08-01T09:30:00Z',
     durationMinutes: 30,
   };
+
+  describe('findProfessionals', () => {
+    it('returns only the minimal scheduling identity for active staff', async () => {
+      mockPrisma.staffMember.findMany.mockResolvedValue([
+        {
+          id: 's1',
+          specialty: 'GENERAL',
+          user: { firstName: 'Ana', lastName: 'Martinez' },
+        },
+      ]);
+
+      await expect(service.findProfessionals()).resolves.toEqual([
+        { id: 's1', name: 'Ana Martinez', specialty: 'GENERAL' },
+      ]);
+      expect(mockPrisma.staffMember.findMany).toHaveBeenCalledWith({
+        where: {
+          isActive: true,
+          status: 'ACTIVE',
+          user: { deletedAt: null, status: 'ACTIVE' },
+        },
+        take: 200,
+        include: { user: true },
+        orderBy: [{ user: { firstName: 'asc' } }, { user: { lastName: 'asc' } }],
+      });
+    });
+  });
 
   describe('create', () => {
     beforeEach(() => {

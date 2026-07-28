@@ -23,6 +23,17 @@ vi.mock('@/hooks/useAppointments', () => ({
     cancel: mocks.cancelAppointment,
     noShow: mocks.noShowAppointment,
   })),
+  useAppointmentProfessionals: vi.fn(() => ({
+    professionals: [
+      {
+        id: 'staff-1',
+        name: 'Dra. Sofía Ruiz',
+        specialty: 'Ortodoncia',
+      },
+    ],
+    loading: false,
+    error: null,
+  })),
 }));
 
 vi.mock('@/hooks/usePatients', () => ({
@@ -49,27 +60,6 @@ vi.mock('@/hooks/usePatients', () => ({
     loading: false,
     error: null,
   })),
-}));
-
-vi.mock('@apollo/client/react', () => ({
-  useQuery: vi.fn(() => ({
-    data: {
-      staff: [
-        {
-          id: 'staff-1',
-          userName: 'Dra. Sofía Ruiz',
-          userEmail: 'sofia@example.com',
-          role: 'DENTIST',
-          specialty: 'Ortodoncia',
-          status: 'ACTIVE',
-          isActive: true,
-        },
-      ],
-    },
-    loading: false,
-    error: null,
-  })),
-  useMutation: vi.fn(() => [vi.fn().mockResolvedValue(undefined)]),
 }));
 
 import AppointmentCalendarPage from '@/pages/AppointmentCalendarPage';
@@ -132,6 +122,10 @@ describe('AppointmentCalendarPage appointment form', () => {
       startAt: expect.any(String),
       endAt: expect.any(String),
     }));
+    const payload = mocks.createAppointment.mock.calls[0][0];
+    expect(payload).not.toHaveProperty('treatmentId');
+    expect(payload).not.toHaveProperty('reason');
+    expect(payload).not.toHaveProperty('notes');
   });
 
   it('shows validation errors without losing captured values', async () => {

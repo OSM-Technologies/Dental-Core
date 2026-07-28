@@ -1,10 +1,8 @@
 import { useMemo, useState } from 'react';
-import { useAppointments } from '@/hooks/useAppointments';
-import type { Appointment, AppointmentInput } from '@/hooks/useAppointments';
+import { useAppointmentProfessionals, useAppointments } from '@/hooks/useAppointments';
+import type { Appointment, AppointmentInput, AppointmentProfessional } from '@/hooks/useAppointments';
 import { usePatients } from '@/hooks/usePatients';
 import type { Patient } from '@/hooks/usePatients';
-import { useStaff } from '@/hooks/useStaff';
-import type { StaffMember } from '@/hooks/useStaff';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -92,8 +90,8 @@ function parseDateValue(value: string): Date {
   return new Date(`${value}T00:00:00`);
 }
 
-function formatProfessional(staff: StaffMember): string {
-  return [staff.userName, staff.specialty].filter(Boolean).join(' · ');
+function formatProfessional(professional: AppointmentProfessional): string {
+  return [professional.name, professional.specialty].filter(Boolean).join(' · ');
 }
 
 function formatPatient(patient: Patient): string {
@@ -162,7 +160,7 @@ function CancelDialog({ open, onClose, onConfirm }: { open: boolean; onClose: ()
 
 function AppointmentForm({ open, onClose, onSave, staffId, appointment, patients, staff }: {
   open: boolean; onClose: () => void; onSave: (d: AppointmentInput, id?: string) => void;
-  staffId?: string; appointment?: Appointment; patients: Patient[]; staff: StaffMember[];
+  staffId?: string; appointment?: Appointment; patients: Patient[]; staff: AppointmentProfessional[];
 }) {
   const initialStart = parseDateTime(appointment?.startAt);
   const initialDuration = appointment?.durationMinutes || 30;
@@ -192,11 +190,6 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, patients
   const isEdit = !!appointment;
 
   const activePatients = useMemo(() => patients.filter((patient) => patient.isActive !== false), [patients]);
-  const activeStaff = useMemo(
-    () => staff.filter((member) => member.isActive !== false && member.status !== 'INACTIVE'),
-    [staff],
-  );
-
   const visiblePatients = useMemo(() => {
     if (!patientSearch.trim()) return activePatients;
     return activePatients.filter((patient) =>
@@ -208,14 +201,14 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, patients
   }, [activePatients, patientSearch]);
 
   const visibleStaff = useMemo(() => {
-    if (!staffSearch.trim()) return activeStaff;
-    return activeStaff.filter((member) =>
+    if (!staffSearch.trim()) return staff;
+    return staff.filter((member) =>
       matchesSearch(
-        `${member.userName} ${member.userEmail || ''} ${member.role || ''} ${member.specialty || ''}`,
+        `${member.name} ${member.specialty || ''}`,
         staffSearch,
       ),
     );
-  }, [activeStaff, staffSearch]);
+  }, [staff, staffSearch]);
 
   const updateStart = (date: Date | null, hour = startHour, minute = startMinute, duration = form.durationMinutes) => {
     setSelectedStartDate(date);
@@ -263,7 +256,17 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, patients
 
   const handleSubmit = () => {
     if (!validate()) return;
-    onSave(form, appointment?.id);
+    const payload: AppointmentInput = {
+      patientId: form.patientId,
+      staffId: form.staffId,
+      startAt: form.startAt,
+      endAt: form.endAt,
+      durationMinutes: form.durationMinutes,
+      ...(form.treatmentId ? { treatmentId: form.treatmentId } : {}),
+      ...(form.reason?.trim() ? { reason: form.reason.trim() } : {}),
+      ...(form.notes?.trim() ? { notes: form.notes.trim() } : {}),
+    };
+    onSave(payload, appointment?.id);
     onClose();
   };
 
@@ -308,7 +311,7 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, patients
 
           <FormField>
             <Label htmlFor="appointment-staff">Professional *</Label>
-            {activeStaff.length > SEARCH_THRESHOLD && (
+            {staff.length > SEARCH_THRESHOLD && (
               <Input
                 id="appointment-staff-search"
                 value={staffSearch}
@@ -447,11 +450,7 @@ export default function AppointmentCalendarPage() {
   const filter = { fromDate, toDate: toDate + 'T23:59:59Z', ...(staffFilter ? { staffId: staffFilter } : {}) };
   const { appointments, loading, error, create, update, confirm, complete, cancel, noShow } = useAppointments(filter);
   const { patients } = usePatients(undefined, true);
-  const { staff: allStaff } = useStaff({ status: 'ACTIVE' });
-  const staff = useMemo(
-    () => allStaff.filter((member) => member.isActive !== false && member.status !== 'INACTIVE'),
-    [allStaff],
-  );
+  const { professionals: staff } = useAppointmentProfessionals();
 
   const grouped = useMemo(() => {
     const map: Record<string, Appointment[]> = {};

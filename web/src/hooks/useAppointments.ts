@@ -16,6 +16,12 @@ export interface AppointmentInput {
   reason?: string; notes?: string;
 }
 
+export interface AppointmentProfessional {
+  id: string;
+  name: string;
+  specialty?: string;
+}
+
 interface AppointmentFilter {
   fromDate?: string;
   toDate?: string;
@@ -43,6 +49,16 @@ const APPOINTMENTS_QUERY = gql`
       id patientId staffId treatmentId startAt endAt durationMinutes
       status reason notes patientName staffName treatmentName
       createdAt updatedAt cancelledAt completedAt
+    }
+  }
+`;
+
+const APPOINTMENT_PROFESSIONALS_QUERY = gql`
+  query AppointmentProfessionals {
+    appointmentProfessionals {
+      id
+      name
+      specialty
     }
   }
 `;
@@ -78,5 +94,17 @@ export function useAppointments(filter?: AppointmentFilter) {
     complete: (id: string) => completeM({ variables: { id } }).then(ref),
     cancel: (id: string, reason?: string) => cancelM({ variables: { id, input: reason ? { cancellationReason: reason } : undefined } }).then(ref),
     noShow: (id: string) => noShowM({ variables: { id } }).then(ref),
+  };
+}
+
+export function useAppointmentProfessionals() {
+  const { data, loading, error } = useQuery<{
+    appointmentProfessionals: AppointmentProfessional[];
+  }>(APPOINTMENT_PROFESSIONALS_QUERY);
+
+  return {
+    professionals: data?.appointmentProfessionals ?? [],
+    loading,
+    error: error?.message ?? null,
   };
 }

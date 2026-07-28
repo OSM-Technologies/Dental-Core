@@ -44,6 +44,7 @@ const mockAvailability: AvailabilitySlot[] = [
 const mockService = {
   findAll: jest.fn(),
   findOne: jest.fn(),
+  findProfessionals: jest.fn(),
   getAvailability: jest.fn(),
   create: jest.fn(),
   update: jest.fn(),
@@ -108,6 +109,20 @@ describe('AppointmentSchedulingResolver', () => {
       const result = await resolver.professionalAvailability('s1', '2026-08-01');
       expect(mockService.getAvailability).toHaveBeenCalledWith('s1', '2026-08-01');
       expect(result).toEqual(mockAvailability);
+    });
+  });
+
+  describe('appointmentProfessionals query', () => {
+    it('returns the active professionals exposed by the scheduling service', async () => {
+      const professionals = [
+        { id: 's1', name: 'Dr. Smith', specialty: 'GENERAL' },
+      ];
+      mockService.findProfessionals.mockResolvedValue(professionals);
+
+      const result = await resolver.appointmentProfessionals();
+
+      expect(mockService.findProfessionals).toHaveBeenCalledTimes(1);
+      expect(result).toEqual(professionals);
     });
   });
 

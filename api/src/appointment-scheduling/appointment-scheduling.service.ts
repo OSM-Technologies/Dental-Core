@@ -14,6 +14,7 @@ import {
   AppointmentStatus,
 } from './dto/appointment.input';
 import {
+  AppointmentProfessional,
   AppointmentPayload,
   AvailabilitySlot,
 } from './dto/appointment.payload';
@@ -63,6 +64,28 @@ export class AppointmentSchedulingService {
     });
     if (!a) throw new NotFoundException('Appointment not found');
     return this.map(a);
+  }
+
+  async findProfessionals(): Promise<AppointmentProfessional[]> {
+    const professionals = await this.prisma.staffMember.findMany({
+      where: {
+        isActive: true,
+        status: 'ACTIVE',
+        user: { deletedAt: null, status: 'ACTIVE' },
+      },
+      take: 200,
+      include: { user: true },
+      orderBy: [
+        { user: { firstName: 'asc' } },
+        { user: { lastName: 'asc' } },
+      ],
+    });
+
+    return professionals.map((professional) => ({
+      id: professional.id,
+      name: `${professional.user.firstName} ${professional.user.lastName}`,
+      specialty: professional.specialty ?? undefined,
+    }));
   }
 
   async create(

@@ -9,6 +9,7 @@ import {
   AppointmentFilterInput,
 } from './dto/appointment.input';
 import {
+  AppointmentProfessional,
   AppointmentPayload,
   AvailabilitySlot,
 } from './dto/appointment.payload';
@@ -37,6 +38,12 @@ export class AppointmentSchedulingResolver {
   @RequirePermissions('appointment.read')
   appointmentById(@Args('id') id: string): Promise<AppointmentPayload> {
     return this.service.findOne(id);
+  }
+
+  @Query(() => [AppointmentProfessional])
+  @RequirePermissions('appointment.availability.read')
+  appointmentProfessionals(): Promise<AppointmentProfessional[]> {
+    return this.service.findProfessionals();
   }
 
   @Query(() => [AvailabilitySlot])
