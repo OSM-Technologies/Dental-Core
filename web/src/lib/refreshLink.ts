@@ -66,7 +66,10 @@ function getRefreshPromise(): Promise<string> {
 async function clearAfterRefreshFailure(): Promise<void> {
   clearSession();
   await apolloCacheClearer?.();
-  clearSession({ redirect: true });
+  // Hard navigation required — this is called from Apollo link outside React tree
+  if (window.location.pathname !== '/login') {
+    window.location.href = '/login';
+  }
 }
 
 export const refreshLink = onError(({ error, operation, forward }) => {

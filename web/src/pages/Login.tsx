@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { gql } from '@apollo/client';
 import { useMutation } from '@apollo/client/react';
 import { apolloClient } from '@/lib/apollo';
@@ -50,12 +51,14 @@ export default function Login() {
     };
   }
 
+  const navigate = useNavigate();
+
   const [login, { loading }] = useMutation<LoginResponse>(LOGIN_MUTATION, {
     onCompleted: (data) => {
       if (!data) return;
       setSession(data.login);
       apolloClient.clearStore().then(() => {
-        window.location.href = '/dashboard';
+        navigate('/dashboard', { replace: true });
       });
     },
     onError: () => {

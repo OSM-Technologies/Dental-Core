@@ -64,15 +64,33 @@ describe('AppShell', () => {
     expect(aside?.className).toContain('w-16');
   });
 
-  it('renders mobile hamburger button', () => {
+  it('renders mobile header with menu button and brand', () => {
     renderWithStore();
-    expect(screen.getByLabelText('Open navigation')).toBeDefined();
+
+    const header = document.querySelector('header');
+    expect(header).toBeDefined();
+    expect(header?.className).toContain('lg:hidden');
+
+    const menuBtn = screen.getByLabelText('Abrir menu de navegacion');
+    expect(menuBtn).toBeDefined();
+    expect(menuBtn.className).not.toContain('fixed');
+    expect(menuBtn.className).not.toContain('absolute');
+
+    expect(header?.textContent).toContain('DentalCore');
+  });
+
+  it('mobile menu button is in document flow, not fixed or absolute', () => {
+    renderWithStore();
+
+    const menuBtn = screen.getByLabelText('Abrir menu de navegacion');
+    expect(menuBtn.className).not.toContain('fixed');
+    expect(menuBtn.className).not.toContain('absolute');
   });
 
   it('opens mobile navigation via Redux', () => {
     const { store } = renderWithStore();
 
-    const hamburger = screen.getByLabelText('Open navigation');
+    const hamburger = screen.getByLabelText('Abrir menu de navegacion');
     fireEvent.click(hamburger);
 
     expect(store.getState().ui.mobileNavigationOpen).toBe(true);
@@ -95,5 +113,24 @@ describe('AppShell', () => {
 
     const closeBtn = document.querySelector('[role="dialog"] button');
     if (closeBtn) fireEvent.click(closeBtn as HTMLElement);
+  });
+
+  it('page title is inside main content area, not covered by header', () => {
+    renderWithStore();
+
+    const main = document.querySelector('main');
+    expect(main).toBeDefined();
+
+    const header = document.querySelector('header');
+    expect(header).toBeDefined();
+    expect(header?.contains(document.querySelector('main'))).toBe(false);
+  });
+
+  it('no nested buttons inside mobile header', () => {
+    renderWithStore();
+
+    const menuBtn = screen.getByLabelText('Abrir menu de navegacion');
+    const nestedButtons = menuBtn.querySelectorAll('button');
+    expect(nestedButtons.length).toBe(0);
   });
 });

@@ -24,17 +24,24 @@ export function AppShell() {
   return (
     <div className="flex h-svh overflow-hidden bg-background">
       <Sidebar collapsed={collapsed} onToggle={() => dispatch(toggleSidebar())} />
-      <Button
-        variant="outline"
-        size="icon"
-        onClick={() => dispatch(openMobileNavigation())}
-        className="lg:hidden fixed top-3 left-3 z-30 shadow-sm bg-background"
-        aria-label="Open navigation"
-      >
-        <Menu className="size-5" />
-      </Button>
+      <div className="flex flex-1 flex-col min-w-0">
+        <header className="lg:hidden flex shrink-0 items-center gap-3 border-b border-border px-3 py-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => dispatch(openMobileNavigation())}
+            className="size-11 shrink-0"
+            aria-label="Abrir menu de navegacion"
+          >
+            <Menu className="size-5" aria-hidden="true" />
+          </Button>
+          <div className="min-w-0">
+            <span className="font-heading text-sm font-bold text-foreground">DentalCore</span>
+          </div>
+        </header>
+        <main className="flex-1 overflow-y-auto"><Outlet /></main>
+      </div>
       <MobileNavigation open={mobileOpen} onClose={closeMobile} />
-      <main className="flex-1 overflow-y-auto"><Outlet /></main>
     </div>
   );
 }

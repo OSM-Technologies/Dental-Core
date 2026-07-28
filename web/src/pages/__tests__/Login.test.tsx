@@ -1,9 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { MockedProvider } from '@apollo/client/testing/react';
 import { gql } from '@apollo/client';
 import Login from '../Login';
+
+const renderLogin = (mocks: unknown[] = []) =>
+  render(
+    <MemoryRouter>
+      <MockedProvider mocks={mocks} addTypename={false}>
+        <Login />
+      </MockedProvider>
+    </MemoryRouter>
+  );
 
 const LOGIN_MUTATION = gql`
   mutation Login($input: LoginInput!) {
@@ -54,11 +64,7 @@ describe('Login Page', () => {
   });
 
   it('renders login form', () => {
-    render(
-      <MockedProvider>
-        <Login />
-      </MockedProvider>,
-    );
+    renderLogin();
 
     expect(screen.getByText('DentalCore')).toBeDefined();
     expect(screen.getByPlaceholderText('Ingresa tu correo')).toBeDefined();
@@ -68,11 +74,7 @@ describe('Login Page', () => {
 
   it('shows validation error when fields are empty', async () => {
     const user = userEvent.setup();
-    render(
-      <MockedProvider>
-        <Login />
-      </MockedProvider>,
-    );
+    renderLogin();
 
     await user.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
 
@@ -81,11 +83,7 @@ describe('Login Page', () => {
 
   it('shows validation error when only email is empty', async () => {
     const user = userEvent.setup();
-    render(
-      <MockedProvider>
-        <Login />
-      </MockedProvider>,
-    );
+    renderLogin();
 
     await user.type(screen.getByPlaceholderText('••••••••'), 'Password123!');
     await user.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
@@ -95,11 +93,7 @@ describe('Login Page', () => {
 
   it('shows validation error when only password is empty', async () => {
     const user = userEvent.setup();
-    render(
-      <MockedProvider>
-        <Login />
-      </MockedProvider>,
-    );
+    renderLogin();
 
     await user.type(screen.getByPlaceholderText('Ingresa tu correo'), 'dentist@dentalcore.com');
     await user.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
@@ -109,11 +103,7 @@ describe('Login Page', () => {
 
   it('displays error message on invalid credentials', async () => {
     const user = userEvent.setup();
-    render(
-      <MockedProvider mocks={[mockLoginError]}>
-        <Login />
-      </MockedProvider>,
-    );
+    renderLogin([mockLoginError]);
 
     await user.type(screen.getByPlaceholderText('Ingresa tu correo'), 'bad@email.com');
     await user.type(screen.getByPlaceholderText('••••••••'), 'wrongpassword');
@@ -129,11 +119,7 @@ describe('Login Page', () => {
     const user = userEvent.setup();
     const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
 
-    render(
-      <MockedProvider mocks={[mockLoginSuccess]}>
-        <Login />
-      </MockedProvider>,
-    );
+    renderLogin([mockLoginSuccess]);
 
     await user.type(screen.getByPlaceholderText('Ingresa tu correo'), 'dentist@dentalcore.com');
     await user.type(screen.getByPlaceholderText('••••••••'), 'Password123!');
@@ -151,11 +137,7 @@ describe('Login Page', () => {
 
   it('shows loading state while submitting', async () => {
     const user = userEvent.setup();
-    render(
-      <MockedProvider mocks={[mockLoginSuccess]}>
-        <Login />
-      </MockedProvider>,
-    );
+    renderLogin([mockLoginSuccess]);
 
     await user.type(screen.getByPlaceholderText('Ingresa tu correo'), 'dentist@dentalcore.com');
     await user.type(screen.getByPlaceholderText('••••••••'), 'Password123!');
@@ -166,11 +148,7 @@ describe('Login Page', () => {
 
   it('toggles password visibility', async () => {
     const user = userEvent.setup();
-    render(
-      <MockedProvider>
-        <Login />
-      </MockedProvider>,
-    );
+    renderLogin();
 
     const passwordInput = screen.getByPlaceholderText('••••••••');
     expect(passwordInput.getAttribute('type')).toBe('password');
@@ -185,11 +163,7 @@ describe('Login Page', () => {
 
   it('updates email and password values on input change', async () => {
     const user = userEvent.setup();
-    render(
-      <MockedProvider>
-        <Login />
-      </MockedProvider>,
-    );
+    renderLogin();
 
     const emailInput = screen.getByPlaceholderText('Ingresa tu correo');
     const passwordInput = screen.getByPlaceholderText('••••••••');

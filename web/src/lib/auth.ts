@@ -15,10 +15,6 @@ export interface SessionData {
   user: StoredUser;
 }
 
-interface ClearSessionOptions {
-  redirect?: boolean;
-}
-
 const REFRESH_MUTATION = `
   mutation Refresh($input: RefreshInput!) {
     refresh(input: $input) {
@@ -49,14 +45,10 @@ export function setSession(session: SessionData): void {
   localStorage.setItem('user', JSON.stringify(session.user));
 }
 
-export function clearSession({ redirect = false }: ClearSessionOptions = {}): void {
+export function clearSession(): void {
   localStorage.removeItem('accessToken');
   localStorage.removeItem('refreshToken');
   localStorage.removeItem('user');
-
-  if (redirect && window.location.pathname !== '/login') {
-    window.location.href = '/login';
-  }
 }
 
 export function getAccessToken(): string | null {
