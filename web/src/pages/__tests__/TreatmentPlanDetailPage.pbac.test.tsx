@@ -17,51 +17,10 @@ const actions = {
   createSessions: vi.fn(),
 };
 
+const useTreatmentPlanMock = vi.fn();
+
 vi.mock('@/hooks/useTreatmentPlans', () => ({
-  useTreatmentPlan: vi.fn(() => ({
-    plan: {
-      id: 'plan-1',
-      patientId: 'patient-1',
-      clinicalRecordId: 'record-1',
-      title: 'Ortodoncia',
-      description: 'Plan activo',
-      status: 'PROPOSED',
-      discountAmount: 50,
-      estimatedTotal: 250,
-      finalTotal: 200,
-      paidAmount: 0,
-      balance: 200,
-      progressPercentage: 0,
-      totalPlannedSessions: 1,
-      totalCompletedSessions: 0,
-      proposedAt: '2026-07-25T00:00:00.000Z',
-      createdById: 'user-1',
-      createdAt: '2026-07-25T00:00:00.000Z',
-      updatedAt: '2026-07-25T00:00:00.000Z',
-      items: [
-        {
-          id: 'item-1',
-          treatmentPlanId: 'plan-1',
-          treatmentId: 'treatment-1',
-          treatmentName: 'Brackets',
-          quantity: 1,
-          unitPrice: 250,
-          subtotal: 250,
-          estimatedDurationMinutes: 60,
-          plannedSessions: 1,
-          completedSessions: 0,
-          treatmentSnapshot: {},
-          displayOrder: 1,
-          createdById: 'user-1',
-          createdAt: '2026-07-25T00:00:00.000Z',
-        },
-      ],
-      sessions: [],
-    },
-    loading: false,
-    error: null,
-    ...actions,
-  })),
+  useTreatmentPlan: (...args: unknown[]) => useTreatmentPlanMock(...args),
 }));
 
 import TreatmentPlanDetailPage from '@/pages/TreatmentPlanDetailPage';
@@ -80,9 +39,55 @@ function renderPage() {
 }
 
 describe('TreatmentPlanDetailPage PBAC rendering', () => {
+  const defaultPlan = {
+    id: 'plan-1',
+    patientId: 'patient-1',
+    clinicalRecordId: 'record-1',
+    title: 'Ortodoncia',
+    description: 'Plan activo',
+    status: 'PROPOSED' as const,
+    discountAmount: 50,
+    estimatedTotal: 250,
+    finalTotal: 200,
+    paidAmount: 0,
+    balance: 200,
+    progressPercentage: 0,
+    totalPlannedSessions: 1,
+    totalCompletedSessions: 0,
+    proposedAt: '2026-07-25T00:00:00.000Z',
+    createdById: 'user-1',
+    createdAt: '2026-07-25T00:00:00.000Z',
+    updatedAt: '2026-07-25T00:00:00.000Z',
+    items: [
+      {
+        id: 'item-1',
+        treatmentPlanId: 'plan-1',
+        treatmentId: 'treatment-1',
+        treatmentName: 'Brackets',
+        quantity: 1,
+        unitPrice: 250,
+        subtotal: 250,
+        estimatedDurationMinutes: 60,
+        plannedSessions: 1,
+        completedSessions: 0,
+        treatmentSnapshot: {},
+        displayOrder: 1,
+        createdById: 'user-1',
+        createdAt: '2026-07-25T00:00:00.000Z',
+      },
+    ],
+    sessions: [] as Array<Record<string, unknown>>,
+  };
+
   beforeEach(() => {
     clearTestSession();
     vi.clearAllMocks();
+    useTreatmentPlanMock.mockImplementation(() => ({
+      plan: defaultPlan,
+      loading: false,
+      error: null,
+      ...actions,
+    }));
   });
 
   it('hides financial values without treatment_plan.financial.read', () => {
@@ -105,5 +110,194 @@ describe('TreatmentPlanDetailPage PBAC rendering', () => {
     expect(screen.getByText('Financial Summary')).toBeDefined();
     expect(screen.getAllByText('$250.00').length).toBeGreaterThan(0);
     expect(screen.getAllByText('$200.00 MXN').length).toBeGreaterThan(0);
+  });
+});
+
+describe('TreatmentPlanDetailPage behavior', () => {
+  beforeEach(() => {
+    clearTestSession();
+    vi.clearAllMocks();
+    seedTestSession({
+      permissions: ['treatment_plan.read', 'treatment_plan.financial.read'],
+    });
+  });
+
+  it('renders plan info and status badge', () => {
+    useTreatmentPlanMock.mockImplementation(() => ({
+      plan: {
+        id: 'plan-1',
+        patientId: 'patient-1',
+        title: 'Ortodoncia',
+        description: 'Plan activo',
+        status: 'IN_PROGRESS',
+        discountAmount: 50,
+        estimatedTotal: 250,
+        finalTotal: 200,
+        paidAmount: 0,
+        balance: 200,
+        progressPercentage: 50,
+        totalPlannedSessions: 4,
+        totalCompletedSessions: 2,
+        items: [],
+        sessions: [],
+      },
+      loading: false,
+      error: null,
+      ...actions,
+    }));
+
+    renderPage();
+
+    expect(screen.getByText('Ortodoncia')).toBeDefined();
+    expect(screen.getByText('IN_PROGRESS')).toBeDefined();
+    expect(screen.getByText('Progress')).toBeDefined();
+    expect(screen.getByText('50%')).toBeDefined();
+    expect(screen.getByText('2/4 sessions')).toBeDefined();
+  });
+
+  it('renders items list', () => {
+    useTreatmentPlanMock.mockImplementation(() => ({
+      plan: {
+        id: 'plan-1',
+        patientId: 'patient-1',
+        title: 'Ortodoncia',
+        description: null,
+        status: 'APPROVED',
+        discountAmount: null,
+        estimatedTotal: 500,
+        finalTotal: 500,
+        paidAmount: 0,
+        balance: 500,
+        progressPercentage: 0,
+        totalPlannedSessions: 2,
+        totalCompletedSessions: 0,
+        items: [
+          {
+            id: 'item-1',
+            treatmentPlanId: 'plan-1',
+            treatmentId: 'treatment-1',
+            treatmentName: 'Brackets',
+            quantity: 1,
+            unitPrice: 250,
+            subtotal: 250,
+            estimatedDurationMinutes: 60,
+            plannedSessions: 1,
+            completedSessions: 0,
+            treatmentSnapshot: {},
+            displayOrder: 1,
+            createdById: 'user-1',
+            createdAt: '2026-07-25T00:00:00.000Z',
+          },
+          {
+            id: 'item-2',
+            treatmentPlanId: 'plan-1',
+            treatmentId: 'treatment-2',
+            treatmentName: 'Limpieza',
+            quantity: 1,
+            unitPrice: 250,
+            subtotal: 250,
+            estimatedDurationMinutes: 30,
+            plannedSessions: 1,
+            completedSessions: 0,
+            treatmentSnapshot: {},
+            displayOrder: 2,
+            createdById: 'user-1',
+            createdAt: '2026-07-25T00:00:00.000Z',
+          },
+        ],
+        sessions: [],
+      },
+      loading: false,
+      error: null,
+      ...actions,
+    }));
+
+    renderPage();
+
+    expect(screen.getByText('Treatments (2)')).toBeDefined();
+    expect(screen.getByText('Brackets')).toBeDefined();
+    expect(screen.getByText('Limpieza')).toBeDefined();
+  });
+
+  it('renders sessions list', () => {
+    useTreatmentPlanMock.mockImplementation(() => ({
+      plan: {
+        id: 'plan-1',
+        patientId: 'patient-1',
+        title: 'Ortodoncia',
+        description: null,
+        status: 'IN_PROGRESS',
+        discountAmount: null,
+        estimatedTotal: 500,
+        finalTotal: 500,
+        paidAmount: 0,
+        balance: 500,
+        progressPercentage: 25,
+        totalPlannedSessions: 4,
+        totalCompletedSessions: 1,
+        items: [],
+        sessions: [
+          {
+            id: 's-1',
+            treatmentPlanId: 'plan-1',
+            treatmentPlanItemId: null,
+            appointmentId: null,
+            sessionNumber: 1,
+            scheduledAt: null,
+            completedAt: '2026-07-25T10:00:00.000Z',
+            status: 'COMPLETED',
+            notes: null,
+            performedById: null,
+          },
+          {
+            id: 's-2',
+            treatmentPlanId: 'plan-1',
+            treatmentPlanItemId: null,
+            appointmentId: null,
+            sessionNumber: 2,
+            scheduledAt: null,
+            completedAt: null,
+            status: 'SCHEDULED',
+            notes: null,
+            performedById: null,
+          },
+        ],
+      },
+      loading: false,
+      error: null,
+      ...actions,
+    }));
+
+    renderPage();
+
+    expect(screen.getByText('Sessions')).toBeDefined();
+    expect(screen.getByText('#1')).toBeDefined();
+    expect(screen.getByText('#2')).toBeDefined();
+  });
+
+  it('renders loading skeleton', () => {
+    useTreatmentPlanMock.mockImplementation(() => ({
+      plan: null,
+      loading: true,
+      error: null,
+      ...actions,
+    }));
+
+    const { container } = renderPage();
+
+    expect(container.querySelector('.animate-pulse')).toBeDefined();
+  });
+
+  it('renders error state', () => {
+    useTreatmentPlanMock.mockImplementation(() => ({
+      plan: null,
+      loading: false,
+      error: 'Failed to load plan',
+      ...actions,
+    }));
+
+    renderPage();
+
+    expect(screen.getByText('Failed to load plan')).toBeDefined();
   });
 });

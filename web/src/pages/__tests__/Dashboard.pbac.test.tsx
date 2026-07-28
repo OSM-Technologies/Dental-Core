@@ -6,27 +6,10 @@ import {
   seedTestSession,
 } from '@/test-utils/auth';
 
+const useDashboardMock = vi.fn();
+
 vi.mock('@/hooks/useDashboard', () => ({
-  useDashboard: vi.fn(() => ({
-    dashboard: {
-      totalPatients: 12,
-      newPatients: 2,
-      todayAppointments: 4,
-      upcomingAppointmentsCount: 4,
-      completedAppointments: 3,
-      cancelledAppointments: 1,
-      estimatedRevenue: 1200,
-      confirmedRevenue: 800,
-      dentistOccupancy: [],
-      mostUsedTreatments: [
-        { treatmentName: 'Limpieza', count: 3, revenue: 450 },
-      ],
-      upcomingAppointments: [],
-    },
-    loading: false,
-    error: null,
-    refetch: vi.fn(),
-  })),
+  useDashboard: (...args: unknown[]) => useDashboardMock(...args),
 }));
 
 import DashboardPage from '@/pages/Dashboard';
@@ -39,9 +22,31 @@ function renderPage() {
   );
 }
 
+const defaultDashboard = {
+  totalPatients: 12,
+  newPatients: 2,
+  todayAppointments: 4,
+  upcomingAppointmentsCount: 4,
+  completedAppointments: 3,
+  cancelledAppointments: 1,
+  estimatedRevenue: 1200,
+  confirmedRevenue: 800,
+  dentistOccupancy: [],
+  mostUsedTreatments: [
+    { treatmentName: 'Limpieza', count: 3, revenue: 450 },
+  ],
+  upcomingAppointments: [],
+};
+
 describe('DashboardPage PBAC rendering', () => {
   beforeEach(() => {
     clearTestSession();
+    useDashboardMock.mockImplementation(() => ({
+      dashboard: defaultDashboard,
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    }));
   });
 
   it('hides revenue metrics and create actions without permissions', () => {
@@ -83,5 +88,76 @@ describe('DashboardPage PBAC rendering', () => {
     expect(
       screen.getByRole('button', { name: /new appointment/i }),
     ).toBeDefined();
+  });
+});
+
+describe('DashboardPage behavior', () => {
+  beforeEach(() => {
+    clearTestSession();
+    seedTestSession({
+      permissions: ['dashboard.read', 'dashboard.revenue.read', 'appointment.read', 'patient.read', 'treatment.read'],
+    });
+  });
+
+  it('renders KPI cards', () => {
+    useDashboardMock.mockReturnValue({
+      dashboard: defaultDashboard,
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    renderPage();
+
+    expect(screen.getByText('Dashboard')).toBeDefined();
+    expect(screen.getByText('Total Patients')).toBeDefined();
+    expect(screen.getByText('12')).toBeDefined();
+    expect(screen.getByText('New Patients')).toBeDefined();
+    expect(screen.getByText("Today's Appts")).toBeDefined();
+    expect(screen.getByText('4')).toBeDefined();
+    expect(screen.getByText('Completed')).toBeDefined();
+    expect(screen.getByText('Cancelled')).toBeDefined();
+    expect(screen.getByText('Est. Revenue')).toBeDefined();
+    expect(screen.getByText('Conf. Revenue')).toBeDefined();
+  });
+
+  it('renders loading skeleton', () => {
+    useDashboardMock.mockReturnValue({
+      dashboard: undefined,
+      loading: true,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    const { container } = renderPage();
+
+    const skeletons = container.querySelectorAll('[data-slot="skeleton"]');
+    expect(skeletons.length).toBeGreaterThan(0);
+  });
+
+  it('renders error state', () => {
+    useDashboardMock.mockReturnValue({
+      dashboard: undefined,
+      loading: false,
+      error: 'Failed to load dashboard',
+      refetch: vi.fn(),
+    });
+
+    renderPage();
+
+    expect(screen.getByText('Failed to load dashboard')).toBeDefined();
+  });
+
+  it('renders empty state when no data is available', () => {
+    useDashboardMock.mockReturnValue({
+      dashboard: undefined,
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    renderPage();
+
+    expect(screen.getByText('No data available')).toBeDefined();
   });
 });
