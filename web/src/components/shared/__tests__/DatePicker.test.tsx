@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { DatePicker } from '../DatePicker';
 
 describe('DatePicker', () => {
@@ -74,10 +75,30 @@ describe('DatePicker', () => {
       day: 'numeric',
       year: 'numeric',
     });
-    const yesterdayBtn = document.querySelector(`[aria-label="Select ${yesterdayLabel}"]`);
-    if (yesterdayBtn) {
-      expect((yesterdayBtn as HTMLButtonElement).disabled).toBe(true);
-    }
+    const yesterdayBtn = document.querySelector(`[aria-label="${yesterdayLabel}"]`);
+    expect(yesterdayBtn).not.toBeNull();
+    expect((yesterdayBtn as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('moves focus into the calendar and returns it to the trigger on Escape', async () => {
+    const user = userEvent.setup();
+    render(
+      <DatePicker
+        value={new Date(2026, 6, 27)}
+        onChange={vi.fn()}
+        locale="es-MX"
+        ariaLabel="Elegir fecha"
+      />,
+    );
+
+    const trigger = screen.getByRole('button', { name: 'Elegir fecha' });
+    await user.click(trigger);
+
+    const selectedDay = screen.getByRole('button', { name: /27 de julio de 2026, seleccionado/i });
+    expect(selectedDay).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    expect(trigger).toHaveFocus();
   });
 
   it('applies custom className', () => {

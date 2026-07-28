@@ -104,10 +104,10 @@ describe('AppointmentCalendarPage appointment form', () => {
     fireEvent.change(screen.getByLabelText(/professional|dentist/i), { target: { value: 'staff-1' } });
 
     await user.click(screen.getByRole('button', { name: /choose start date/i }));
-    await user.click(screen.getByRole('button', { name: /next month/i }));
-    const calendar = screen.getByRole('grid', { name: /calendar/i });
+    await user.click(screen.getByRole('button', { name: /mes siguiente/i }));
+    const calendar = screen.getByRole('grid');
     const selectableDay = within(calendar)
-      .getAllByRole('button', { name: /^select /i })
+      .getAllByRole('button')
       .find((button) => !(button as HTMLButtonElement).disabled);
     expect(selectableDay).toBeDefined();
     await user.click(selectableDay as HTMLButtonElement);
@@ -165,9 +165,9 @@ describe('AppointmentCalendarPage appointment form', () => {
     fireEvent.change(screen.getByLabelText(/patient/i), { target: { value: 'patient-1' } });
     fireEvent.change(screen.getByLabelText(/professional|dentist/i), { target: { value: 'staff-1' } });
     await user.click(screen.getByRole('button', { name: /choose start date/i }));
-    await user.click(screen.getByRole('button', { name: /next month/i }));
-    const selectableDay = within(screen.getByRole('grid', { name: /calendar/i }))
-      .getAllByRole('button', { name: /^select /i })
+    await user.click(screen.getByRole('button', { name: /mes siguiente/i }));
+    const selectableDay = within(screen.getByRole('grid'))
+      .getAllByRole('button')
       .find((button) => !(button as HTMLButtonElement).disabled);
     await user.click(selectableDay as HTMLButtonElement);
     await user.click(screen.getByRole('button', { name: /create appointment/i }));

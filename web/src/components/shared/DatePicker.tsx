@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { CalendarIcon } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
@@ -31,6 +31,7 @@ export function DatePicker({
   ariaDescribedby,
 }: DatePickerProps) {
   const [open, setOpen] = useState(false);
+  const contentRef = useRef<HTMLDivElement>(null);
 
   const display = value
     ? value.toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' })
@@ -60,7 +61,11 @@ export function DatePicker({
         <CalendarIcon className="size-4 shrink-0 text-muted-foreground" />
         <span className="truncate">{display}</span>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-0" initialFocus>
+      <PopoverContent
+        ref={contentRef}
+        className="w-auto p-0"
+        initialFocus={() => contentRef.current?.querySelector<HTMLElement>('[role="grid"] button[tabindex="0"]') || null}
+      >
         <Calendar selected={value} onSelect={handleSelect} disablePast={disablePast} locale={locale} />
       </PopoverContent>
     </Popover>

@@ -201,10 +201,10 @@ test.describe('Appointment E2E', () => {
     await staffSelect.selectOption({ label: 'Ana Martinez · ODONTOLOGIA_GENERAL' });
 
     await page.getByRole('button', { name: 'Choose start date' }).click();
-    await page.getByRole('button', { name: 'Next month' }).click();
+    await page.getByRole('button', { name: /mes siguiente/i }).click();
     const startDay = page
-      .getByRole('grid', { name: /calendar/i })
-      .getByRole('button', { name: /^Select / })
+      .getByRole('grid')
+      .locator('button:not([disabled])')
       .first();
     const selectedDateLabel = await startDay.getAttribute('aria-label');
     expect(selectedDateLabel).not.toBeNull();
@@ -235,7 +235,7 @@ test.describe('Appointment E2E', () => {
     expect(createBody.errors, JSON.stringify(createBody.errors)).toBeUndefined();
 
     await page.getByRole('button', { name: 'Choose schedule date' }).click();
-    await page.getByRole('button', { name: 'Next month' }).click();
+    await page.getByRole('button', { name: /mes siguiente/i }).click();
     await page.getByRole('button', { name: selectedDateLabel || '' }).click();
     await expect(page.getByText(reason)).toBeVisible({ timeout: 10000 });
   });
