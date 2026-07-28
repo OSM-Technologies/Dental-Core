@@ -1,4 +1,4 @@
-import { gql } from '@apollo/client';
+import { gql, NetworkStatus } from '@apollo/client';
 import { useQuery, useMutation } from '@apollo/client/react';
 import type { Page } from '@/types/gql';
 
@@ -27,11 +27,23 @@ interface PatientsQueryData {
   patients: Page<Patient>;
 }
 
-const PATIENTS_QUERY = gql`
+interface PatientByIdQueryData {
+  patientById: Patient;
+}
+
+export const PATIENTS_QUERY = gql`
   query Patients($filter: PatientFilterInput, $skip: Int, $take: Int) {
     patients(filter: $filter, skip: $skip, take: $take) {
       items { id firstName lastName email phone dateOfBirth gender address allergies emergencyContactName emergencyContactPhone emergencyContactRelationship isActive createdAt updatedAt }
       total skip take
+    }
+  }
+`;
+
+const PATIENT_BY_ID_QUERY = gql`
+  query PatientByIdForLookup($id: String!) {
+    patientById(id: $id) {
+      id firstName lastName email phone dateOfBirth gender address allergies emergencyContactName emergencyContactPhone emergencyContactRelationship isActive createdAt updatedAt
     }
   }
 `;
@@ -60,13 +72,18 @@ const REACTIVATE_MUTATION = gql`
   }
 `;
 
-export function usePatients(search?: string, activeOnly?: boolean) {
+export function usePatients(search?: string, activeOnly?: boolean, selectedId?: string) {
   const filter: PatientFilter = {};
   if (search) filter.search = search;
   if (activeOnly !== undefined) filter.isActive = activeOnly;
 
-  const { data, loading, error, refetch, fetchMore } = useQuery<PatientsQueryData>(PATIENTS_QUERY, {
+  const { data, loading, error, refetch, fetchMore, networkStatus } = useQuery<PatientsQueryData>(PATIENTS_QUERY, {
     variables: { filter, skip: 0, take: 20 },
+    notifyOnNetworkStatusChange: true,
+  });
+  const { data: selectedData } = useQuery<PatientByIdQueryData>(PATIENT_BY_ID_QUERY, {
+    variables: { id: selectedId || '' },
+    skip: !selectedId,
   });
 
   const [createMutation] = useMutation(CREATE_MUTATION);
@@ -74,13 +91,29 @@ export function usePatients(search?: string, activeOnly?: boolean) {
   const [deactivateMutation] = useMutation(DEACTIVATE_MUTATION);
   const [reactivateMutation] = useMutation(REACTIVATE_MUTATION);
 
-  const patients: Patient[] = data?.patients?.items || [];
+  const pagePatients: Patient[] = data?.patients?.items || [];
+  const selectedPatient = selectedData?.patientById;
+  const patients = selectedPatient && !pagePatients.some((patient) => patient.id === selectedPatient.id)
+    ? [selectedPatient, ...pagePatients]
+    : pagePatients;
   const total = data?.patients?.total || 0;
+  const hasMore = pagePatients.length < total;
+  const loadingMore = networkStatus === NetworkStatus.fetchMore;
 
-  const loadMore = () => {
-    if (patients.length < total) {
-      fetchMore({ variables: { skip: patients.length } });
-    }
+  const loadMore = async () => {
+    if (!hasMore || loadingMore) return;
+    await fetchMore({
+      variables: { skip: pagePatients.length },
+      updateQuery: (previous, { fetchMoreResult }) => {
+        if (!fetchMoreResult?.patients) return previous;
+        return {
+          patients: {
+            ...fetchMoreResult.patients,
+            items: [...previous.patients.items, ...fetchMoreResult.patients.items],
+          },
+        };
+      },
+    });
   };
 
   const create = (input: PatientInput) => createMutation({ variables: { input } }).then(() => refetch());
@@ -88,5 +121,18 @@ export function usePatients(search?: string, activeOnly?: boolean) {
   const deactivate = (id: string) => deactivateMutation({ variables: { id } }).then(() => refetch());
   const reactivate = (id: string) => reactivateMutation({ variables: { id } }).then(() => refetch());
 
-  return { patients, total, loading, error: error?.message || null, loadMore, create, update, deactivate, reactivate, refetch };
+  return {
+    patients,
+    total,
+    loading,
+    loadingMore,
+    hasMore,
+    error: error?.message || null,
+    loadMore,
+    create,
+    update,
+    deactivate,
+    reactivate,
+    refetch,
+  };
 }

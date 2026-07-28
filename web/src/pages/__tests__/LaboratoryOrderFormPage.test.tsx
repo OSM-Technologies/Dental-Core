@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 const createOrder = vi.fn().mockResolvedValue({ data: { createLaboratoryOrder: { id: 'lo1' } } });
@@ -80,6 +81,7 @@ describe('LaboratoryOrderFormPage', () => {
   });
 
   it('creates order with real selector values', async () => {
+    const user = userEvent.setup();
     render(
       <MemoryRouter initialEntries={['/lab/new']}>
         <Routes>
@@ -89,13 +91,13 @@ describe('LaboratoryOrderFormPage', () => {
       </MemoryRouter>,
     );
 
-    const selects = screen.getAllByRole('combobox');
-    fireEvent.change(selects[0], { target: { value: 'p1' } });
-    fireEvent.change(selects[1], { target: { value: 's1' } });
-    fireEvent.change(selects[2], { target: { value: 'lab1' } });
-    fireEvent.change(selects[3], { target: { value: 't1' } });
-    fireEvent.change(selects[4], { target: { value: 'tp1' } });
-    fireEvent.change(selects[5], { target: { value: 'tpi1' } });
+    await user.click(screen.getByLabelText('Paciente *'));
+    await user.click(await screen.findByRole('option', { name: /Ana Pérez/i }));
+    fireEvent.change(screen.getByLabelText('Odontólogo responsable *'), { target: { value: 's1' } });
+    fireEvent.change(screen.getByLabelText('Laboratorio *'), { target: { value: 'lab1' } });
+    fireEvent.change(screen.getByLabelText('Tratamiento'), { target: { value: 't1' } });
+    fireEvent.change(screen.getByLabelText('Plan de tratamiento'), { target: { value: 'tp1' } });
+    fireEvent.change(screen.getByLabelText('Ítem del plan'), { target: { value: 'tpi1' } });
     fireEvent.change(screen.getByPlaceholderText('11, 12, 21'), { target: { value: '11, 12' } });
     fireEvent.change(screen.getByPlaceholderText('Instrucciones para el laboratorio'), { target: { value: 'Corona zirconia' } });
 

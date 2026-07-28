@@ -194,8 +194,29 @@ test.describe('Appointment E2E', () => {
     await page.getByRole('button', { name: 'New Appointment' }).click();
     await expect(page.getByRole('heading', { name: 'New Appointment' })).toBeVisible();
 
-    const patientSelect = page.locator('#appointment-patient');
-    await patientSelect.selectOption({ index: 1 });
+    const patientCombobox = page.locator('#appointment-patient');
+    const patientSearchResponsePromise = page.waitForResponse((response) => {
+      const request = response.request();
+      if (!response.url().endsWith('/graphql') || request.method() !== 'POST') {
+        return false;
+      }
+      try {
+        const body = request.postDataJSON() as {
+          operationName?: string;
+          variables?: { filter?: { search?: string } };
+        };
+        return body.operationName === 'Patients' && body.variables?.filter?.search === 'Maria';
+      } catch {
+        return false;
+      }
+    });
+    await patientCombobox.fill('Maria');
+    const patientSearchResponse = await patientSearchResponsePromise;
+    const patientSearchBody = (await patientSearchResponse.json()) as {
+      errors?: Array<{ message: string }>;
+    };
+    expect(patientSearchBody.errors, JSON.stringify(patientSearchBody.errors)).toBeUndefined();
+    await page.getByRole('option', { name: /Maria/i }).first().click();
 
     const staffSelect = page.locator('#appointment-staff');
     await staffSelect.selectOption({ label: 'Ana Martinez · ODONTOLOGIA_GENERAL' });

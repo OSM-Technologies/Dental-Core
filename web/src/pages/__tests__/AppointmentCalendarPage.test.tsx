@@ -69,6 +69,11 @@ function renderPage() {
   return render(<AppointmentCalendarPage />);
 }
 
+async function selectPatient(user: ReturnType<typeof userEvent.setup>, name: RegExp) {
+  await user.click(screen.getByLabelText(/patient/i));
+  await user.click(await screen.findByRole('option', { name }));
+}
+
 describe('AppointmentCalendarPage appointment form', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -88,9 +93,11 @@ describe('AppointmentCalendarPage appointment form', () => {
     expect(screen.queryByText(/staff id/i)).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText(/uuid/i)).not.toBeInTheDocument();
 
-    expect(screen.getByLabelText(/patient/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/patient/i)).toHaveAttribute(
+      'placeholder',
+      'Buscar paciente por nombre, correo o teléfono',
+    );
     expect(screen.getByLabelText(/professional|dentist/i)).toBeInTheDocument();
-    expect(screen.getByText(/select a patient/i)).toBeInTheDocument();
     expect(screen.getByText(/select a dentist|select a professional/i)).toBeInTheDocument();
   });
 
@@ -100,7 +107,7 @@ describe('AppointmentCalendarPage appointment form', () => {
 
     await user.click(screen.getByRole('button', { name: /new appointment/i }));
 
-    fireEvent.change(screen.getByLabelText(/patient/i), { target: { value: 'patient-1' } });
+    await selectPatient(user, /Ana Pérez/i);
     fireEvent.change(screen.getByLabelText(/professional|dentist/i), { target: { value: 'staff-1' } });
 
     await user.click(screen.getByRole('button', { name: /choose start date/i }));
@@ -138,12 +145,12 @@ describe('AppointmentCalendarPage appointment form', () => {
     renderPage();
 
     await user.click(screen.getByRole('button', { name: /new appointment/i }));
-    fireEvent.change(screen.getByLabelText(/patient/i), { target: { value: 'patient-2' } });
+    await selectPatient(user, /Luis Gómez/i);
     await user.click(screen.getByRole('button', { name: /create appointment/i }));
 
     expect(screen.getByText(/professional is required/i)).toBeInTheDocument();
     expect(screen.getByText(/start date and time is required/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/patient/i)).toHaveValue('patient-2');
+    expect(screen.getByLabelText(/patient/i)).toHaveValue('Luis Gómez');
     expect(screen.getByLabelText(/professional|dentist/i)).toHaveAttribute(
       'aria-describedby',
       'appointment-staff-error',
@@ -162,7 +169,7 @@ describe('AppointmentCalendarPage appointment form', () => {
     renderPage();
 
     await user.click(screen.getByRole('button', { name: /new appointment/i }));
-    fireEvent.change(screen.getByLabelText(/patient/i), { target: { value: 'patient-1' } });
+    await selectPatient(user, /Ana Pérez/i);
     fireEvent.change(screen.getByLabelText(/professional|dentist/i), { target: { value: 'staff-1' } });
     await user.click(screen.getByRole('button', { name: /choose start date/i }));
     await user.click(screen.getByRole('button', { name: /mes siguiente/i }));
@@ -173,7 +180,7 @@ describe('AppointmentCalendarPage appointment form', () => {
     await user.click(screen.getByRole('button', { name: /create appointment/i }));
 
     expect(await screen.findByText('No se pudo guardar la cita.')).toBeVisible();
-    expect(screen.getByLabelText(/patient/i)).toHaveValue('patient-1');
+    expect(screen.getByLabelText(/patient/i)).toHaveValue('Ana Pérez');
     expect(screen.getByRole('dialog')).toBeVisible();
   });
 

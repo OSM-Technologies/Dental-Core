@@ -1,8 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useAppointmentProfessionals, useAppointments } from '@/hooks/useAppointments';
 import type { Appointment, AppointmentInput, AppointmentProfessional } from '@/hooks/useAppointments';
-import { usePatients } from '@/hooks/usePatients';
-import type { Patient } from '@/hooks/usePatients';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -24,6 +22,7 @@ import { PageHeader } from '@/components/shared/PageHeader';
 import { DatePicker } from '@/components/shared/DatePicker';
 import { ActionDialog } from '@/components/shared/ActionDialog';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { PatientCombobox } from '@/components/shared/PatientCombobox';
 
 type ViewMode = 'day' | 'week';
 
@@ -96,12 +95,6 @@ function formatProfessional(professional: AppointmentProfessional): string {
   return [professional.name, professional.specialty].filter(Boolean).join(' · ');
 }
 
-function formatPatient(patient: Patient): string {
-  const name = `${patient.firstName} ${patient.lastName}`.trim();
-  const contact = [patient.email, patient.phone].filter(Boolean).join(' · ');
-  return contact ? `${name} · ${contact}` : name;
-}
-
 function matchesSearch(value: string, search: string): boolean {
   return value.toLowerCase().includes(search.trim().toLowerCase());
 }
@@ -138,9 +131,9 @@ function AppointmentCard({ a, onAction }: { a: Appointment; onAction: (action: s
   );
 }
 
-function AppointmentForm({ open, onClose, onSave, staffId, appointment, patients, staff }: {
+function AppointmentForm({ open, onClose, onSave, staffId, appointment, staff }: {
   open: boolean; onClose: () => void; onSave: (d: AppointmentInput, id?: string) => Promise<unknown> | unknown;
-  staffId?: string; appointment?: Appointment; patients: Patient[]; staff: AppointmentProfessional[];
+  staffId?: string; appointment?: Appointment; staff: AppointmentProfessional[];
 }) {
   const initialStart = parseDateTime(appointment?.startAt);
   const initialDuration = appointment?.durationMinutes || 30;
@@ -164,23 +157,11 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, patients
   const [selectedStartDate, setSelectedStartDate] = useState<Date | null>(initialDateOnly);
   const [startHour, setStartHour] = useState(initialHour);
   const [startMinute, setStartMinute] = useState(initialMinute);
-  const [patientSearch, setPatientSearch] = useState('');
   const [staffSearch, setStaffSearch] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState('');
   const [saving, setSaving] = useState(false);
   const isEdit = !!appointment;
-
-  const activePatients = useMemo(() => patients.filter((patient) => patient.isActive !== false), [patients]);
-  const visiblePatients = useMemo(() => {
-    if (!patientSearch.trim()) return activePatients;
-    return activePatients.filter((patient) =>
-      matchesSearch(
-        `${patient.firstName} ${patient.lastName} ${patient.email || ''} ${patient.phone || ''}`,
-        patientSearch,
-      ),
-    );
-  }, [activePatients, patientSearch]);
 
   const visibleStaff = useMemo(() => {
     if (!staffSearch.trim()) return staff;
@@ -279,27 +260,15 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, patients
         <div className="space-y-4">
           <FormField data-invalid={!!errors.patientId}>
             <Label htmlFor="appointment-patient">Patient *</Label>
-            {activePatients.length > SEARCH_THRESHOLD && (
-              <Input
-                id="appointment-patient-search"
-                value={patientSearch}
-                onChange={(event) => setPatientSearch(event.target.value)}
-                placeholder="Search by name, email or phone"
-                aria-label="Search patients"
-              />
-            )}
-            <NativeSelect
+            <PatientCombobox
               id="appointment-patient"
               value={form.patientId}
-              onChange={(event) => set('patientId', event.target.value)}
-              aria-invalid={!!errors.patientId}
-              aria-describedby={patientErrorId}
-            >
-              <option value="">Select a patient</option>
-              {visiblePatients.map((patient) => (
-                <option key={patient.id} value={patient.id}>{formatPatient(patient)}</option>
-              ))}
-            </NativeSelect>
+              selectedLabel={appointment?.patientName}
+              onValueChange={(patientId) => set('patientId', patientId)}
+              disabled={saving}
+              ariaInvalid={!!errors.patientId}
+              ariaDescribedby={patientErrorId}
+            />
             {errors.patientId && <FormMessage id={patientErrorId}>{errors.patientId}</FormMessage>}
           </FormField>
 
@@ -457,7 +426,6 @@ export default function AppointmentCalendarPage() {
 
   const filter = { fromDate, toDate: toDate + 'T23:59:59Z', ...(staffFilter ? { staffId: staffFilter } : {}) };
   const { appointments, loading, error, create, update, confirm, complete, cancel, noShow } = useAppointments(filter);
-  const { patients } = usePatients(undefined, true);
   const { professionals: staff } = useAppointmentProfessionals();
 
   const grouped = useMemo(() => {
@@ -569,7 +537,6 @@ export default function AppointmentCalendarPage() {
         onSave={(data, id) => id ? update(id, data) : create(data)}
         staffId={staffFilter}
         appointment={editAppointment}
-        patients={patients}
         staff={staff}
       />
       <ActionDialog

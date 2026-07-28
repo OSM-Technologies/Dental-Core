@@ -3,7 +3,6 @@ import { useQuery } from '@apollo/client/react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useStaff } from '@/hooks/useStaff';
-import { usePatients } from '@/hooks/usePatients';
 import { useTreatments } from '@/hooks/useTreatments';
 import {
   useLaboratories,
@@ -18,6 +17,7 @@ import { Label } from '@/components/ui/label';
 import { FormField, FormMessage } from '@/components/ui/form-field';
 import { Textarea } from '@/components/ui/textarea';
 import { NativeSelect } from '@/components/ui/select';
+import { PatientCombobox } from '@/components/shared/PatientCombobox';
 
 const PLANS_QUERY = gql`
   query PatientPlansForLab($patientId: String!) {
@@ -91,7 +91,6 @@ export default function LaboratoryOrderFormPage() {
   const isEdit = Boolean(orderId);
   const { order, loading: orderLoading } = useLaboratoryOrder(orderId || '');
   const { createOrder, updateOrder } = useLaboratoryOrderMutations();
-  const { patients } = usePatients(undefined, true);
   const { laboratories } = useLaboratories({ isActive: true });
   const { treatments } = useTreatments();
   const { staff } = useStaff({ status: 'ACTIVE' });
@@ -243,17 +242,15 @@ export default function LaboratoryOrderFormPage() {
             <div className="grid md:grid-cols-2 gap-3">
               <FormField data-invalid={!!errors.patientId}>
                 <Label htmlFor="lab-order-patient">Paciente *</Label>
-                <NativeSelect
+                <PatientCombobox
                   id="lab-order-patient"
                   value={form.patientId}
-                  onChange={(e) => set('patientId', e.target.value)}
+                  selectedLabel={order?.patientName}
+                  onValueChange={(patientId) => set('patientId', patientId)}
                   disabled={saving}
-                  aria-invalid={!!errors.patientId}
-                  aria-describedby={errors.patientId ? 'lab-order-patient-error' : undefined}
-                >
-                  <option value="">Seleccionar paciente</option>
-                  {patients.map((patient) => <option key={patient.id} value={patient.id}>{patient.firstName} {patient.lastName}</option>)}
-                </NativeSelect>
+                  ariaInvalid={!!errors.patientId}
+                  ariaDescribedby={errors.patientId ? 'lab-order-patient-error' : undefined}
+                />
                 {errors.patientId && <FormMessage id="lab-order-patient-error">{errors.patientId}</FormMessage>}
               </FormField>
               <FormField data-invalid={!!errors.staffId}>
