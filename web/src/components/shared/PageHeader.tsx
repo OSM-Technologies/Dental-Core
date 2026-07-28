@@ -15,7 +15,7 @@ export function PageHeader({
   description,
   count,
   action,
-  responsive = false,
+  responsive = true,
   className,
 }: PageHeaderProps) {
   const subtitle =

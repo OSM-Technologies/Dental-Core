@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Provider } from 'react-redux';
@@ -6,9 +6,11 @@ import { configureStore } from '@reduxjs/toolkit';
 import { uiReducer } from '@/store/slices/uiSlice';
 import { AppShell } from '../AppShell';
 
+let desktopMatches = true;
+
 Object.defineProperty(window, 'matchMedia', {
   value: vi.fn().mockImplementation(() => ({
-    matches: false,
+    matches: desktopMatches,
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   })),
@@ -32,10 +34,14 @@ function renderWithStore(initialUi = { sidebarCollapsed: false, mobileNavigation
 }
 
 describe('AppShell', () => {
+  beforeEach(() => {
+    desktopMatches = true;
+  });
+
   it('renders sidebar and content area', () => {
     renderWithStore();
-    expect(document.querySelector('aside')).toBeDefined();
-    expect(document.querySelector('main')).toBeDefined();
+    expect(document.querySelector('aside')).not.toBeNull();
+    expect(document.querySelector('main')).not.toBeNull();
   });
 
   it('sidebar starts expanded by default', () => {
@@ -65,11 +71,12 @@ describe('AppShell', () => {
   });
 
   it('renders mobile header with menu button and brand', () => {
+    desktopMatches = false;
     renderWithStore();
 
     const header = document.querySelector('header');
-    expect(header).toBeDefined();
-    expect(header?.className).toContain('lg:hidden');
+    expect(header).not.toBeNull();
+    expect(document.querySelector('aside')).toBeNull();
 
     const menuBtn = screen.getByLabelText('Abrir menu de navegacion');
     expect(menuBtn).toBeDefined();
@@ -80,6 +87,7 @@ describe('AppShell', () => {
   });
 
   it('mobile menu button is in document flow, not fixed or absolute', () => {
+    desktopMatches = false;
     renderWithStore();
 
     const menuBtn = screen.getByLabelText('Abrir menu de navegacion');
@@ -88,6 +96,7 @@ describe('AppShell', () => {
   });
 
   it('opens mobile navigation via Redux', () => {
+    desktopMatches = false;
     const { store } = renderWithStore();
 
     const hamburger = screen.getByLabelText('Abrir menu de navegacion');
@@ -98,6 +107,7 @@ describe('AppShell', () => {
   });
 
   it('closes mobile navigation via Redux', () => {
+    desktopMatches = false;
     render(
       <Provider
         store={configureStore({
@@ -116,17 +126,19 @@ describe('AppShell', () => {
   });
 
   it('page title is inside main content area, not covered by header', () => {
+    desktopMatches = false;
     renderWithStore();
 
     const main = document.querySelector('main');
-    expect(main).toBeDefined();
+    expect(main).not.toBeNull();
 
     const header = document.querySelector('header');
-    expect(header).toBeDefined();
+    expect(header).not.toBeNull();
     expect(header?.contains(document.querySelector('main'))).toBe(false);
   });
 
   it('no nested buttons inside mobile header', () => {
+    desktopMatches = false;
     renderWithStore();
 
     const menuBtn = screen.getByLabelText('Abrir menu de navegacion');

@@ -368,10 +368,10 @@ export default function AccessControlPage() {
         <ShieldCheck className="size-6 text-secondary" />
       </div>
 
-      <section className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-        <div className="rounded-lg border border-border bg-card p-4">
+      <section className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+        <div className="min-w-0 rounded-lg border border-border bg-card p-4">
           <div className="mb-4 flex flex-wrap items-end gap-3">
-            <label className="min-w-64 flex-1 text-sm font-medium text-foreground">
+            <label className="w-full min-w-0 flex-1 basis-full text-sm font-medium text-foreground sm:min-w-64 sm:basis-auto">
               Rol
               <NativeSelect
                 className="mt-1"
@@ -385,7 +385,7 @@ export default function AccessControlPage() {
                 ))}
               </NativeSelect>
             </label>
-            <div className="grid min-w-72 flex-1 grid-cols-[1fr_1fr_auto] gap-2">
+            <div className="grid w-full min-w-0 flex-1 basis-full grid-cols-1 gap-2 sm:min-w-72 sm:basis-auto sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
               <Input
                 aria-label="Código del nuevo rol"
                 placeholder="Codigo"
@@ -410,7 +410,7 @@ export default function AccessControlPage() {
                 {selectedRole.isActive ? 'Activo' : 'Inactivo'}
               </Badge>
               {selectedRole.isSystem && <Badge variant="outline">Sistema</Badge>}
-              <span className="text-muted-foreground">
+              <span className="min-w-0 break-words text-muted-foreground">
                 {selectedRole.description}
               </span>
             </div>
@@ -418,8 +418,8 @@ export default function AccessControlPage() {
 
           <div className="grid gap-4 md:grid-cols-2">
             {Object.entries(permissionGroups).map(([module, modulePermissions]) => (
-              <div key={module} className="rounded-lg border border-border p-3">
-                <h2 className="mb-2 text-sm font-semibold uppercase text-muted-foreground">
+              <div key={module} className="min-w-0 rounded-lg border border-border p-3">
+                <h2 className="mb-2 break-all text-sm font-semibold uppercase text-muted-foreground">
                   {module}
                 </h2>
                 <div className="space-y-2">
@@ -438,11 +438,11 @@ export default function AccessControlPage() {
                           )
                         }
                       />
-                      <span>
+                      <span className="min-w-0">
                         <span className="block font-medium text-foreground">
                           {permission.name}
                         </span>
-                        <span className="block text-xs text-muted-foreground">
+                        <span className="block break-all text-xs text-muted-foreground">
                           {permission.code}
                         </span>
                       </span>
@@ -454,8 +454,8 @@ export default function AccessControlPage() {
           </div>
         </div>
 
-        <div className="space-y-4">
-          <section className="rounded-lg border border-border bg-card p-4">
+        <div className="min-w-0 space-y-4">
+          <section className="min-w-0 rounded-lg border border-border bg-card p-4">
             <label className="text-sm font-medium text-foreground">
               Usuario
               <NativeSelect
@@ -477,11 +477,11 @@ export default function AccessControlPage() {
             )}
           </section>
 
-          <section className="rounded-lg border border-border bg-card p-4">
+          <section className="min-w-0 rounded-lg border border-border bg-card p-4">
             <h2 className="mb-3 text-sm font-semibold text-foreground">
               Roles del usuario
             </h2>
-            <div className="mb-3 flex gap-2">
+            <div className="mb-3 flex min-w-0 flex-col gap-2 sm:flex-row">
               <NativeSelect
                 aria-label="Rol para asignar"
                 value={roleToAssignValue}
@@ -516,11 +516,11 @@ export default function AccessControlPage() {
             </div>
           </section>
 
-          <section className="rounded-lg border border-border bg-card p-4">
+          <section className="min-w-0 rounded-lg border border-border bg-card p-4">
             <h2 className="mb-3 text-sm font-semibold text-foreground">
               Permisos directos
             </h2>
-            <div className="mb-3 grid grid-cols-[1fr_auto_auto] gap-2">
+            <div className="mb-3 grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
               <NativeSelect
                 aria-label="Permiso directo"
                 value={permissionToAssignValue}
@@ -566,7 +566,7 @@ export default function AccessControlPage() {
             </div>
           </section>
 
-          <section className="rounded-lg border border-border bg-card p-4">
+          <section className="min-w-0 rounded-lg border border-border bg-card p-4">
             <h2 className="mb-3 text-sm font-semibold text-foreground">
               Permisos efectivos
             </h2>

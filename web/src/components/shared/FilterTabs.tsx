@@ -8,14 +8,16 @@ interface FilterTabsProps {
 
 export function FilterTabs({ options, value, onChange }: FilterTabsProps) {
   return (
-    <Tabs value={value} onValueChange={onChange}>
-      <TabsList>
-        {options.map((option) => (
-          <TabsTrigger key={option.value} value={option.value}>
-            {option.label}
-          </TabsTrigger>
-        ))}
-      </TabsList>
-    </Tabs>
+    <div className="max-w-full overflow-x-auto pb-1">
+      <Tabs value={value} onValueChange={onChange}>
+        <TabsList className="min-w-max">
+          {options.map((option) => (
+            <TabsTrigger key={option.value} value={option.value}>
+              {option.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+    </div>
   );
 }

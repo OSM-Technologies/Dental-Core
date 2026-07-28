@@ -481,14 +481,14 @@ export default function AuditLogsPage() {
         </div>
         <div className="flex items-center gap-2">
           {activeFilterCount > 0 && (
-            <Badge variant="secondary" className="hidden lg:inline-flex">
+            <Badge variant="secondary" className="hidden min-[1400px]:inline-flex">
               {activeFilterCount} filtro{activeFilterCount !== 1 ? 's' : ''} activo{activeFilterCount !== 1 ? 's' : ''}
             </Badge>
           )}
           <Button
             type="button"
             variant="outline"
-            className="lg:hidden"
+            className="min-[1400px]:hidden"
             onClick={() => setFiltersOpen(true)}
           >
             <SlidersHorizontal className="size-4" />
@@ -500,7 +500,7 @@ export default function AuditLogsPage() {
         </div>
       </div>
 
-      <Card className="hidden lg:block">
+      <Card className="hidden min-[1400px]:block">
         <CardContent>
           <FilterControls
             search={search}

@@ -143,9 +143,18 @@ test.describe('Audit Logs E2E', () => {
     await page.goto('/access/audit-logs');
 
     await expect(page.getByRole('heading', { name: 'Auditoría' })).toBeVisible();
-    await page.getByLabel('Entidad').first().fill(resourceType);
-    await page.getByLabel('Desde').first().fill(today);
-    await page.getByLabel('Hasta').first().fill(today);
+    const filtersButton = page.getByRole('button', { name: /Filtros/ });
+    const usesFilterSheet = await filtersButton.isVisible();
+    if (usesFilterSheet) {
+      await filtersButton.click();
+    }
+    await page.getByLabel('Entidad').last().fill(resourceType);
+    await page.getByLabel('Desde').last().fill(today);
+    await page.getByLabel('Hasta').last().fill(today);
+    if (usesFilterSheet) {
+      await page.keyboard.press('Escape');
+      await expect(filtersButton).toBeVisible();
+    }
 
     await expect(page.getByText(resourceType).first()).toBeVisible({
       timeout: 10000,

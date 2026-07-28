@@ -111,8 +111,8 @@ export default function LaboratoriesPage() {
 
   return (
     <div className="p-4 md:p-6 max-w-4xl mx-auto space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
+      <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
           <Link to="/lab" className="text-sm text-muted-foreground hover:underline">← Órdenes</Link>
           <h1 className="text-2xl font-heading font-bold flex items-center gap-2"><FlaskConical className="size-6" /> Laboratorios</h1>
           <p className="text-sm text-muted-foreground">{total} laboratorios</p>

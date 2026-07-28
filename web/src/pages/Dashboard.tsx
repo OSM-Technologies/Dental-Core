@@ -138,19 +138,21 @@ export default function DashboardPage() {
         </div>
 
         <div className="mb-6">
-          <Tabs value={rangeLabel} onValueChange={applyRange}>
-            <TabsList>
-              {PERIODS.map(p => (
-                <TabsTrigger key={p} value={p}>
-                  {p === 'today' ? 'Today' : p === '7d' ? '7 Days' : p === '30d' ? '30 Days' : p === 'month' ? 'This Month' : 'Custom'}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
+          <div className="-mx-1 overflow-x-auto px-1 pb-1">
+            <Tabs value={rangeLabel} onValueChange={applyRange}>
+              <TabsList className="min-w-max">
+                {PERIODS.map(p => (
+                  <TabsTrigger key={p} value={p}>
+                    {p === 'today' ? 'Today' : p === '7d' ? '7 Days' : p === '30d' ? '30 Days' : p === 'month' ? 'This Month' : 'Custom'}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+          </div>
           {rangeLabel === 'custom' && (
-            <div className="flex gap-2 mt-3 items-end">
-              <Input aria-label="Start date" type="date" className="w-40" value={startDate.slice(0, 10)} onChange={e => { setStartDate(e.target.value + 'T00:00:00Z'); setRangeLabel('custom'); }} />
-              <Input aria-label="End date" type="date" className="w-40" value={endDate.slice(0, 10)} onChange={e => { setEndDate(e.target.value + 'T23:59:59Z'); setRangeLabel('custom'); }} />
+            <div className="mt-3 flex flex-col items-stretch gap-2 sm:flex-row sm:items-end">
+              <Input aria-label="Start date" type="date" className="w-full sm:w-40" value={startDate.slice(0, 10)} onChange={e => { setStartDate(e.target.value + 'T00:00:00Z'); setRangeLabel('custom'); }} />
+              <Input aria-label="End date" type="date" className="w-full sm:w-40" value={endDate.slice(0, 10)} onChange={e => { setEndDate(e.target.value + 'T23:59:59Z'); setRangeLabel('custom'); }} />
               <Button variant="secondary" size="sm" onClick={() => refetch({ input: { startDate, endDate } })}>Apply</Button>
             </div>
           )}

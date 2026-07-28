@@ -80,21 +80,23 @@ function PatientCard({ patient, onEdit, onToggle }: { patient: Patient; onEdit: 
   const initials = getInitials(`${patient.firstName} ${patient.lastName}`);
   return (
     <Card className="hover:shadow-sm transition-shadow">
-      <CardContent className="flex items-center gap-4 py-4">
-        <div className="h-12 w-12 rounded-full flex items-center justify-center text-white font-bold font-heading text-lg shrink-0" style={{ backgroundColor: getAvatarColor(patient.firstName + patient.lastName) }}>
-          {initials}
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="font-semibold text-sm">{patient.firstName} {patient.lastName}</div>
-          <div className="text-xs text-muted-foreground">ID: #{patient.id.slice(0, 8).toUpperCase()}</div>
-          <div className="flex items-center gap-2 mt-1">
-            <Badge variant={patient.isActive ? 'secondary' : 'outline'}>
-              {patient.isActive ? 'Active' : 'Inactive'}
-            </Badge>
-            <span className="text-xs text-muted-foreground">{patient.phone}</span>
+      <CardContent className="flex flex-col items-stretch gap-3 py-4 sm:flex-row sm:items-center sm:gap-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="h-12 w-12 rounded-full flex items-center justify-center text-white font-bold font-heading text-lg shrink-0" style={{ backgroundColor: getAvatarColor(patient.firstName + patient.lastName) }}>
+            {initials}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="font-semibold text-sm">{patient.firstName} {patient.lastName}</div>
+            <div className="truncate text-xs text-muted-foreground">ID: #{patient.id.slice(0, 8).toUpperCase()}</div>
+            <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2">
+              <Badge variant={patient.isActive ? 'secondary' : 'outline'}>
+                {patient.isActive ? 'Active' : 'Inactive'}
+              </Badge>
+              <span className="break-all text-xs text-muted-foreground">{patient.phone}</span>
+            </div>
           </div>
         </div>
-        <div className="flex gap-1 shrink-0">
+        <div className="flex flex-wrap gap-1 sm:ml-auto sm:shrink-0 sm:justify-end">
           <Link to={`/patients/${patient.id}/records`} className={buttonVariants({ variant: 'secondary', className: 'text-xs h-7 px-2' })}>Expediente</Link>
           <Link to={`/patients/${patient.id}/treatment-plans`} className={buttonVariants({ variant: 'secondary', className: 'text-xs h-7 px-2' })}>Planes</Link>
           <Link to={`/lab?patientId=${patient.id}`} className={buttonVariants({ variant: 'secondary', className: 'text-xs h-7 px-2' })}>Lab</Link>
@@ -284,7 +286,7 @@ export default function PatientDirectoryPage() {
           action={<Button onClick={() => setShowDialog(true)}><UserPlus className="size-4" /> New Patient</Button>}
         />
 
-        <div className="flex gap-3 mb-4">
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row">
           <SearchInput containerClassName="flex-1" placeholder="Search by name, ID, or phone..." value={search} onChange={(e) => setSearch(e.target.value)} />
           <FilterTabs
             options={PATIENT_FILTER_OPTIONS}

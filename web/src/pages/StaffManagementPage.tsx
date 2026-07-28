@@ -33,23 +33,25 @@ function StaffCard({ member, onEdit, onDeactivate }: { member: StaffMember; onEd
 
   return (
     <Card className="hover:shadow-sm transition-shadow">
-      <CardContent className="flex items-center gap-4 py-4">
-        <div
-          className="h-12 w-12 rounded-full flex items-center justify-center text-white font-bold font-heading text-lg shrink-0"
-          style={{ backgroundColor: getAvatarColor(member.userName) }}
-        >
-          {getInitials(member.userName)}
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="font-semibold text-sm">{member.userName}</div>
-          <div className="text-xs text-muted-foreground">
-            {member.role}{member.specialty ? ` / ${member.specialty}` : ''}
+      <CardContent className="flex flex-col items-stretch gap-3 py-4 sm:flex-row sm:items-center sm:gap-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <div
+            className="h-12 w-12 rounded-full flex items-center justify-center text-white font-bold font-heading text-lg shrink-0"
+            style={{ backgroundColor: getAvatarColor(member.userName) }}
+          >
+            {getInitials(member.userName)}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="font-semibold text-sm">{member.userName}</div>
+            <div className="break-words text-xs text-muted-foreground">
+              {member.role}{member.specialty ? ` / ${member.specialty}` : ''}
+            </div>
           </div>
         </div>
-        <Badge variant={statusVariant} className="shrink-0">
-          {member.status.replace('_', ' ')}
-        </Badge>
-        <div className="flex gap-1 shrink-0">
+        <div className="flex flex-wrap items-center gap-1 sm:ml-auto sm:shrink-0 sm:justify-end">
+          <Badge variant={statusVariant}>
+            {member.status.replace('_', ' ')}
+          </Badge>
           <Button variant="secondary" size="xs" onClick={onEdit}>Edit</Button>
           <Button variant="outline" size="xs" className="border-destructive/30 text-destructive hover:bg-destructive/10" onClick={onDeactivate}>
             {member.status === 'ACTIVE' ? 'Deact' : 'Reactivate'}
@@ -219,7 +221,7 @@ export default function StaffManagementPage() {
           action={<Button onClick={() => setShowAddDialog(true)}><UserCog className="size-4" /> Add Member</Button>}
         />
 
-        <div className="flex gap-3 mb-4">
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row">
           <SearchInput containerClassName="flex-1" placeholder="Search staff..." value={search} onChange={(e) => setSearch(e.target.value)} />
           <FilterTabs
             options={STAFF_FILTER_OPTIONS}
