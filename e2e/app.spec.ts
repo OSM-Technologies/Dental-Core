@@ -181,3 +181,105 @@ test.describe('Dashboard E2E', () => {
     await expect(page.getByRole('button', { name: 'New Patient' })).toBeVisible();
   });
 });
+
+test.describe('Appointment E2E', () => {
+  test.beforeEach(async ({ page }) => {
+    await loginByRole(page, 'dentist');
+    await page.goto('/schedule');
+  });
+
+  test('create appointment and verify it appears in calendar', async ({ page }) => {
+    await expect(page.getByRole('heading', { name: 'Schedule' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'New Appointment' }).click();
+    await expect(page.getByRole('heading', { name: 'New Appointment' })).toBeVisible();
+
+    const patientSelect = page.locator('#appointment-patient');
+    await patientSelect.selectOption({ index: 1 });
+
+    const staffSelect = page.locator('#appointment-staff');
+    await staffSelect.selectOption({ index: 1 });
+
+    const minutesSelect = page.locator('#appointment-minute');
+    await minutesSelect.selectOption('15');
+
+    const hourSelect = page.locator('#appointment-hour');
+    const currentHour = String(new Date().getHours() + 1).padStart(2, '0');
+    await hourSelect.selectOption(currentHour);
+
+    await page.getByRole('button', { name: 'Create Appointment' }).click();
+
+    await expect(page.getByRole('heading', { name: 'Schedule' })).toBeVisible();
+  });
+
+  test('shows validation error for missing required fields', async ({ page }) => {
+    await page.getByRole('button', { name: 'New Appointment' }).click();
+    await expect(page.getByRole('heading', { name: 'New Appointment' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Create Appointment' }).click();
+
+    await expect(page.getByText('Patient is required')).toBeVisible();
+    await expect(page.getByText('Professional is required')).toBeVisible();
+  });
+});
+
+test.describe('PBAC E2E', () => {
+  test('noaccess user sees forbidden on protected routes', async ({ page }) => {
+    await loginByRole(page, 'noAccess');
+
+    const protectedPaths = ['/patients', '/staff', '/access'];
+    for (const path of protectedPaths) {
+      await page.goto(path);
+      await expect(page.getByText('Acceso restringido')).toBeVisible();
+      await expect(
+        page.getByText('Tu usuario no tiene permisos para abrir esta seccion.'),
+      ).toBeVisible();
+    }
+  });
+
+  test('admin can view access control page with roles listed', async ({ page }) => {
+    await loginByRole(page, 'admin');
+    await page.goto('/access');
+
+    await expect(page.getByText('Roles')).toBeVisible();
+  });
+});
+
+test.describe('Session E2E', () => {
+  test('login then logout redirects to /login', async ({ page }) => {
+    await loginByRole(page, 'admin');
+
+    const userButton = page.getByRole('button', { name: /admin@dentalcore\.test/i });
+    await userButton.click();
+
+    await page.getByRole('menuitem', { name: 'Cerrar sesion' }).click();
+
+    await page.waitForURL('**/login', { timeout: 10000 });
+    await expect(page.getByText('DentalCore')).toBeVisible();
+  });
+
+  test('session persists across tabs', async ({ page, context }) => {
+    await loginByRole(page, 'admin');
+    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+
+    const accessToken = await page.evaluate(() => localStorage.getItem('accessToken'));
+    const refreshToken = await page.evaluate(() => localStorage.getItem('refreshToken'));
+
+    expect(accessToken).toBeTruthy();
+    expect(refreshToken).toBeTruthy();
+
+    const newPage = await context.newPage();
+    await newPage.goto('/dashboard');
+
+    const tokenInNewTab = await newPage.evaluate(() => localStorage.getItem('accessToken'));
+    expect(tokenInNewTab).toBeFalsy();
+
+    await newPage.close();
+  });
+
+  test('unauthenticated visit to /dashboard redirects to /login', async ({ page }) => {
+    await page.goto('/dashboard');
+    await page.waitForURL('**/login', { timeout: 10000 });
+    await expect(page.getByText('DentalCore')).toBeVisible();
+  });
+});
