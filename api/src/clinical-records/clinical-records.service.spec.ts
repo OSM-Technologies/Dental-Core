@@ -6,6 +6,9 @@ import {
 } from '@nestjs/common';
 import { ClinicalRecordsService } from './clinical-records.service';
 import { PrismaService } from '../infrastructure/database/prisma/prisma.service';
+import { AppLogger } from '../shared/logger.service';
+
+const mockLogger = { error: jest.fn(), log: jest.fn(), warn: jest.fn() };
 
 jest.mock('../infrastructure/database/prisma/prisma.service', () => ({
   PrismaService: jest.fn(),
@@ -70,6 +73,7 @@ describe('ClinicalRecordsService', () => {
       providers: [
         ClinicalRecordsService,
         { provide: PrismaService, useValue: mockPrisma },
+        { provide: AppLogger, useValue: mockLogger },
       ],
     }).compile();
     service = mod.get(ClinicalRecordsService);
@@ -239,8 +243,8 @@ describe('ClinicalRecordsService', () => {
           {
             clinicalRecordId: 'cr1',
             name: 'Test',
-            startedAt: '2026-12-31',
-            endedAt: '2026-01-01',
+            startedAt: new Date('2026-12-31'),
+            endedAt: new Date('2026-01-01'),
           },
           'u1',
         ),

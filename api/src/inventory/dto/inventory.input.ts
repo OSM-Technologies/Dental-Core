@@ -1,6 +1,7 @@
 import { Field, Float, InputType } from '@nestjs/graphql';
 import {
   IsBoolean,
+  IsDate,
   IsNumber,
   IsOptional,
   IsString,
@@ -283,6 +284,7 @@ export class CreateBatchInput {
   quantity: number;
 
   @Field({ nullable: true })
+  @IsDate()
   @IsOptional()
   expirationDate?: Date;
 
@@ -311,10 +313,12 @@ export class MovementFilterInput {
   movementType?: string;
 
   @Field({ nullable: true })
+  @IsDate()
   @IsOptional()
   startDate?: Date;
 
   @Field({ nullable: true })
+  @IsDate()
   @IsOptional()
   endDate?: Date;
 

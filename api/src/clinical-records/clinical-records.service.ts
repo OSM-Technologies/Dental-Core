@@ -5,6 +5,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../infrastructure/database/prisma/prisma.service';
+import { AppLogger } from '../shared/logger.service';
 import {
   CreateClinicalRecordInput,
   UpdateClinicalRecordInput,
@@ -30,7 +31,7 @@ type MED = any;
 
 @Injectable()
 export class ClinicalRecordsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly logger: AppLogger) {}
 
   // ═══ Clinical Record ═══
 
@@ -670,7 +671,8 @@ export class ClinicalRecordsService {
           metadata: meta || undefined,
         },
       });
-    } catch {
+    } catch (err) {
+      this.logger.error('Audit log write failed', String(err));
       /* audit failure must not break the operation */
     }
   }
