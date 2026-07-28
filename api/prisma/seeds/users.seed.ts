@@ -102,10 +102,13 @@ export async function seedUsers(
   for (const ra of roleAssignments) {
     const roleId = roleIds[ra.roleCode];
     if (!roleId) continue;
+    const userId = userMap[ra.userId];
+    const assignedById = userMap[ra.assignedById];
+    if (!userId || !assignedById) continue;
     await prisma.userRole.upsert({
-      where: { userId_roleId: { userId: ra.userId, roleId } },
+      where: { userId_roleId: { userId, roleId } },
       update: {},
-      create: { userId: ra.userId, roleId, assignedById: ra.assignedById },
+      create: { userId, roleId, assignedById },
     });
   }
 

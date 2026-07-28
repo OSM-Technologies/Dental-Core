@@ -1,10 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const baseURL = process.env.E2E_BASE_URL || 'http://localhost:5173';
-const apiURL = process.env.E2E_API_HEALTH_URL || 'http://localhost:3000/health';
-const graphqlURL = process.env.VITE_API_URL || 'http://localhost:3000/graphql';
-const webPort = new URL(baseURL).port || '5173';
-const apiPort = new URL(apiURL).port || '3000';
+const baseURL = process.env.E2E_BASE_URL || 'http://localhost:5174';
+const apiURL = process.env.E2E_API_HEALTH_URL || 'http://localhost:3100/health';
+const graphqlURL = process.env.VITE_API_URL || `${new URL(apiURL).origin}/graphql`;
+const webPort = new URL(baseURL).port || '5174';
+const apiPort = new URL(apiURL).port || '3100';
 
 export default defineConfig({
   testDir: './e2e',
@@ -27,15 +27,15 @@ export default defineConfig({
   webServer: [
     {
       command:
-        `PORT=${apiPort} DOTENV_CONFIG_PATH=\${DOTENV_CONFIG_PATH:-../.env.test.example} NODE_ENV=test DENTALCORE_TEST_ENV=true npm --prefix api run start:dev`,
+        `PORT=${apiPort} CORS_ORIGIN=${baseURL} DOTENV_CONFIG_PATH=\${DOTENV_CONFIG_PATH:-../.env.test.example} NODE_ENV=test DENTALCORE_TEST_ENV=true npm --prefix api run start:dev`,
       url: apiURL,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       timeout: 60000,
     },
     {
       command: `VITE_API_URL=${graphqlURL} npm --prefix web run dev -- --host 0.0.0.0 --port ${webPort}`,
       url: baseURL,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       timeout: 60000,
     },
   ],

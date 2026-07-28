@@ -44,7 +44,7 @@ export async function seedLocalSession(
     window.localStorage.setItem(
       'user',
       JSON.stringify({
-        id: '00000000-0000-0000-0000-000000000019',
+        id: '00000000-0000-4000-8000-000000000019',
         email: 'noaccess@dentalcore.test',
         firstName: 'Nora',
         lastName: 'SinPermisos',

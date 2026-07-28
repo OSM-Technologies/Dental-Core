@@ -13,6 +13,10 @@ interface StaffDef {
 
 export async function seedStaff(
   prisma: PrismaClient,
+  data?: {
+    clinicId: string;
+    userIds: Record<string, string>;
+  },
 ): Promise<{ ids: Record<string, string>; dentistIds: string[] }> {
   const staffList: StaffDef[] = [
     {
@@ -93,21 +97,26 @@ export async function seedStaff(
   const dentistIds: string[] = [];
 
   for (const staff of staffList) {
+    const userId = data?.userIds[staff.userId] ?? staff.userId;
+    const clinicId = data?.clinicId ?? staff.clinicId;
     const record = await prisma.staffMember.upsert({
-      where: { id: staff.id },
+      where: { userId },
       update: {
-        userId: staff.userId,
-        clinicId: staff.clinicId,
+        clinicId,
         role: staff.role,
         specialty: staff.specialty,
         status: staff.status,
         isActive: staff.isActive,
       },
-      create: staff,
+      create: {
+        ...staff,
+        clinicId,
+        userId,
+      },
     });
     idMap[staff.id] = record.id;
     if (staff.role === STAFF_ROLES.DENTIST && staff.isActive) {
-      dentistIds.push(staff.userId);
+      dentistIds.push(record.userId);
     }
   }
 

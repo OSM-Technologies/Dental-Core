@@ -142,7 +142,7 @@ test.describe('Audit Logs E2E', () => {
     await loginByRole(page, 'auditor');
     await page.goto('/access/audit-logs');
 
-    await expect(page.getByRole('heading', { name: 'Auditoria' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Auditoría' })).toBeVisible();
     await page.getByLabel('Entidad').first().fill(resourceType);
     await page.getByLabel('Desde').first().fill(today);
     await page.getByLabel('Hasta').first().fill(today);
@@ -153,7 +153,7 @@ test.describe('Audit Logs E2E', () => {
     await page.getByRole('button', { name: 'Detalle' }).first().click();
 
     const dialog = page.locator('[data-slot="dialog-content"]').last();
-    await expect(dialog.getByText('Detalle de auditoria')).toBeVisible();
+    await expect(dialog.getByText('Detalle de auditoría')).toBeVisible();
     await expect(dialog.getByText('Admin DentalCore')).toBeVisible();
     await expect(dialog.getByText('Usuario actualizado')).toBeVisible();
     await expect(dialog.getByRole('cell', { name: 'Administrador' })).toBeVisible();
@@ -198,18 +198,46 @@ test.describe('Appointment E2E', () => {
     await patientSelect.selectOption({ index: 1 });
 
     const staffSelect = page.locator('#appointment-staff');
-    await staffSelect.selectOption({ index: 1 });
+    await staffSelect.selectOption({ label: 'Ana Martinez · ODONTOLOGIA_GENERAL' });
+
+    await page.getByRole('button', { name: 'Choose start date' }).click();
+    await page.getByRole('button', { name: 'Next month' }).click();
+    const startDay = page
+      .getByRole('grid', { name: /calendar/i })
+      .getByRole('button', { name: /^Select / })
+      .first();
+    const selectedDateLabel = await startDay.getAttribute('aria-label');
+    expect(selectedDateLabel).not.toBeNull();
+    await startDay.click();
 
     const minutesSelect = page.locator('#appointment-minute');
     await minutesSelect.selectOption('15');
 
     const hourSelect = page.locator('#appointment-hour');
-    const currentHour = String(new Date().getHours() + 1).padStart(2, '0');
-    await hourSelect.selectOption(currentHour);
+    await hourSelect.selectOption('10');
 
+    const reason = `Playwright appointment ${Date.now()}`;
+    await page.locator('#appointment-reason').fill(reason);
+
+    const createResponsePromise = page.waitForResponse((response) => {
+      const request = response.request();
+      return (
+        response.url().endsWith('/graphql') &&
+        request.method() === 'POST' &&
+        request.postData()?.includes('CreateAppointment') === true
+      );
+    });
     await page.getByRole('button', { name: 'Create Appointment' }).click();
+    const createResponse = await createResponsePromise;
+    const createBody = (await createResponse.json()) as {
+      errors?: Array<{ message: string; extensions?: unknown }>;
+    };
+    expect(createBody.errors, JSON.stringify(createBody.errors)).toBeUndefined();
 
-    await expect(page.getByRole('heading', { name: 'Schedule' })).toBeVisible();
+    await page.getByRole('button', { name: 'Choose schedule date' }).click();
+    await page.getByRole('button', { name: 'Next month' }).click();
+    await page.getByRole('button', { name: selectedDateLabel || '' }).click();
+    await expect(page.getByText(reason)).toBeVisible({ timeout: 10000 });
   });
 
   test('shows validation error for missing required fields', async ({ page }) => {
@@ -241,7 +269,9 @@ test.describe('PBAC E2E', () => {
     await loginByRole(page, 'admin');
     await page.goto('/access');
 
-    await expect(page.getByText('Roles')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Roles del usuario' }),
+    ).toBeVisible();
   });
 });
 
@@ -252,7 +282,7 @@ test.describe('Session E2E', () => {
     const userButton = page.getByRole('button', { name: /admin@dentalcore\.test/i });
     await userButton.click();
 
-    await page.getByRole('menuitem', { name: 'Cerrar sesion' }).click();
+    await page.getByRole('menuitem', { name: 'Cerrar sesión' }).click();
 
     await page.waitForURL('**/login', { timeout: 10000 });
     await expect(page.getByText('DentalCore')).toBeVisible();
@@ -272,7 +302,8 @@ test.describe('Session E2E', () => {
     await newPage.goto('/dashboard');
 
     const tokenInNewTab = await newPage.evaluate(() => localStorage.getItem('accessToken'));
-    expect(tokenInNewTab).toBeFalsy();
+    expect(tokenInNewTab).toBe(accessToken);
+    await expect(newPage.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 
     await newPage.close();
   });
