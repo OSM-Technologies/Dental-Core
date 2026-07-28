@@ -252,6 +252,34 @@ describe('TreatmentPlanDetailPage behavior', () => {
     expect(screen.getByText('Limpieza')).toBeDefined();
   });
 
+  it('labels every treatment item input', async () => {
+    const user = userEvent.setup();
+    useTreatmentPlanMock.mockImplementation(() => ({
+      plan: {
+        id: 'plan-1',
+        patientId: 'patient-1',
+        title: 'Ortodoncia',
+        status: 'PROPOSED',
+        progressPercentage: 0,
+        totalPlannedSessions: 0,
+        totalCompletedSessions: 0,
+        items: [],
+        sessions: [],
+      },
+      loading: false,
+      error: null,
+      ...actions,
+    }));
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+
+    expect(screen.getByLabelText('Treatment ID')).toHaveAttribute('id', 'plan-item-treatment');
+    expect(screen.getByLabelText('Quantity')).toHaveAttribute('id', 'plan-item-quantity');
+    expect(screen.getByLabelText('Unit price')).toHaveAttribute('id', 'plan-item-price');
+    expect(screen.getByLabelText('Sessions')).toHaveAttribute('id', 'plan-item-sessions');
+  });
+
   it('renders sessions list', () => {
     useTreatmentPlanMock.mockImplementation(() => ({
       plan: {

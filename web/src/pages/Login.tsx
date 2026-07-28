@@ -65,6 +65,9 @@ export default function Login() {
       setError('Credenciales inválidas. Verifica tu email y contraseña.');
     },
   });
+  const credentialError = error.startsWith('Credenciales');
+  const emailInvalid = !!error && (!email || credentialError);
+  const passwordInvalid = !!error && (!password || credentialError);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -94,7 +97,7 @@ export default function Login() {
         <form onSubmit={handleSubmit}>
           <CardContent className="space-y-4">
             {error && (
-              <Alert variant="destructive" className="mb-4">
+              <Alert id="login-error" variant="destructive" className="mb-4">
                 <AlertCircle className="size-4" />
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
@@ -109,9 +112,10 @@ export default function Login() {
                   type="email"
                   placeholder="Ingresa tu correo"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className={cn('pl-10', error && !email && 'border-destructive')}
-                  aria-invalid={!!(error && !email)}
+                  onChange={(e) => { setEmail(e.target.value); setError(''); }}
+                  className={cn('pl-10', emailInvalid && 'border-destructive')}
+                  aria-invalid={emailInvalid}
+                  aria-describedby={emailInvalid ? 'login-error' : undefined}
                   autoComplete="email"
                 />
               </div>
@@ -126,9 +130,10 @@ export default function Login() {
                   type={showPassword ? 'text' : 'password'}
                   placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className={cn('pl-10 pr-10', error && !password && 'border-destructive')}
-                  aria-invalid={!!(error && !password)}
+                  onChange={(e) => { setPassword(e.target.value); setError(''); }}
+                  className={cn('pl-10 pr-10', passwordInvalid && 'border-destructive')}
+                  aria-invalid={passwordInvalid}
+                  aria-describedby={passwordInvalid ? 'login-error' : undefined}
                   autoComplete="current-password"
                 />
                 <Button

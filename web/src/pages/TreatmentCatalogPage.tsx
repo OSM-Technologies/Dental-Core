@@ -112,20 +112,23 @@ function TreatmentDialog({
       setSaving(false);
     }
   };
+  const handleClose = () => {
+    if (!saving) onClose();
+  };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="sm:max-w-lg">
+    <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) handleClose(); }}>
+      <DialogContent className="sm:max-w-lg" aria-busy={saving}>
         <DialogHeader>
           <DialogTitle>{isEdit ? 'Editar Tratamiento' : 'Nuevo Tratamiento'}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
-          <FormField>
+          <FormField data-invalid={!!errors.name}>
             <Label htmlFor="treatment-name">Nombre</Label>
-            <Input id="treatment-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre del tratamiento" />
-            {errors.name && <FormMessage>{errors.name}</FormMessage>}
+            <Input id="treatment-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre del tratamiento" aria-invalid={!!errors.name} aria-describedby={errors.name ? 'treatment-name-error' : undefined} disabled={saving} />
+            {errors.name && <FormMessage id="treatment-name-error">{errors.name}</FormMessage>}
           </FormField>
-          <FormField>
+          <FormField data-invalid={!!errors.description}>
             <Label htmlFor="treatment-description">Descripcion</Label>
             <Textarea
               id="treatment-description"
@@ -133,22 +136,25 @@ function TreatmentDialog({
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Describe el procedimiento..."
               className="h-20 resize-none"
+              aria-invalid={!!errors.description}
+              aria-describedby={errors.description ? 'treatment-description-error' : undefined}
+              disabled={saving}
             />
-            {errors.description && <FormMessage>{errors.description}</FormMessage>}
+            {errors.description && <FormMessage id="treatment-description-error">{errors.description}</FormMessage>}
           </FormField>
           <div className="grid gap-3 md:grid-cols-2">
-            <FormField>
+            <FormField data-invalid={!!errors.price}>
               <Label htmlFor="treatment-price">Precio ($)</Label>
-              <Input id="treatment-price" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.00" type="number" min="0" step="0.01" />
-              {errors.price && <FormMessage>{errors.price}</FormMessage>}
+              <Input id="treatment-price" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.00" type="number" min="0" step="0.01" aria-invalid={!!errors.price} aria-describedby={errors.price ? 'treatment-price-error' : undefined} disabled={saving} />
+              {errors.price && <FormMessage id="treatment-price-error">{errors.price}</FormMessage>}
             </FormField>
-            <FormField>
+            <FormField data-invalid={!!errors.duration}>
               <Label htmlFor="treatment-duration">Duracion (min)</Label>
-              <Input id="treatment-duration" value={duration} onChange={(e) => setDuration(e.target.value)} placeholder="0" type="number" min="1" />
-              {errors.duration && <FormMessage>{errors.duration}</FormMessage>}
+              <Input id="treatment-duration" value={duration} onChange={(e) => setDuration(e.target.value)} placeholder="0" type="number" min="1" aria-invalid={!!errors.duration} aria-describedby={errors.duration ? 'treatment-duration-error' : undefined} disabled={saving} />
+              {errors.duration && <FormMessage id="treatment-duration-error">{errors.duration}</FormMessage>}
             </FormField>
           </div>
-          {saveError && <FormMessage>{saveError}</FormMessage>}
+          {saveError && <FormMessage role="alert">{saveError}</FormMessage>}
         </div>
         <DialogFooter className="flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           {isEdit && canDelete && onDelete && (
@@ -165,7 +171,7 @@ function TreatmentDialog({
             </Button>
           )}
           <div className="flex items-center justify-end gap-3">
-            <Button type="button" variant="outline" onClick={onClose} disabled={saving}>Cancelar</Button>
+            <Button type="button" variant="outline" onClick={handleClose} disabled={saving}>Cancelar</Button>
             <Button type="button" onClick={handleSave} disabled={saving}>
               {isEdit ? 'Guardar Cambios' : 'Agregar Tratamiento'}
             </Button>

@@ -176,19 +176,39 @@ function PatientDialog({ open, patient, onClose, onSave }: {
         </DialogHeader>
         <fieldset disabled={saving} className="space-y-3">
           <div className="grid gap-3 md:grid-cols-2">
-            <FormField><Label>First Name *</Label><Input value={form.firstName} onChange={(e) => set('firstName', e.target.value)} />{errors.firstName && <FormMessage>{errors.firstName}</FormMessage>}</FormField>
-            <FormField><Label>Last Name *</Label><Input value={form.lastName} onChange={(e) => set('lastName', e.target.value)} />{errors.lastName && <FormMessage>{errors.lastName}</FormMessage>}</FormField>
+            <FormField data-invalid={!!errors.firstName}>
+              <Label htmlFor="patient-first-name">First Name *</Label>
+              <Input id="patient-first-name" value={form.firstName} onChange={(e) => set('firstName', e.target.value)} aria-invalid={!!errors.firstName} aria-describedby={errors.firstName ? 'patient-first-name-error' : undefined} />
+              {errors.firstName && <FormMessage id="patient-first-name-error">{errors.firstName}</FormMessage>}
+            </FormField>
+            <FormField data-invalid={!!errors.lastName}>
+              <Label htmlFor="patient-last-name">Last Name *</Label>
+              <Input id="patient-last-name" value={form.lastName} onChange={(e) => set('lastName', e.target.value)} aria-invalid={!!errors.lastName} aria-describedby={errors.lastName ? 'patient-last-name-error' : undefined} />
+              {errors.lastName && <FormMessage id="patient-last-name-error">{errors.lastName}</FormMessage>}
+            </FormField>
           </div>
           <div className="grid gap-3 md:grid-cols-2">
-            <FormField><Label>Email</Label><Input value={form.email} onChange={(e) => set('email', e.target.value)} type="email" placeholder="patient@example.com" />{errors.email && <FormMessage>{errors.email}</FormMessage>}</FormField>
-            <FormField><Label>Phone *</Label><Input value={form.phone} onChange={(e) => set('phone', e.target.value)} placeholder="5551234567" />{errors.phone && <FormMessage>{errors.phone}</FormMessage>}</FormField>
+            <FormField data-invalid={!!errors.email}>
+              <Label htmlFor="patient-email">Email</Label>
+              <Input id="patient-email" value={form.email} onChange={(e) => set('email', e.target.value)} type="email" placeholder="patient@example.com" aria-invalid={!!errors.email} aria-describedby={errors.email ? 'patient-email-error' : undefined} />
+              {errors.email && <FormMessage id="patient-email-error">{errors.email}</FormMessage>}
+            </FormField>
+            <FormField data-invalid={!!errors.phone}>
+              <Label htmlFor="patient-phone">Phone *</Label>
+              <Input id="patient-phone" value={form.phone} onChange={(e) => set('phone', e.target.value)} placeholder="5551234567" aria-invalid={!!errors.phone} aria-describedby={errors.phone ? 'patient-phone-error' : undefined} />
+              {errors.phone && <FormMessage id="patient-phone-error">{errors.phone}</FormMessage>}
+            </FormField>
           </div>
           <div className="grid gap-3 md:grid-cols-2">
-            <FormField><Label>Date of Birth *</Label><DatePicker value={form.dateOfBirth ? new Date(form.dateOfBirth + 'T00:00:00') : null} onChange={(date) => set('dateOfBirth', `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`)} placeholder="Select birth date" locale="en-US" />{errors.dateOfBirth && <FormMessage>{errors.dateOfBirth}</FormMessage>}</FormField>
+            <FormField data-invalid={!!errors.dateOfBirth}>
+              <Label htmlFor="patient-date-of-birth">Date of Birth *</Label>
+              <DatePicker id="patient-date-of-birth" value={form.dateOfBirth ? new Date(form.dateOfBirth + 'T00:00:00') : null} onChange={(date) => set('dateOfBirth', `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`)} placeholder="Select birth date" locale="en-US" ariaInvalid={!!errors.dateOfBirth} ariaDescribedby={errors.dateOfBirth ? 'patient-date-of-birth-error' : undefined} />
+              {errors.dateOfBirth && <FormMessage id="patient-date-of-birth-error">{errors.dateOfBirth}</FormMessage>}
+            </FormField>
             <FormField>
-              <Label>Gender</Label>
+              <Label htmlFor="patient-gender">Gender</Label>
               <Select value={form.gender ?? ''} onValueChange={(v) => set('gender', v ?? '')}>
-                <SelectTrigger><SelectValue placeholder="Select gender" /></SelectTrigger>
+                <SelectTrigger id="patient-gender"><SelectValue placeholder="Select gender" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="Male">Male</SelectItem>
                   <SelectItem value="Female">Female</SelectItem>
@@ -198,14 +218,22 @@ function PatientDialog({ open, patient, onClose, onSave }: {
               </Select>
             </FormField>
           </div>
-          <FormField><Label>Address</Label><Input value={form.address} onChange={(e) => set('address', e.target.value)} /></FormField>
-          <FormField><Label>Allergies</Label><Input value={form.allergies} onChange={(e) => set('allergies', e.target.value)} /></FormField>
+          <FormField><Label htmlFor="patient-address">Address</Label><Input id="patient-address" value={form.address} onChange={(e) => set('address', e.target.value)} /></FormField>
+          <FormField><Label htmlFor="patient-allergies">Allergies</Label><Input id="patient-allergies" value={form.allergies} onChange={(e) => set('allergies', e.target.value)} /></FormField>
           <hr className="border-border" />
           <p className="text-sm font-semibold text-foreground">Emergency Contact</p>
-          <FormField><Label>Name *</Label><Input value={form.emergencyContactName} onChange={(e) => set('emergencyContactName', e.target.value)} />{errors.emergencyContactName && <FormMessage>{errors.emergencyContactName}</FormMessage>}</FormField>
+          <FormField data-invalid={!!errors.emergencyContactName}>
+            <Label htmlFor="patient-emergency-name">Name *</Label>
+            <Input id="patient-emergency-name" value={form.emergencyContactName} onChange={(e) => set('emergencyContactName', e.target.value)} aria-invalid={!!errors.emergencyContactName} aria-describedby={errors.emergencyContactName ? 'patient-emergency-name-error' : undefined} />
+            {errors.emergencyContactName && <FormMessage id="patient-emergency-name-error">{errors.emergencyContactName}</FormMessage>}
+          </FormField>
           <div className="grid gap-3 md:grid-cols-2">
-            <FormField><Label>Phone *</Label><Input value={form.emergencyContactPhone} onChange={(e) => set('emergencyContactPhone', e.target.value)} placeholder="5598765432" />{errors.emergencyContactPhone && <FormMessage>{errors.emergencyContactPhone}</FormMessage>}</FormField>
-            <FormField><Label>Relationship</Label><Input value={form.emergencyContactRelationship} onChange={(e) => set('emergencyContactRelationship', e.target.value)} /></FormField>
+            <FormField data-invalid={!!errors.emergencyContactPhone}>
+              <Label htmlFor="patient-emergency-phone">Phone *</Label>
+              <Input id="patient-emergency-phone" value={form.emergencyContactPhone} onChange={(e) => set('emergencyContactPhone', e.target.value)} placeholder="5598765432" aria-invalid={!!errors.emergencyContactPhone} aria-describedby={errors.emergencyContactPhone ? 'patient-emergency-phone-error' : undefined} />
+              {errors.emergencyContactPhone && <FormMessage id="patient-emergency-phone-error">{errors.emergencyContactPhone}</FormMessage>}
+            </FormField>
+            <FormField><Label htmlFor="patient-emergency-relationship">Relationship</Label><Input id="patient-emergency-relationship" value={form.emergencyContactRelationship} onChange={(e) => set('emergencyContactRelationship', e.target.value)} /></FormField>
           </div>
           {submitError && <FormMessage role="alert">{submitError}</FormMessage>}
         </fieldset>

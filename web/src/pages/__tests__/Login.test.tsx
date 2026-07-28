@@ -78,7 +78,15 @@ describe('Login Page', () => {
 
     await user.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
 
-    expect(screen.getByText('Todos los campos son requeridos.')).toBeDefined();
+    const error = screen.getByText('Todos los campos son requeridos.');
+    const email = screen.getByLabelText('Correo electrónico');
+    const password = screen.getByLabelText('Contraseña');
+
+    expect(error.closest('#login-error')).not.toBeNull();
+    expect(email).toHaveAttribute('aria-invalid', 'true');
+    expect(email).toHaveAttribute('aria-describedby', 'login-error');
+    expect(password).toHaveAttribute('aria-invalid', 'true');
+    expect(password).toHaveAttribute('aria-describedby', 'login-error');
   });
 
   it('shows validation error when only email is empty', async () => {

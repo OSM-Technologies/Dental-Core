@@ -144,6 +144,16 @@ describe('AppointmentCalendarPage appointment form', () => {
     expect(screen.getByText(/professional is required/i)).toBeInTheDocument();
     expect(screen.getByText(/start date and time is required/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/patient/i)).toHaveValue('patient-2');
+    expect(screen.getByLabelText(/professional|dentist/i)).toHaveAttribute(
+      'aria-describedby',
+      'appointment-staff-error',
+    );
+    expect(screen.getByRole('button', { name: /choose start date/i })).toHaveAttribute(
+      'aria-describedby',
+      'appointment-start-error',
+    );
+    expect(document.querySelector('#appointment-staff-error')).not.toBeNull();
+    expect(document.querySelector('#appointment-start-error')).not.toBeNull();
   });
 
   it('keeps entered values and reports a failed creation', async () => {

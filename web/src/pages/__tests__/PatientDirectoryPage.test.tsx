@@ -100,6 +100,31 @@ describe('PatientDirectoryPage patient form', () => {
     }));
   });
 
+  it('associates labels and validation errors with patient controls', async () => {
+    const user = userEvent.setup();
+    const dialog = await openNewPatientDialog();
+
+    const firstName = within(dialog).getByLabelText('First Name *');
+    const lastName = within(dialog).getByLabelText('Last Name *');
+    const birthDate = within(dialog).getByLabelText('Date of Birth *');
+    const gender = within(dialog).getByLabelText('Gender');
+    const emergencyName = within(dialog).getByLabelText('Name *');
+
+    expect(firstName.id).toBe('patient-first-name');
+    expect(lastName.id).toBe('patient-last-name');
+    expect(birthDate.id).toBe('patient-date-of-birth');
+    expect(gender.id).toBe('patient-gender');
+    expect(emergencyName.id).toBe('patient-emergency-name');
+
+    await user.click(within(dialog).getByRole('button', { name: /add patient/i }));
+
+    expect(firstName).toHaveAttribute('aria-invalid', 'true');
+    expect(firstName).toHaveAttribute('aria-describedby', 'patient-first-name-error');
+    expect(within(dialog).getByText('Required', { selector: '#patient-first-name-error' })).toBeDefined();
+    expect(birthDate).toHaveAttribute('aria-invalid', 'true');
+    expect(birthDate).toHaveAttribute('aria-describedby', 'patient-date-of-birth-error');
+  });
+
   it('keeps the dialog open and hides internal creation errors', async () => {
     patientsMock.create.mockRejectedValueOnce(new Error('Bad Request Exception'));
     const user = userEvent.setup();

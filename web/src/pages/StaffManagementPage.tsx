@@ -116,7 +116,7 @@ function AddEditDialogContent({ member, onClose, onSave }: AddEditDialogProps) {
         </DialogHeader>
         <div className="space-y-3">
           {!isEdit && (
-            <FormField>
+            <FormField data-invalid={!!errors.userId}>
               <Label htmlFor="staff-user-id">User ID</Label>
               <Input
                 id="staff-user-id"
@@ -124,12 +124,13 @@ function AddEditDialogContent({ member, onClose, onSave }: AddEditDialogProps) {
                 onChange={(event) => setUserId(event.target.value)}
                 placeholder="UUID del usuario"
                 aria-invalid={!!errors.userId}
+                aria-describedby={errors.userId ? 'staff-user-id-error' : undefined}
                 disabled={saving}
               />
-              {errors.userId && <FormMessage>{errors.userId}</FormMessage>}
+              {errors.userId && <FormMessage id="staff-user-id-error">{errors.userId}</FormMessage>}
             </FormField>
           )}
-          <FormField>
+          <FormField data-invalid={!!errors.role}>
             <Label htmlFor="staff-role">Role</Label>
             <Input
               id="staff-role"
@@ -137,9 +138,10 @@ function AddEditDialogContent({ member, onClose, onSave }: AddEditDialogProps) {
               onChange={(event) => setRole(event.target.value)}
               placeholder="SENIOR_DENTIST, HYGIENIST..."
               aria-invalid={!!errors.role}
+              aria-describedby={errors.role ? 'staff-role-error' : undefined}
               disabled={saving}
             />
-            {errors.role && <FormMessage>{errors.role}</FormMessage>}
+            {errors.role && <FormMessage id="staff-role-error">{errors.role}</FormMessage>}
           </FormField>
           <FormField>
             <Label htmlFor="staff-specialty">Specialty</Label>

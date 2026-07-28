@@ -107,6 +107,27 @@ describe('TreatmentCatalogPage', () => {
   });
 
   describe('edit dialog', () => {
+    it('associates validation messages with treatment controls', async () => {
+      const user = userEvent.setup();
+      render(
+        <MockedProvider mocks={[dataMock()]}>
+          <MemoryRouter><TreatmentCatalogPage /></MemoryRouter>
+        </MockedProvider>,
+      );
+      await screen.findByText('Prophylaxis Cleaning');
+      await user.click(screen.getByText('+ Nuevo Tratamiento'));
+      await user.click(screen.getByRole('button', { name: 'Agregar Tratamiento' }));
+
+      const name = screen.getByLabelText('Nombre');
+      const description = screen.getByLabelText('Descripcion');
+      const price = screen.getByLabelText('Precio ($)');
+
+      expect(name).toHaveAttribute('aria-describedby', 'treatment-name-error');
+      expect(description).toHaveAttribute('aria-describedby', 'treatment-description-error');
+      expect(price).toHaveAttribute('aria-describedby', 'treatment-price-error');
+      expect(document.querySelector('#treatment-name-error')).not.toBeNull();
+    });
+
     it('opens edit dialog with current values', async () => {
       const user = userEvent.setup();
       render(

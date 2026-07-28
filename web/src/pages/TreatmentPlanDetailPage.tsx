@@ -4,6 +4,8 @@ import { useTreatmentPlan } from '@/hooks/useTreatmentPlans';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { FormField, FormMessage } from '@/components/ui/form-field';
 import { ActionDialog } from '@/components/shared/ActionDialog';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { ArrowLeft, ClipboardList, CheckCircle, Play, XCircle, Plus, Archive } from 'lucide-react';
@@ -22,6 +24,8 @@ export default function TreatmentPlanDetailPage() {
   const [showCancel, setShowCancel] = useState(false);
   const [archiveTarget, setArchiveTarget] = useState<{ id: string; name: string } | null>(null);
   const [itemForm, setItemForm] = useState({ treatmentId: '', quantity: 1, unitPrice: 0, plannedSessions: 1, toothNumber: '', notes: '' });
+  const [itemSaving, setItemSaving] = useState(false);
+  const [itemError, setItemError] = useState('');
   const canViewFinancial = hasPermission('treatment_plan.financial.read');
 
   if (loading) return <div className="p-6 animate-pulse space-y-3"><div className="h-8 bg-gray-200 rounded w-1/3" /></div>;
@@ -32,8 +36,18 @@ export default function TreatmentPlanDetailPage() {
 
   const handleAddItem = async (e: React.FormEvent) => {
     e.preventDefault();
-    await addItem({ treatmentPlanId: plan.id, treatmentId: itemForm.treatmentId, quantity: itemForm.quantity, unitPrice: itemForm.unitPrice || undefined, plannedSessions: itemForm.plannedSessions, toothNumber: itemForm.toothNumber ? parseInt(itemForm.toothNumber) : undefined, notes: itemForm.notes || undefined });
-    setShowAddItem(false); setItemForm({ treatmentId: '', quantity: 1, unitPrice: 0, plannedSessions: 1, toothNumber: '', notes: '' });
+    if (!itemForm.treatmentId.trim() || itemSaving) return;
+    setItemSaving(true);
+    setItemError('');
+    try {
+      await addItem({ treatmentPlanId: plan.id, treatmentId: itemForm.treatmentId, quantity: itemForm.quantity, unitPrice: itemForm.unitPrice || undefined, plannedSessions: itemForm.plannedSessions, toothNumber: itemForm.toothNumber ? parseInt(itemForm.toothNumber) : undefined, notes: itemForm.notes || undefined });
+      setShowAddItem(false);
+      setItemForm({ treatmentId: '', quantity: 1, unitPrice: 0, plannedSessions: 1, toothNumber: '', notes: '' });
+    } catch {
+      setItemError('No se pudo agregar el tratamiento al plan.');
+    } finally {
+      setItemSaving(false);
+    }
   };
 
   return (
@@ -85,13 +99,17 @@ export default function TreatmentPlanDetailPage() {
         <div className="flex items-center justify-between"><h3 className="font-semibold text-sm">Treatments ({plan.items?.length || 0})</h3>{canEdit && <Button variant="secondary" className="text-xs h-7" onClick={() => setShowAddItem(!showAddItem)}><Plus size={12} className="mr-1" />Add</Button>}</div>
         {showAddItem && (
           <form onSubmit={handleAddItem} className="space-y-2 p-3 border rounded">
-            <Input placeholder="Treatment ID" value={itemForm.treatmentId} onChange={e => setItemForm(p => ({ ...p, treatmentId: e.target.value }))} required />
+            <FormField>
+              <Label htmlFor="plan-item-treatment">Treatment ID</Label>
+              <Input id="plan-item-treatment" value={itemForm.treatmentId} onChange={e => setItemForm(p => ({ ...p, treatmentId: e.target.value }))} required disabled={itemSaving} />
+            </FormField>
             <div className="grid gap-2 sm:grid-cols-3">
-              <Input type="number" placeholder="Qty" value={itemForm.quantity} onChange={e => setItemForm(p => ({ ...p, quantity: +e.target.value }))} />
-              <Input type="number" placeholder="Price" value={itemForm.unitPrice} onChange={e => setItemForm(p => ({ ...p, unitPrice: +e.target.value }))} />
-              <Input type="number" placeholder="Sessions" value={itemForm.plannedSessions} onChange={e => setItemForm(p => ({ ...p, plannedSessions: +e.target.value }))} />
+              <FormField><Label htmlFor="plan-item-quantity">Quantity</Label><Input id="plan-item-quantity" type="number" min="1" value={itemForm.quantity} onChange={e => setItemForm(p => ({ ...p, quantity: +e.target.value }))} disabled={itemSaving} /></FormField>
+              <FormField><Label htmlFor="plan-item-price">Unit price</Label><Input id="plan-item-price" type="number" min="0" value={itemForm.unitPrice} onChange={e => setItemForm(p => ({ ...p, unitPrice: +e.target.value }))} disabled={itemSaving} /></FormField>
+              <FormField><Label htmlFor="plan-item-sessions">Sessions</Label><Input id="plan-item-sessions" type="number" min="1" value={itemForm.plannedSessions} onChange={e => setItemForm(p => ({ ...p, plannedSessions: +e.target.value }))} disabled={itemSaving} /></FormField>
             </div>
-            <div className="flex gap-2"><Button type="submit" className="text-xs h-7" disabled={!itemForm.treatmentId.trim()}>Save</Button><Button type="button" variant="outline" className="text-xs h-7" onClick={() => setShowAddItem(false)}>Cancel</Button></div>
+            {itemError && <FormMessage role="alert">{itemError}</FormMessage>}
+            <div className="flex gap-2"><Button type="submit" size="xs" disabled={!itemForm.treatmentId.trim() || itemSaving}>{itemSaving ? 'Saving...' : 'Save'}</Button><Button type="button" variant="outline" size="xs" onClick={() => setShowAddItem(false)} disabled={itemSaving}>Cancel</Button></div>
           </form>
         )}
         {plan.items?.map(i => (

@@ -5,7 +5,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { FormField } from '@/components/ui/form-field';
+import { FormField, FormMessage } from '@/components/ui/form-field';
 import { ArrowLeft } from 'lucide-react';
 
 export default function TreatmentPlanFormPage() {
@@ -14,16 +14,27 @@ export default function TreatmentPlanFormPage() {
   const { create } = useTreatmentPlans(patientId || '');
   const [form, setForm] = useState({ title: '', description: '', discountAmount: 0 });
   const [saving, setSaving] = useState(false);
+  const [titleError, setTitleError] = useState('');
+  const [submitError, setSubmitError] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.title.trim()) return;
+    setTitleError('');
+    setSubmitError('');
+    if (!form.title.trim()) {
+      setTitleError('El título es obligatorio.');
+      return;
+    }
     setSaving(true);
     try {
       const result = await create({ patientId, title: form.title, description: form.description || undefined, discountAmount: form.discountAmount || undefined });
       const planId = (result.data as { createTreatmentPlan?: { id: string } } | undefined)?.createTreatmentPlan?.id;
       nav(planId ? `/patients/${patientId}/treatment-plans/${planId}` : `/patients/${patientId}/treatment-plans`);
-    } catch { setSaving(false); }
+    } catch {
+      setSubmitError('No se pudo crear el plan de tratamiento.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -41,10 +52,15 @@ export default function TreatmentPlanFormPage() {
       <Card>
         <CardContent className="p-4">
           <form onSubmit={handleSubmit} className="space-y-4">
-            <FormField><Label>Title *</Label><Input value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} required className="h-9" /></FormField>
-            <FormField><Label>Description</Label><Input value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} className="h-9" /></FormField>
-            <FormField><Label>Discount (MXN)</Label><Input type="number" value={form.discountAmount} onChange={e => setForm(p => ({ ...p, discountAmount: +e.target.value }))} className="h-9" /></FormField>
-            <Button type="submit" disabled={saving || !form.title.trim()} className="w-full">{saving ? 'Creating...' : 'Create Plan'}</Button>
+            <FormField data-invalid={!!titleError}>
+              <Label htmlFor="plan-title">Title *</Label>
+              <Input id="plan-title" value={form.title} onChange={e => { setForm(p => ({ ...p, title: e.target.value })); setTitleError(''); }} aria-invalid={!!titleError} aria-describedby={titleError ? 'plan-title-error' : undefined} disabled={saving} />
+              {titleError && <FormMessage id="plan-title-error">{titleError}</FormMessage>}
+            </FormField>
+            <FormField><Label htmlFor="plan-description">Description</Label><Input id="plan-description" value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} disabled={saving} /></FormField>
+            <FormField><Label htmlFor="plan-discount">Discount (MXN)</Label><Input id="plan-discount" type="number" min="0" value={form.discountAmount} onChange={e => setForm(p => ({ ...p, discountAmount: +e.target.value }))} disabled={saving} /></FormField>
+            {submitError && <FormMessage role="alert">{submitError}</FormMessage>}
+            <Button type="submit" disabled={saving} className="w-full">{saving ? 'Creating...' : 'Create Plan'}</Button>
           </form>
         </CardContent>
       </Card>

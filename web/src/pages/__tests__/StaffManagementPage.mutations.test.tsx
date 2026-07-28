@@ -61,6 +61,23 @@ describe('StaffManagementPage mutation safety', () => {
     expect(screen.getByRole('dialog')).toBeVisible();
   });
 
+  it('associates required field errors with staff controls', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: 'Add Member' }));
+    const userId = screen.getByLabelText('User ID');
+    const role = screen.getByLabelText('Role');
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+
+    expect(userId).toHaveAttribute('aria-invalid', 'true');
+    expect(userId).toHaveAttribute('aria-describedby', 'staff-user-id-error');
+    expect(role).toHaveAttribute('aria-invalid', 'true');
+    expect(role).toHaveAttribute('aria-describedby', 'staff-role-error');
+    expect(document.querySelector('#staff-user-id-error')).not.toBeNull();
+    expect(document.querySelector('#staff-role-error')).not.toBeNull();
+  });
+
   it('keeps deactivation open when the mutation fails', async () => {
     const user = userEvent.setup();
     staffMocks.update.mockRejectedValueOnce(new Error('internal detail'));

@@ -272,12 +272,12 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, patients
 
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) handleClose(); }}>
-      <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
+      <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto" aria-busy={saving}>
         <DialogHeader>
           <DialogTitle>{isEdit ? 'Edit Appointment' : 'New Appointment'}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
-          <FormField>
+          <FormField data-invalid={!!errors.patientId}>
             <Label htmlFor="appointment-patient">Patient *</Label>
             {activePatients.length > SEARCH_THRESHOLD && (
               <Input
@@ -303,7 +303,7 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, patients
             {errors.patientId && <FormMessage id={patientErrorId}>{errors.patientId}</FormMessage>}
           </FormField>
 
-          <FormField>
+          <FormField data-invalid={!!errors.staffId}>
             <Label htmlFor="appointment-staff">Professional *</Label>
             {staff.length > SEARCH_THRESHOLD && (
               <Input
@@ -330,7 +330,7 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, patients
           </FormField>
 
           <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(10rem,0.8fr)]">
-            <FormField>
+            <FormField data-invalid={!!errors.startAt}>
               <Label htmlFor="appointment-start-date">Start date *</Label>
               <DatePicker
                 value={selectedStartDate}
@@ -346,8 +346,8 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, patients
             </FormField>
 
             <FormField>
-              <Label>Start time *</Label>
-              <div className="grid grid-cols-2 gap-2">
+              <p id="appointment-start-time-label" className="text-sm font-medium">Start time *</p>
+              <div className="grid grid-cols-2 gap-2" role="group" aria-labelledby="appointment-start-time-label">
                 <div className="space-y-1">
                   <Label htmlFor="appointment-hour" className="text-xs text-muted-foreground">Hour</Label>
                   <NativeSelect
@@ -376,9 +376,15 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, patients
             </FormField>
           </div>
 
-          <FormField>
-            <Label>Duration</Label>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Duration options">
+          <FormField data-invalid={!!errors.durationMinutes}>
+            <p id="appointment-duration-label" className="text-sm font-medium">Duration</p>
+            <div
+              className="flex flex-wrap gap-1.5"
+              role="group"
+              aria-labelledby="appointment-duration-label"
+              aria-invalid={!!errors.durationMinutes}
+              aria-describedby={`appointment-duration-description${errors.durationMinutes ? ' appointment-duration-error' : ''}`}
+            >
               {DURATION_OPTIONS.map(d => (
                   <Button
                     key={d}
@@ -393,21 +399,25 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, patients
                   </Button>
               ))}
             </div>
-            <FormDescription>Quick options in minutes.</FormDescription>
-            {errors.durationMinutes && <FormMessage>{errors.durationMinutes}</FormMessage>}
+            <FormDescription id="appointment-duration-description">Quick options in minutes.</FormDescription>
+            {errors.durationMinutes && <FormMessage id="appointment-duration-error">{errors.durationMinutes}</FormMessage>}
           </FormField>
 
-          <FormField>
-            <Label>End</Label>
+          <FormField data-invalid={!!errors.endAt}>
+            <p id="appointment-end-label" className="text-sm font-medium">End</p>
             <div
               className="rounded-3xl border border-border/70 bg-muted/40 px-3 py-2 text-sm"
+              role="status"
+              aria-labelledby="appointment-end-label"
+              aria-invalid={!!errors.endAt}
+              aria-describedby={errors.endAt ? 'appointment-end-error' : undefined}
               aria-live="polite"
             >
               <span className="text-muted-foreground">
                 Ends at <strong className="font-medium text-foreground">{endLabel}</strong>
               </span>
             </div>
-            {errors.endAt && <FormMessage>{errors.endAt}</FormMessage>}
+            {errors.endAt && <FormMessage id="appointment-end-error">{errors.endAt}</FormMessage>}
           </FormField>
 
           <FormField>
