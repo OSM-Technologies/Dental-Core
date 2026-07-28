@@ -27,6 +27,7 @@ export class AppointmentSchedulingService {
     skip?: number,
     take?: number,
   ): Promise<AppointmentPayload[]> {
+    const safeTake = Math.min(take ?? 50, 100);
     const where: any = {};
     if (filter?.staffId) where.staffId = filter.staffId;
     if (filter?.patientId) where.patientId = filter.patientId;
@@ -40,7 +41,7 @@ export class AppointmentSchedulingService {
       .findMany({
         where,
         skip: skip || 0,
-        take: take || 50,
+        take: safeTake,
         orderBy: { startAt: 'asc' },
         include: {
           patient: true,

@@ -583,7 +583,12 @@ export async function seedAppointments(
   });
 
   for (const a of appointments) {
-    await prisma.appointment.create({ data: a });
+    const exists = await prisma.appointment.findFirst({
+      where: { staffId: a.staffId, startAt: a.startAt },
+    });
+    if (!exists) {
+      await prisma.appointment.create({ data: a });
+    }
   }
 
   return { count: appointments.length };

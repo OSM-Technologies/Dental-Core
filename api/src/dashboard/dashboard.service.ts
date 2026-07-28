@@ -75,13 +75,14 @@ export class DashboardService {
       }),
       this.prisma.appointment.findMany({
         where: { startAt: { gte: start, lte: end }, ...staffWhere },
+        take: 500,
         include: { treatment: true, staff: { include: { user: true } } },
       }),
       this.prisma.staffMember.findMany({
         where: { isActive: true },
         include: {
           user: true,
-          appointments: { where: { startAt: { gte: start, lte: end } } },
+          appointments: { where: { startAt: { gte: start, lte: end } }, take: 200 },
         },
       }),
       this.prisma.businessHours.findMany(),
@@ -106,11 +107,11 @@ export class DashboardService {
           };
         treatmentCount[key].count++;
         if (a.status === 'COMPLETED') {
-          confirmedRevenue += a.treatment.price;
-          treatmentCount[key].revenue += a.treatment.price;
+          confirmedRevenue += Number(a.treatment.price);
+          treatmentCount[key].revenue += Number(a.treatment.price);
         }
         if (a.status === 'SCHEDULED' || a.status === 'CONFIRMED') {
-          estimatedRevenue += a.treatment.price;
+          estimatedRevenue += Number(a.treatment.price);
         }
       }
     }

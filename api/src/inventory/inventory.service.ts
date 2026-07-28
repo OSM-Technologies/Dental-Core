@@ -30,6 +30,7 @@ export class InventoryService {
 
   // ═══ Items ═══
   async listItems(filter?: InventoryFilterInput, skip = 0, take = 20) {
+    const safeTake = Math.min(take, 100);
     const where: any = { isActive: true };
     if (filter?.search) where.OR = [{ name: { contains: filter.search, mode: 'insensitive' } }, { code: { contains: filter.search, mode: 'insensitive' } }];
     if (filter?.categoryId) where.categoryId = filter.categoryId;
@@ -37,7 +38,7 @@ export class InventoryService {
     if (filter?.locationId) where.locationId = filter.locationId;
     if (filter?.lowStock) where.currentStock = { lte: this.prisma.inventoryItem.fields?.minimumStock as any || 0 };
     const [items, total] = await Promise.all([
-      this.prisma.inventoryItem.findMany({ where, skip, take, orderBy: { name: 'asc' } }),
+      this.prisma.inventoryItem.findMany({ where, skip, take: safeTake, orderBy: { name: 'asc' } }),
       this.prisma.inventoryItem.count({ where }),
     ]);
     return { items, total, skip, take };
@@ -175,6 +176,7 @@ export class InventoryService {
 
   // ═══ Movements ═══
   async listMovements(filter?: MovementFilterInput, skip = 0, take = 20) {
+    const safeMoveTake = Math.min(take, 100);
     const where: any = {};
     if (filter?.inventoryItemId) where.inventoryItemId = filter.inventoryItemId;
     if (filter?.movementType) where.movementType = filter.movementType;
@@ -186,7 +188,7 @@ export class InventoryService {
       if (filter.endDate) where.createdAt.lte = filter.endDate;
     }
     const [items, total] = await Promise.all([
-      this.prisma.inventoryMovement.findMany({ where, skip, take, orderBy: { createdAt: 'desc' } }),
+      this.prisma.inventoryMovement.findMany({ where, skip, take: safeMoveTake, orderBy: { createdAt: 'desc' } }),
       this.prisma.inventoryMovement.count({ where }),
     ]);
     return { items, total, skip, take };

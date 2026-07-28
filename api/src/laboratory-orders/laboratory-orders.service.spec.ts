@@ -2,6 +2,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../infrastructure/database/prisma/prisma.service';
 import { LaboratoryOrdersService } from './laboratory-orders.service';
+import { LaboratoryOrderStatus } from './dto/laboratory-order.payload';
 
 jest.mock('../infrastructure/database/prisma/prisma.service', () => ({
   PrismaService: jest.fn(),
@@ -353,7 +354,7 @@ describe('LaboratoryOrdersService', () => {
       mockPrisma.laboratoryOrder.count.mockResolvedValue(1);
 
       const result = await service.listOrders(
-        { status: 'DRAFT', overdue: true, search: 'LAB' },
+        { status: LaboratoryOrderStatus.DRAFT, overdue: true, search: 'LAB' },
         0,
         10,
       );

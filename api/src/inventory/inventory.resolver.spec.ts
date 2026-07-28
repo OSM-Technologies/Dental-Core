@@ -68,8 +68,9 @@ describe('InventoryResolver', () => {
   });
 
   it('inventoryItems delegates with filter and pagination', async () => {
+    const mockUser = { sub: 'u1', email: '', roles: [], permissions: [] };
     s.listItems.mockResolvedValue({ items: [], total: 0, skip: 0, take: 20 });
-    const r = await resolver.inventoryItems(undefined, 0, 20);
+    const r = await resolver.inventoryItems(mockUser, undefined, 0, 20);
     expect(r.total).toBe(0);
   });
 
@@ -80,8 +81,9 @@ describe('InventoryResolver', () => {
   });
 
   it('getSummary delegates', async () => {
+    const mockUser = { sub: 'u1', email: '', roles: [], permissions: [] };
     s.getSummary.mockResolvedValue({ totalItems: 5, lowStockItems: 1, outOfStockItems: 0, expiringSoonBatches: 0, expiredBatches: 0, estimatedValue: null });
-    const r = await resolver.inventorySummary();
+    const r = await resolver.inventorySummary(mockUser);
     expect(r.totalItems).toBe(5);
   });
 });

@@ -80,13 +80,13 @@ describe('LaboratoryOrdersResolver', () => {
   });
 
   it('hides costs when user lacks cost permission', () => {
-    service.laboratoryOrders?.mockResolvedValue?.({ items: [] });
-    resolver.laboratoryOrders(undefined, 0, 20, {
+    service.listOrders.mockResolvedValue({ items: [], total: 0, skip: 0, take: 20 });
+    resolver.laboratoryOrders({}, 0, 20, {
       ...user,
       permissions: ['laboratory_order.read'],
     });
 
-    expect(service.listOrders).toHaveBeenCalledWith(undefined, 0, 20, false);
+    expect(service.listOrders).toHaveBeenCalledWith({}, 0, 20, false);
   });
 
   it('sets PBAC metadata on create order mutation', () => {

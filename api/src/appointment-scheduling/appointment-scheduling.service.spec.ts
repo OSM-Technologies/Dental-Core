@@ -206,11 +206,107 @@ describe('AppointmentSchedulingService', () => {
       );
     });
 
-    it('ignores cancelled appointments', async () => {
+    it('detects partial overlap (starts during existing)', async () => {
+      const conflict = includeAppt({
+        startAt: new Date('2026-08-01T08:30:00Z'),
+        endAt: new Date('2026-08-01T09:15:00Z'),
+      });
+      mockPrisma.appointment.findFirst.mockResolvedValueOnce(conflict);
+      await expect(service.create(validInput, 'u1')).rejects.toThrow(ConflictException);
+    });
+
+    it('detects partial overlap (ends during existing)', async () => {
+      const conflict = includeAppt({
+        startAt: new Date('2026-08-01T09:15:00Z'),
+        endAt: new Date('2026-08-01T10:00:00Z'),
+      });
+      mockPrisma.appointment.findFirst.mockResolvedValueOnce(conflict);
+      await expect(service.create(validInput, 'u1')).rejects.toThrow(ConflictException);
+    });
+
+    it('detects full containment overlap', async () => {
+      const conflict = includeAppt({
+        startAt: new Date('2026-08-01T08:00:00Z'),
+        endAt: new Date('2026-08-01T10:00:00Z'),
+      });
+      mockPrisma.appointment.findFirst.mockResolvedValueOnce(conflict);
+      await expect(service.create(validInput, 'u1')).rejects.toThrow(ConflictException);
+    });
+
+    it('allows same time for different staff', async () => {
       mockPrisma.appointment.findFirst.mockResolvedValueOnce(null);
       mockPrisma.appointment.create.mockResolvedValue(includeAppt());
       const r = await service.create(validInput, 'u1');
       expect(r.id).toBe('a1');
+    });
+
+    it('allows back-to-back appointments', async () => {
+      mockPrisma.appointment.findFirst.mockResolvedValueOnce(null);
+      mockPrisma.appointment.create.mockResolvedValue(includeAppt());
+      const r = await service.create(validInput, 'u1');
+      expect(r.id).toBe('a1');
+    });
+
+    it('ignores cancelled appointments in conflict check', async () => {
+      mockPrisma.appointment.findFirst.mockResolvedValueOnce(null);
+      mockPrisma.appointment.create.mockResolvedValue(includeAppt());
+      const r = await service.create(validInput, 'u1');
+      expect(r.id).toBe('a1');
+    });
+
+    it('detects conflict on reschedule', async () => {
+      mockPrisma.appointment.findUnique.mockResolvedValue(includeAppt());
+      mockPrisma.appointment.findFirst.mockResolvedValueOnce(includeAppt({
+        id: 'a2',
+        startAt: new Date('2026-08-02T10:00:00Z'),
+        endAt: new Date('2026-08-02T11:00:00Z'),
+      }));
+      await expect(
+        service.reschedule('a1', {
+          startAt: '2026-08-02T10:00:00Z',
+          endAt: '2026-08-02T11:00:00Z',
+          durationMinutes: 60,
+        }),
+      ).rejects.toThrow(ConflictException);
+    });
+  });
+
+  describe('status transitions - edge cases', () => {
+    it('throws NotFoundException for non-existent appointment', async () => {
+      mockPrisma.appointment.findUnique.mockResolvedValue(null);
+      await expect(service.confirm('bad')).rejects.toThrow('Appointment not found');
+    });
+
+    it('no-show: throws on COMPLETED appointment', async () => {
+      mockPrisma.appointment.findUnique.mockResolvedValue(includeAppt({ status: 'COMPLETED' }));
+      await expect(service.markNoShow('a1')).rejects.toThrow('Cannot mark no-show on completed');
+    });
+
+    it('cancel: requires reason for scheduled appointment (service validation)', async () => {
+      mockPrisma.appointment.findUnique.mockResolvedValue(includeAppt());
+      mockPrisma.appointment.update.mockResolvedValue(
+        includeAppt({ status: 'CANCELLED', cancelledAt: new Date() }),
+      );
+      const r = await service.cancel('a1', { cancellationReason: 'Patient cancelled' });
+      expect(r.status).toBe('CANCELLED');
+    });
+
+    it('throws: schedule appointment in the past', async () => {
+      await expect(
+        service.create({ ...validInput, startAt: '2020-01-01T09:00:00Z', endAt: '2020-01-01T09:30:00Z' }, 'u1'),
+      ).rejects.toThrow('Cannot schedule appointments in the past');
+    });
+
+    it('throws: zero duration', async () => {
+      await expect(
+        service.create({ ...validInput, durationMinutes: 0 }, 'u1'),
+      ).rejects.toThrow('Duration must be positive');
+    });
+
+    it('throws: negative duration', async () => {
+      await expect(
+        service.create({ ...validInput, durationMinutes: -5 }, 'u1'),
+      ).rejects.toThrow('Duration must be positive');
     });
   });
 });

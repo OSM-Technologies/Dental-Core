@@ -38,6 +38,7 @@ export class StaffService {
     }
     const members = await this.prisma.staffMember.findMany({
       where,
+      take: 200,
       include: { user: true },
       orderBy: { createdAt: 'desc' },
     });

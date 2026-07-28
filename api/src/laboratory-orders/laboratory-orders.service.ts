@@ -153,6 +153,7 @@ export class LaboratoryOrdersService {
     skip = 0,
     take = 20,
   ): Promise<LaboratoryPagePayload> {
+    take = Math.min(take, 100);
     const where: LaboratoryWhereInput = {};
     if (filter?.isActive !== undefined) where.isActive = filter.isActive;
     if (filter?.search) {
@@ -303,6 +304,7 @@ export class LaboratoryOrdersService {
     take = 20,
     canReadCosts = true,
   ): Promise<LaboratoryOrderPagePayload> {
+    take = Math.min(take, 100);
     const where = this.buildOrderWhere(filter);
     const [items, total] = await Promise.all([
       this.prisma.laboratoryOrder.findMany({

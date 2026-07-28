@@ -28,6 +28,7 @@ export async function seedUsers(
         emailVerifiedAt: new Date(),
         credential: { create: { passwordHash } },
       },
+      include: { credential: true },
     });
 
     if (!user.credential) {

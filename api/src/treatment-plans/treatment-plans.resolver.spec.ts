@@ -89,7 +89,7 @@ describe('TreatmentPlansResolver', () => {
       archivedAt: null,
       updatedById: null,
     } as any);
-    const r = await resolver.treatmentPlanById('tp1');
+    const r = await resolver.treatmentPlanById('tp1', { sub: 'u1', email: '', roles: [], permissions: [] });
     expect(r.id).toBe('tp1');
   });
 });

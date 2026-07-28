@@ -58,15 +58,13 @@ describe('DashboardFilterInput validation', () => {
   });
 
   it('fails with invalid UUID for professionalId', async () => {
-    const input: Record<string, unknown> = new DashboardFilterInput() as Record<
-      string,
-      unknown
-    >;
-    input.startDate = '2026-08-01T00:00:00Z';
-    input.endDate = '2026-08-31T23:59:59Z';
-    input.professionalId = 'not-a-uuid';
+    const input = Object.assign(new DashboardFilterInput(), {
+      startDate: '2026-08-01T00:00:00Z',
+      endDate: '2026-08-31T23:59:59Z',
+      professionalId: 'not-a-uuid',
+    } as Partial<DashboardFilterInput>);
 
-    const errors = await validate(input as DashboardFilterInput);
+    const errors = await validate(input);
     expect(errors.some((e) => e.property === 'professionalId')).toBe(true);
   });
 });
