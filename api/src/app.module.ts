@@ -1,7 +1,11 @@
 import { Module } from '@nestjs/common';
 import { GraphQLModule } from '@nestjs/graphql';
 import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { APP_GUARD } from '@nestjs/core';
+import depthLimit from 'graphql-depth-limit';
 import type { Request } from 'express';
+import { GqlThrottlerGuard } from './auth/guards/gql-throttler.guard';
 
 import { ConfigModule } from './config/config.module';
 import { DatabaseModule } from './infrastructure/database/database.module';
@@ -20,10 +24,13 @@ import { PbacModule } from './pbac/pbac.module';
 import { AuditLogsModule } from './audit-logs/audit-logs.module';
 import { HealthController } from './health.controller';
 
+const isProduction = process.env.NODE_ENV === 'production';
+
 @Module({
   imports: [
     ConfigModule,
     DatabaseModule,
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
     AuthModule,
     ClinicSettingsModule,
     StaffModule,
@@ -43,9 +50,29 @@ import { HealthController } from './health.controller';
       sortSchema: true,
       playground: false,
       introspection: false,
+      validationRules: [depthLimit(7)],
       context: ({ req }: { req: Request }) => ({ req }),
+      formatError: (formattedError) => {
+        if (isProduction) {
+          const { extensions, ...rest } = formattedError;
+          const { stacktrace, ...safeExtensions } = (extensions ?? {}) as Record<string, unknown>;
+          return {
+            ...rest,
+            extensions: {
+              code: (safeExtensions.code as string) ?? 'INTERNAL_SERVER_ERROR',
+            },
+          };
+        }
+        return formattedError;
+      },
     }),
   ],
   controllers: [HealthController],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: GqlThrottlerGuard,
+    },
+  ],
 })
 export class AppModule {}

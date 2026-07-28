@@ -59,11 +59,11 @@ describe('RefreshInput validation', () => {
     expect(errors).toHaveLength(0);
   });
 
-  it('accepts empty refresh token (only @IsString, no @IsNotEmpty)', async () => {
+  it('rejects empty refresh token (@IsNotEmpty)', async () => {
     const input = new RefreshInput();
     input.refreshToken = '';
 
     const errors = await validate(input);
-    expect(errors).toHaveLength(0);
+    expect(errors).toHaveLength(1);
   });
 });

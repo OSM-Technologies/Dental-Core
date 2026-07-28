@@ -10,7 +10,7 @@ COPY . .
 
 RUN npm run prisma:generate
 
-RUN npm run build
+RUN npx nest build --path tsconfig.prod.json
 
 FROM node:22-alpine AS production
 

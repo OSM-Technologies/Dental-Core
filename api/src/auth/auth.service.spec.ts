@@ -17,7 +17,7 @@ import { PrismaService } from '../infrastructure/database/prisma/prisma.service'
 // ─── Mocks ───
 
 const mockPrisma = {
-  $transaction: jest.fn(async (callback: (tx: typeof mockPrisma) => unknown) =>
+  $transaction: jest.fn(async (callback: (tx: any) => unknown) =>
     callback(mockPrisma),
   ),
   user: {

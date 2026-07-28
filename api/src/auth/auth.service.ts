@@ -90,25 +90,31 @@ export class AuthService {
     if (!access.isActive)
       throw new UnauthorizedException('Invalid credentials');
 
-    const tokens = await this.prisma.$transaction((tx) =>
-      this.generateTokens(
+    const result = await this.prisma.$transaction(async (tx) => {
+      const tokens = await this.generateTokens(
         user.id,
         user.email,
         access.roles,
         access.permissions,
         tx,
-      ),
-    );
+      );
 
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: { lastLoginAt: new Date(), failedLoginCount: 0, lockedUntil: null },
-    });
-    await this.prisma.auditLog.create({
-      data: { userId: user.id, action: 'LOGIN_SUCCESS' },
+      await tx.user.update({
+        where: { id: user.id },
+        data: {
+          lastLoginAt: new Date(),
+          failedLoginCount: 0,
+          lockedUntil: null,
+        },
+      });
+      await tx.auditLog.create({
+        data: { userId: user.id, action: 'LOGIN_SUCCESS' },
+      });
+
+      return tokens;
     });
 
-    return this.buildPayload(tokens, access);
+    return this.buildPayload(result, access);
   }
 
   async refresh(input: RefreshInput): Promise<AuthPayload> {

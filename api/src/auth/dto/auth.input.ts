@@ -1,5 +1,5 @@
 import { InputType, Field } from '@nestjs/graphql';
-import { IsEmail, IsString, MinLength } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsString, MinLength } from 'class-validator';
 
 @InputType()
 export class LoginInput {
@@ -17,5 +17,6 @@ export class LoginInput {
 export class RefreshInput {
   @Field()
   @IsString()
+  @IsNotEmpty()
   refreshToken: string;
 }

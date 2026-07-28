@@ -1,5 +1,6 @@
 import { Resolver, Mutation, Args, Query } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
 import { LoginInput, RefreshInput } from './dto/auth.input';
 import { AuthPayload, LogoutResponse, UserPayload } from './dto/auth.payload';
@@ -12,11 +13,13 @@ export class AuthResolver {
   constructor(private readonly authService: AuthService) {}
 
   @Mutation(() => AuthPayload)
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
   login(@Args('input') input: LoginInput): Promise<AuthPayload> {
     return this.authService.login(input);
   }
 
   @Mutation(() => AuthPayload)
+  @Throttle({ default: { ttl: 60_000, limit: 30 } })
   refresh(@Args('input') input: RefreshInput): Promise<AuthPayload> {
     return this.authService.refresh(input);
   }
