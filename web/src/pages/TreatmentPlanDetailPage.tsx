@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useTreatmentPlan } from '@/hooks/useTreatmentPlans';
 import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { FormField } from '@/components/ui/form-field';
@@ -25,7 +25,7 @@ export default function TreatmentPlanDetailPage() {
   const canViewFinancial = hasPermission('treatment_plan.financial.read');
 
   if (loading) return <div className="p-6 animate-pulse space-y-3"><div className="h-8 bg-gray-200 rounded w-1/3" /></div>;
-  if (error || !plan) return <div className="p-6"><Card><CardContent className="py-8 text-center"><ClipboardList className="mx-auto h-12 w-12 text-gray-300 mb-3" /><p className="text-gray-500 mb-3">{error || 'Plan not found'}</p><Link to={`/patients/${patientId}/treatment-plans`}><Button>Back to Plans</Button></Link></CardContent></Card></div>;
+  if (error || !plan) return <div className="p-6"><Card><CardContent className="py-8 text-center"><ClipboardList className="mx-auto h-12 w-12 text-gray-300 mb-3" /><p className="text-gray-500 mb-3">{error || 'Plan not found'}</p><Link to={`/patients/${patientId}/treatment-plans`} className={buttonVariants()}>Back to Plans</Link></CardContent></Card></div>;
 
   const canEdit = ['PROPOSED', 'APPROVED'].includes(plan.status);
   const canTransition = plan.status !== 'COMPLETED' && plan.status !== 'CANCELLED';
@@ -39,13 +39,22 @@ export default function TreatmentPlanDetailPage() {
   return (
     <div className="p-4 md:p-6 max-w-4xl mx-auto space-y-4">
       <div className="flex items-center gap-3">
-        <Link to={`/patients/${patientId}/treatment-plans`}><Button variant="outline" className="h-8 w-8 p-0"><ArrowLeft size={16} /></Button></Link>
+        <Link
+          to={`/patients/${patientId}/treatment-plans`}
+          className={buttonVariants({ variant: 'outline', className: 'h-8 w-8 p-0' })}
+          aria-label="Volver a planes de tratamiento"
+        >
+          <ArrowLeft size={16} />
+        </Link>
         <div>
           <h1 className="text-xl font-bold font-heading">{plan.title}</h1>
           <p className="text-xs text-gray-500">{plan.description || 'No description'}</p>
         </div>
-        <Link to={`/lab?patientId=${patientId}&treatmentPlanId=${plan.id}`} className="ml-auto">
-          <Button variant="secondary" className="h-8 text-xs">Lab orders</Button>
+        <Link
+          to={`/lab?patientId=${patientId}&treatmentPlanId=${plan.id}`}
+          className={buttonVariants({ variant: 'secondary', className: 'ml-auto h-8 text-xs' })}
+        >
+          Lab orders
         </Link>
         <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${STATUS_COLORS[plan.status]}`}>{plan.status}</span>
       </div>
@@ -93,7 +102,7 @@ export default function TreatmentPlanDetailPage() {
               <Input type="number" placeholder="Price" value={itemForm.unitPrice} onChange={e => setItemForm(p => ({ ...p, unitPrice: +e.target.value }))} />
               <Input type="number" placeholder="Sessions" value={itemForm.plannedSessions} onChange={e => setItemForm(p => ({ ...p, plannedSessions: +e.target.value }))} />
             </div>
-            <div className="flex gap-2"><Button type="submit" className="text-xs h-7" disabled={!itemForm.treatmentId.trim()}>Save</Button><Button variant="outline" className="text-xs h-7" onClick={() => setShowAddItem(false)}>Cancel</Button></div>
+            <div className="flex gap-2"><Button type="submit" className="text-xs h-7" disabled={!itemForm.treatmentId.trim()}>Save</Button><Button type="button" variant="outline" className="text-xs h-7" onClick={() => setShowAddItem(false)}>Cancel</Button></div>
           </form>
         )}
         {plan.items?.map(i => (
@@ -102,7 +111,7 @@ export default function TreatmentPlanDetailPage() {
               <p className="font-medium">{i.treatmentName || `Treatment ${i.treatmentId.slice(0,8)}`}</p>
               <p className="text-xs text-gray-500">{i.quantity}x {canViewFinancial ? `$${i.unitPrice?.toFixed(2)} | ` : ''}{i.completedSessions}/{i.plannedSessions} sess | {i.toothNumber ? `Tooth #${i.toothNumber}` : 'General'}</p>
             </div>
-            <div className="text-right">{canViewFinancial && <p className="font-semibold text-sm">${i.subtotal?.toFixed(2)}</p>}{canEdit && <Button variant="outline" className="text-xs h-6 px-2 border-red-200 text-red-500 mt-1" onClick={() => archiveItem(i.id)}><Archive size={10} /></Button>}</div>
+            <div className="text-right">{canViewFinancial && <p className="font-semibold text-sm">${i.subtotal?.toFixed(2)}</p>}{canEdit && <Button variant="outline" className="text-xs h-6 px-2 border-red-200 text-red-500 mt-1" aria-label={`Archivar ${i.treatmentName || 'tratamiento'}`} onClick={() => archiveItem(i.id)}><Archive size={10} /></Button>}</div>
           </div>
         ))}
       </CardContent></Card>

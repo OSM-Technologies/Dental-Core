@@ -67,6 +67,24 @@ describe('ClinicalRecordPage', () => {
     expect(screen.getByText('Penicillin')).toBeDefined();
   });
 
+  it('renders navigation actions as accessible links without nested buttons', () => {
+    render(
+      <MemoryRouter initialEntries={['/patients/p1/records']}>
+        <Routes>
+          <Route path="/patients/:patientId/records" element={<ClinicalRecordPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    const backLink = screen.getByRole('link', { name: 'Volver a pacientes' });
+    const labOrdersLink = screen.getByRole('link', { name: 'Órdenes lab' });
+
+    expect(backLink.tagName).toBe('A');
+    expect(backLink.querySelector('button')).toBeNull();
+    expect(labOrdersLink.tagName).toBe('A');
+    expect(labOrdersLink.querySelector('button')).toBeNull();
+  });
+
   it('shows loading skeleton when loading', async () => {
     const { useClinicalRecord } = await import('@/hooks/useClinicalRecord');
     (useClinicalRecord as any).mockReturnValue({ ...mockData, loading: true, summary: null, record: null });

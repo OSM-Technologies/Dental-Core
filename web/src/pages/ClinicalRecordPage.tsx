@@ -5,7 +5,7 @@ import type { MedicalHistoryItem, AllergyItem, MedicationItem } from '@/hooks/us
 import Odontogram, { CONDITION_LABELS } from '@/components/clinical-records/Odontogram';
 import type { ToothData } from '@/components/clinical-records/Odontogram';
 import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { FormField } from '@/components/ui/form-field';
@@ -43,7 +43,7 @@ function HistoryForm({ recordId, onSave, onCancel }: { recordId: string; onSave:
       <FormField><Label className="text-xs">Condition *</Label><Input value={c} onChange={(e) => setC(e.target.value)} placeholder="e.g. Hypertension" /></FormField>
       <FormField><Label className="text-xs">Description</Label><Input value={d} onChange={(e) => setD(e.target.value)} placeholder="Details" /></FormField>
       <FormField><Label className="text-xs">Diagnosed at</Label><Input type="date" value={dt} onChange={(e) => setDt(e.target.value)} /></FormField>
-      <div className="flex gap-2"><Button type="submit" className="text-xs h-7">Save</Button><Button variant="outline" className="text-xs h-7" onClick={onCancel}>Cancel</Button></div>
+      <div className="flex gap-2"><Button type="submit" className="text-xs h-7">Save</Button><Button type="button" variant="outline" className="text-xs h-7" onClick={onCancel}>Cancel</Button></div>
     </form>
   );
 }
@@ -61,7 +61,7 @@ function AllergyForm({ recordId, onSave, onCancel }: { recordId: string; onSave:
         </NativeSelect>
       </FormField>
       <FormField><Label className="text-xs">Notes</Label><Input value={n} onChange={(e) => setN(e.target.value)} /></FormField>
-      <div className="flex gap-2"><Button type="submit" className="text-xs h-7">Save</Button><Button variant="outline" className="text-xs h-7" onClick={onCancel}>Cancel</Button></div>
+      <div className="flex gap-2"><Button type="submit" className="text-xs h-7">Save</Button><Button type="button" variant="outline" className="text-xs h-7" onClick={onCancel}>Cancel</Button></div>
     </form>
   );
 }
@@ -78,7 +78,7 @@ function MedicationForm({ recordId, onSave, onCancel }: { recordId: string; onSa
       <FormField><Label className="text-xs">Route</Label><Input value={rt} onChange={(e) => setRt(e.target.value)} placeholder="Oral" /></FormField>
       <FormField><Label className="text-xs">Started at</Label><Input type="date" value={st} onChange={(e) => setSt(e.target.value)} /></FormField>
       <FormField><Label className="text-xs">Notes</Label><Input value={nt} onChange={(e) => setNt(e.target.value)} /></FormField>
-      <div className="flex gap-2"><Button type="submit" className="text-xs h-7">Save</Button><Button variant="outline" className="text-xs h-7" onClick={onCancel}>Cancel</Button></div>
+      <div className="flex gap-2"><Button type="submit" className="text-xs h-7">Save</Button><Button type="button" variant="outline" className="text-xs h-7" onClick={onCancel}>Cancel</Button></div>
     </form>
   );
 }
@@ -100,7 +100,7 @@ function NoteForm({ recordId, onSave, onCancel }: { recordId: string; onSave: (d
       <FormField><Label className="text-xs">Assessment</Label><Input value={a} onChange={(e) => setA(e.target.value)} placeholder="Diagnosis..." /></FormField>
       <FormField><Label className="text-xs">Plan</Label><Input value={p} onChange={(e) => setP(e.target.value)} placeholder="Treatment plan..." /></FormField>
       <FormField><Label className="text-xs">General Note</Label><Input value={gn} onChange={(e) => setGn(e.target.value)} placeholder="Additional notes..." /></FormField>
-      <div className="flex gap-2"><Button type="submit" className="text-xs h-7">Save</Button><Button variant="outline" className="text-xs h-7" onClick={onCancel}>Cancel</Button></div>
+      <div className="flex gap-2"><Button type="submit" className="text-xs h-7">Save</Button><Button type="button" variant="outline" className="text-xs h-7" onClick={onCancel}>Cancel</Button></div>
     </form>
   );
 }
@@ -114,7 +114,7 @@ function DiagnosisForm({ recordId, onSave, onCancel }: { recordId: string; onSav
       <FormField><Label className="text-xs">Title *</Label><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Initial Caries" /></FormField>
       <FormField><Label className="text-xs">Description</Label><Input value={desc} onChange={(e) => setDesc(e.target.value)} /></FormField>
       <FormField><Label className="text-xs">Tooth # (optional)</Label><Input type="number" value={toothNum} onChange={(e) => setToothNum(e.target.value)} /></FormField>
-      <div className="flex gap-2"><Button type="submit" className="text-xs h-7">Save</Button><Button variant="outline" className="text-xs h-7" onClick={onCancel}>Cancel</Button></div>
+      <div className="flex gap-2"><Button type="submit" className="text-xs h-7">Save</Button><Button type="button" variant="outline" className="text-xs h-7" onClick={onCancel}>Cancel</Button></div>
     </form>
   );
 }
@@ -134,7 +134,7 @@ export default function ClinicalRecordPage() {
 
   if (!patientId) return <div className="p-6 text-center text-muted-foreground">No patient ID provided.</div>;
   if (data.error) return (
-    <div className="p-6"><Card><CardContent className="py-8 text-center"><FileText className="mx-auto h-12 w-12 text-muted-foreground/30 mb-3" /><p className="text-muted-foreground mb-3">{data.error}</p><Link to="/patients"><Button>Back to Patients</Button></Link></CardContent></Card></div>
+    <div className="p-6"><Card><CardContent className="py-8 text-center"><FileText className="mx-auto h-12 w-12 text-muted-foreground/30 mb-3" /><p className="text-muted-foreground mb-3">{data.error}</p><Link to="/patients" className={buttonVariants()}>Back to Patients</Link></CardContent></Card></div>
   );
   if (!data.loading && !data.summary) return (
     <div className="p-6"><Card><CardContent className="py-8 text-center"><FileText className="mx-auto h-12 w-12 text-muted-foreground/30 mb-3" /><p className="text-muted-foreground">Clinical record not available.</p></CardContent></Card></div>
@@ -147,14 +147,23 @@ export default function ClinicalRecordPage() {
     <div className="p-4 md:p-6 max-w-4xl mx-auto space-y-4">
       {/* Header */}
       <div className="flex items-center gap-3">
-        <Link to="/patients"><Button variant="outline" className="h-8 w-8 p-0"><ArrowLeft size={16} /></Button></Link>
+        <Link
+          to="/patients"
+          className={buttonVariants({ variant: 'outline', className: 'h-8 w-8 p-0' })}
+          aria-label="Volver a pacientes"
+        >
+          <ArrowLeft size={16} />
+        </Link>
         {data.loading ? (
           <div className="animate-pulse space-y-1"><div className="h-6 bg-gray-200 rounded w-32" /><div className="h-3 bg-gray-200 rounded w-20" /></div>
         ) : summary ? (
           <div><h1 className="text-xl font-bold font-heading text-foreground">{summary.patientName}</h1><p className="text-xs text-muted-foreground">ID: #{patientId.slice(0, 8).toUpperCase()}</p></div>
         ) : null}
-        <Link to={`/lab?patientId=${patientId}`} className="ml-auto">
-          <Button variant="secondary" className="h-8 text-xs">Órdenes lab</Button>
+        <Link
+          to={`/lab?patientId=${patientId}`}
+          className={buttonVariants({ variant: 'secondary', className: 'ml-auto h-8 text-xs' })}
+        >
+          Órdenes lab
         </Link>
       </div>
 

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { usePatients } from '@/hooks/usePatients';
 import type { Patient, PatientInput } from '@/hooks/usePatients';
 import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { FormField, FormMessage } from '@/components/ui/form-field';
@@ -94,15 +94,9 @@ function PatientCard({ patient, onEdit, onToggle }: { patient: Patient; onEdit: 
           </div>
         </div>
         <div className="flex gap-1 shrink-0">
-          <Link to={`/patients/${patient.id}/records`}>
-            <Button variant="secondary" className="text-xs h-7 px-2">Expediente</Button>
-          </Link>
-          <Link to={`/patients/${patient.id}/treatment-plans`}>
-            <Button variant="secondary" className="text-xs h-7 px-2">Planes</Button>
-          </Link>
-          <Link to={`/lab?patientId=${patient.id}`}>
-            <Button variant="secondary" className="text-xs h-7 px-2">Lab</Button>
-          </Link>
+          <Link to={`/patients/${patient.id}/records`} className={buttonVariants({ variant: 'secondary', className: 'text-xs h-7 px-2' })}>Expediente</Link>
+          <Link to={`/patients/${patient.id}/treatment-plans`} className={buttonVariants({ variant: 'secondary', className: 'text-xs h-7 px-2' })}>Planes</Link>
+          <Link to={`/lab?patientId=${patient.id}`} className={buttonVariants({ variant: 'secondary', className: 'text-xs h-7 px-2' })}>Lab</Link>
           <Button variant="secondary" className="text-xs h-7 px-2" onClick={onEdit}>Edit</Button>
           <Button variant="outline" className="text-xs h-7 px-2 border-red-200 text-red-500 hover:bg-red-50" onClick={onToggle}>
             {patient.isActive ? 'Deact' : 'Reactivate'}

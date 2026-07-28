@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useTreatmentPlans } from '@/hooks/useTreatmentPlans';
 import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { FormField } from '@/components/ui/form-field';
@@ -29,7 +29,13 @@ export default function TreatmentPlanFormPage() {
   return (
     <div className="p-4 md:p-6 max-w-lg mx-auto space-y-4">
       <div className="flex items-center gap-3">
-        <Link to={`/patients/${patientId}/treatment-plans`}><Button variant="outline" className="h-8 w-8 p-0"><ArrowLeft size={16} /></Button></Link>
+        <Link
+          to={`/patients/${patientId}/treatment-plans`}
+          className={buttonVariants({ variant: 'outline', className: 'h-8 w-8 p-0' })}
+          aria-label="Volver a planes de tratamiento"
+        >
+          <ArrowLeft size={16} />
+        </Link>
         <h1 className="text-xl font-bold font-heading">New Treatment Plan</h1>
       </div>
       <Card>

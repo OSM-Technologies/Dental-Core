@@ -78,7 +78,7 @@ export default function InventoryPage() {
               <FormField><Label className="text-xs">Quantity *</Label><Input type="number" value={form.quantity} onChange={e => setForm(p => ({ ...p, quantity: +e.target.value }))} min={1} required /></FormField>
               {(showForm === 'adj' || showForm === 'out') && <FormField><Label className="text-xs">Reason{showForm==='adj'?' *':''}</Label><Input value={form.reason} onChange={e => setForm(p => ({ ...p, reason: e.target.value }))} required={showForm==='adj'} /></FormField>}
             </div>
-            <div className="flex gap-2"><Button type="submit" className="text-xs h-7">Confirm</Button><Button variant="outline" className="text-xs h-7" onClick={() => setShowForm(null)}>Cancel</Button></div>
+            <div className="flex gap-2"><Button type="submit" className="text-xs h-7">Confirm</Button><Button type="button" variant="outline" className="text-xs h-7" onClick={() => setShowForm(null)}>Cancel</Button></div>
           </form>
         </CardContent></Card>
       )}

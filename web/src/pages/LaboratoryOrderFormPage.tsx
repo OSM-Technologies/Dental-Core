@@ -11,7 +11,7 @@ import {
   useLaboratoryOrderMutations,
   type LaboratoryOrderInput,
 } from '@/hooks/useLaboratoryOrders';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -290,7 +290,7 @@ export default function LaboratoryOrderFormPage() {
             <FormField><Label>Notas internas</Label><Textarea value={form.internalNotes} onChange={(e) => set('internalNotes', e.target.value)} /></FormField>
 
             <div className="flex justify-end gap-2">
-              <Link to={isEdit && orderId ? `/lab/${orderId}` : '/lab'}><Button type="button" variant="outline">Cancelar</Button></Link>
+              <Link to={isEdit && orderId ? `/lab/${orderId}` : '/lab'} className={buttonVariants({ variant: 'outline' })}>Cancelar</Link>
               <Button type="submit">{isEdit ? 'Guardar cambios' : 'Crear orden'}</Button>
             </div>
           </form>

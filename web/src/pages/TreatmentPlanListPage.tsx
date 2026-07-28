@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { useTreatmentPlans } from '@/hooks/useTreatmentPlans';
 import type { TreatmentPlan } from '@/hooks/useTreatmentPlans';
 import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
 import { ArrowLeft, Plus } from 'lucide-react';
 import { CardListSkeleton } from '@/components/shared/CardListSkeleton';
 import { EmptyState } from '@/components/shared/EmptyState';
@@ -20,10 +20,18 @@ export default function TreatmentPlanListPage() {
     <div className="p-4 md:p-6 max-w-4xl mx-auto space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <Link to="/patients"><Button variant="outline" className="h-8 w-8 p-0"><ArrowLeft size={16} /></Button></Link>
+          <Link
+            to="/patients"
+            className={buttonVariants({ variant: 'outline', className: 'h-8 w-8 p-0' })}
+            aria-label="Volver a pacientes"
+          >
+            <ArrowLeft size={16} />
+          </Link>
           <h1 className="text-xl font-bold font-heading">Treatment Plans</h1>
         </div>
-        <Link to={`/patients/${patientId}/treatment-plans/new`}><Button><Plus size={16} className="mr-1" />New Plan</Button></Link>
+        <Link to={`/patients/${patientId}/treatment-plans/new`} className={buttonVariants()}>
+          <Plus size={16} className="mr-1" />New Plan
+        </Link>
       </div>
 
       <div className="flex gap-2 flex-wrap">

@@ -3,7 +3,7 @@ import { FlaskConical, Plus, Search, AlertTriangle, CheckCircle2, Clock } from '
 import { useLaboratoryOrders, type LaboratoryOrderStatus } from '@/hooks/useLaboratoryOrders';
 import { useQueryParams } from '@/hooks/useQueryParams';
 import { hasPermission } from '@/lib/auth';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/select';
@@ -117,8 +117,8 @@ export default function LaboratoryOrdersPage() {
         title={<><FlaskConical className="size-6" /> Laboratorio</>}
         description="Seguimiento de trabajos enviados a laboratorios externos."
         action={<>
-          <Link to="/lab/laboratories"><Button variant="outline">Catálogo</Button></Link>
-          {canCreate && <Link to={`/lab/new${patientId ? `?patientId=${patientId}` : ''}`}><Button><Plus className="size-4" /> Nueva orden</Button></Link>}
+          <Link to="/lab/laboratories" className={buttonVariants({ variant: 'outline' })}>Catálogo</Link>
+          {canCreate && <Link to={`/lab/new${patientId ? `?patientId=${patientId}` : ''}`} className={buttonVariants()}><Plus className="size-4" /> Nueva orden</Link>}
         </>}
       />
 
@@ -171,8 +171,8 @@ export default function LaboratoryOrdersPage() {
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Link to={`/lab/${order.id}`}><Button variant="outline" className="h-8 text-xs">Detalle</Button></Link>
-                {canUpdate && !['DELIVERED', 'CANCELLED'].includes(order.status) && <Link to={`/lab/${order.id}/edit`}><Button variant="outline" className="h-8 text-xs">Editar</Button></Link>}
+                <Link to={`/lab/${order.id}`} className={buttonVariants({ variant: 'outline', className: 'h-8 text-xs' })}>Detalle</Link>
+                {canUpdate && !['DELIVERED', 'CANCELLED'].includes(order.status) && <Link to={`/lab/${order.id}/edit`} className={buttonVariants({ variant: 'outline', className: 'h-8 text-xs' })}>Editar</Link>}
                 {canRequest && order.status === 'DRAFT' && <Button className="h-8 text-xs" onClick={() => handleAction('request', order.id)}>Solicitar</Button>}
                 {canSend && order.status === 'REQUESTED' && <Button className="h-8 text-xs" onClick={() => handleAction('sent', order.id)}>Enviar</Button>}
                 {canProgress && order.status === 'SENT' && <Button className="h-8 text-xs" onClick={() => handleAction('progress', order.id)}>En proceso</Button>}

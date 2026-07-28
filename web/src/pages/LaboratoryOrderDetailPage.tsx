@@ -3,7 +3,7 @@ import { AlertTriangle, ArrowLeft, CheckCircle2, FlaskConical } from 'lucide-rea
 import { useLaboratoryOrder, useLaboratoryOrders, type LaboratoryOrderStatus } from '@/hooks/useLaboratoryOrders';
 import { hasPermission } from '@/lib/auth';
 import { formatDateTime } from '@/lib/formatters';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 
@@ -48,7 +48,13 @@ export default function LaboratoryOrderDetailPage() {
   return (
     <div className="p-4 md:p-6 max-w-4xl mx-auto space-y-4">
       <div className="flex items-start gap-3">
-        <Link to="/lab"><Button variant="outline" className="h-8 w-8 p-0"><ArrowLeft className="size-4" /></Button></Link>
+        <Link
+          to="/lab"
+          className={buttonVariants({ variant: 'outline', className: 'h-8 w-8 p-0' })}
+          aria-label="Volver a órdenes de laboratorio"
+        >
+          <ArrowLeft className="size-4" />
+        </Link>
         <div className="flex-1">
           <h1 className="text-2xl font-heading font-bold flex items-center gap-2"><FlaskConical className="size-6" /> {order.orderNumber}</h1>
           <p className="text-sm text-muted-foreground">{order.patientName} · {order.laboratoryName}</p>
@@ -70,7 +76,7 @@ export default function LaboratoryOrderDetailPage() {
       )}
 
       <div className="flex flex-wrap gap-2">
-        {canUpdate && !['DELIVERED', 'CANCELLED'].includes(order.status) && <Link to={`/lab/${order.id}/edit`}><Button variant="outline">Editar</Button></Link>}
+        {canUpdate && !['DELIVERED', 'CANCELLED'].includes(order.status) && <Link to={`/lab/${order.id}/edit`} className={buttonVariants({ variant: 'outline' })}>Editar</Link>}
         {hasPermission('laboratory_order.request') && order.status === 'DRAFT' && <Button onClick={() => runAction('request')}>Solicitar</Button>}
         {hasPermission('laboratory_order.send') && order.status === 'REQUESTED' && <Button onClick={() => runAction('sent')}>Enviar</Button>}
         {hasPermission('laboratory_order.mark_in_progress') && order.status === 'SENT' && <Button onClick={() => runAction('progress')}>Marcar en proceso</Button>}
