@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { FormField } from '@/components/ui/form-field';
+import { FormField, FormMessage } from '@/components/ui/form-field';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
@@ -34,7 +34,11 @@ function LaboratoryForm({
   });
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const set = (key: keyof typeof form, value: string) => setForm((prev) => ({ ...prev, [key]: value }));
+  const set = (key: keyof typeof form, value: string) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    if (key === 'name') setError('');
+  };
+  const nameError = error === 'El nombre es obligatorio.' ? error : '';
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -64,9 +68,20 @@ function LaboratoryForm({
 
   return (
     <form onSubmit={submit} className="space-y-3 p-3 border rounded-2xl">
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && !nameError && <FormMessage role="alert">{error}</FormMessage>}
       <div className="grid md:grid-cols-2 gap-3">
-        <FormField><Label htmlFor="laboratory-name">Nombre *</Label><Input id="laboratory-name" value={form.name} onChange={(e) => set('name', e.target.value)} disabled={saving} /></FormField>
+        <FormField data-invalid={!!nameError}>
+          <Label htmlFor="laboratory-name">Nombre *</Label>
+          <Input
+            id="laboratory-name"
+            value={form.name}
+            onChange={(e) => set('name', e.target.value)}
+            disabled={saving}
+            aria-invalid={!!nameError}
+            aria-describedby={nameError ? 'laboratory-name-error' : undefined}
+          />
+          {nameError && <FormMessage id="laboratory-name-error">{nameError}</FormMessage>}
+        </FormField>
         <FormField><Label htmlFor="laboratory-contact">Contacto</Label><Input id="laboratory-contact" value={form.contactName} onChange={(e) => set('contactName', e.target.value)} disabled={saving} /></FormField>
         <FormField><Label htmlFor="laboratory-phone">Teléfono</Label><Input id="laboratory-phone" value={form.phone} onChange={(e) => set('phone', e.target.value)} disabled={saving} /></FormField>
         <FormField><Label htmlFor="laboratory-email">Correo</Label><Input id="laboratory-email" type="email" value={form.email} onChange={(e) => set('email', e.target.value)} disabled={saving} /></FormField>
@@ -105,7 +120,7 @@ export default function LaboratoriesPage() {
         {canCreate && <Button onClick={() => setShowNew(true)}><Plus className="size-4" /> Nuevo</Button>}
       </div>
 
-      <Input placeholder="Buscar laboratorio" value={search} onChange={(e) => setSearch(e.target.value)} />
+      <Input aria-label="Buscar laboratorio" placeholder="Buscar laboratorio" value={search} onChange={(e) => setSearch(e.target.value)} />
       {error && <p className="text-sm text-destructive">{error}</p>}
       {showNew && <LaboratoryForm onSave={async (input) => { await create(input); setShowNew(false); }} onCancel={() => setShowNew(false)} />}
       {editing && <LaboratoryForm laboratory={editing} onSave={async (input) => { await update(editing.id, input); setEditing(null); }} onCancel={() => setEditing(null)} />}

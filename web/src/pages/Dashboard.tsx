@@ -149,8 +149,8 @@ export default function DashboardPage() {
           </Tabs>
           {rangeLabel === 'custom' && (
             <div className="flex gap-2 mt-3 items-end">
-              <Input type="date" className="w-40" value={startDate.slice(0, 10)} onChange={e => { setStartDate(e.target.value + 'T00:00:00Z'); setRangeLabel('custom'); }} />
-              <Input type="date" className="w-40" value={endDate.slice(0, 10)} onChange={e => { setEndDate(e.target.value + 'T23:59:59Z'); setRangeLabel('custom'); }} />
+              <Input aria-label="Start date" type="date" className="w-40" value={startDate.slice(0, 10)} onChange={e => { setStartDate(e.target.value + 'T00:00:00Z'); setRangeLabel('custom'); }} />
+              <Input aria-label="End date" type="date" className="w-40" value={endDate.slice(0, 10)} onChange={e => { setEndDate(e.target.value + 'T23:59:59Z'); setRangeLabel('custom'); }} />
               <Button variant="secondary" size="sm" onClick={() => refetch({ input: { startDate, endDate } })}>Apply</Button>
             </div>
           )}

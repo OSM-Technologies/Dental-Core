@@ -65,7 +65,18 @@ describe('LaboratoryOrderFormPage', () => {
 
     fireEvent.click(screen.getByText('Crear orden'));
 
+    const patient = screen.getByLabelText('Paciente *');
+    const staff = screen.getByLabelText('Odontólogo responsable *');
+    const laboratory = screen.getByLabelText('Laboratorio *');
+    const toothNumbers = screen.getByLabelText('Piezas dentales *');
+    const description = screen.getByLabelText('Descripción / instrucciones *');
+
     expect(screen.getByText('Selecciona paciente.')).toBeDefined();
+    expect(patient).toHaveAttribute('aria-describedby', 'lab-order-patient-error');
+    expect(staff).toHaveAttribute('aria-describedby', 'lab-order-staff-error');
+    expect(laboratory).toHaveAttribute('aria-describedby', 'lab-order-laboratory-error');
+    expect(toothNumbers).toHaveAttribute('aria-describedby', 'lab-order-teeth-error');
+    expect(description).toHaveAttribute('aria-describedby', 'lab-order-description-error');
   });
 
   it('creates order with real selector values', async () => {

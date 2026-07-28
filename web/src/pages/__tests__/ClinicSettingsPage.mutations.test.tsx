@@ -72,4 +72,17 @@ describe('ClinicSettingsPage mutation safety', () => {
     expect(await screen.findByText('No se pudo desactivar la clínica.')).toBeVisible();
     expect(screen.getByRole('dialog')).toBeVisible();
   });
+
+  it('provides accessible names for profile fields and preferences', async () => {
+    const user = userEvent.setup();
+    render(<ClinicSettingsPage />);
+
+    await user.click(screen.getByRole('button', { name: 'Edit Profile' }));
+
+    expect(screen.getByLabelText('Clinic Name')).toHaveAttribute('id', 'clinic-name');
+    expect(screen.getByLabelText('Email')).toHaveAttribute('id', 'clinic-email');
+    expect(screen.getByRole('switch', { name: 'SMS Notifications' })).toBeVisible();
+    expect(screen.getByRole('switch', { name: 'Automated Sync' })).toBeVisible();
+    expect(screen.getByRole('tablist', { name: 'Display Theme' })).toBeVisible();
+  });
 });

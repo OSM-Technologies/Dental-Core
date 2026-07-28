@@ -150,4 +150,37 @@ describe('ClinicalRecordPage', () => {
     expect(await screen.findByText('No se pudo guardar el diente.')).toBeDefined();
     expect(screen.getByText('Tooth #16')).toBeDefined();
   });
+
+  it('associates inline clinical history labels with their controls', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/patients/p1/records']}>
+        <Routes>
+          <Route path="/patients/:patientId/records" element={<ClinicalRecordPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getAllByRole('button', { name: 'Add' })[0]);
+
+    expect(screen.getByLabelText('Condition *')).toHaveAttribute('id', 'clinical-history-condition');
+    expect(screen.getByLabelText('Description')).toHaveAttribute('id', 'clinical-history-description');
+    expect(screen.getByLabelText('Diagnosed at')).toHaveAttribute('id', 'clinical-history-diagnosed-at');
+  });
+
+  it('associates tooth editor labels with their controls', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/patients/p1/records']}>
+        <Routes>
+          <Route path="/patients/:patientId/records" element={<ClinicalRecordPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Seleccionar diente 16' }));
+
+    expect(screen.getByLabelText('Condition')).toHaveAttribute('id', 'clinical-tooth-condition');
+    expect(screen.getByLabelText('Notes')).toHaveAttribute('id', 'clinical-tooth-notes');
+  });
 });

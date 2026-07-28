@@ -47,9 +47,9 @@ function HistoryForm({ recordId, onSave, onCancel }: { recordId: string; onSave:
   const [c, setC] = useState(''); const [d, setD] = useState(''); const [dt, setDt] = useState('');
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (!c.trim()) return; onSave({ clinicalRecordId: recordId, condition: c, description: d || undefined, diagnosedAt: dt || undefined }); }} className="space-y-2 p-3 border rounded mb-2">
-      <FormField><Label className="text-xs">Condition *</Label><Input value={c} onChange={(e) => setC(e.target.value)} placeholder="e.g. Hypertension" /></FormField>
-      <FormField><Label className="text-xs">Description</Label><Input value={d} onChange={(e) => setD(e.target.value)} placeholder="Details" /></FormField>
-      <FormField><Label className="text-xs">Diagnosed at</Label><Input type="date" value={dt} onChange={(e) => setDt(e.target.value)} /></FormField>
+      <FormField><Label htmlFor="clinical-history-condition" className="text-xs">Condition *</Label><Input id="clinical-history-condition" value={c} onChange={(e) => setC(e.target.value)} placeholder="e.g. Hypertension" /></FormField>
+      <FormField><Label htmlFor="clinical-history-description" className="text-xs">Description</Label><Input id="clinical-history-description" value={d} onChange={(e) => setD(e.target.value)} placeholder="Details" /></FormField>
+      <FormField><Label htmlFor="clinical-history-diagnosed-at" className="text-xs">Diagnosed at</Label><Input id="clinical-history-diagnosed-at" type="date" value={dt} onChange={(e) => setDt(e.target.value)} /></FormField>
       <div className="flex gap-2"><Button type="submit" className="text-xs h-7">Save</Button><Button type="button" variant="outline" className="text-xs h-7" onClick={onCancel}>Cancel</Button></div>
     </form>
   );
@@ -59,15 +59,15 @@ function AllergyForm({ recordId, onSave, onCancel }: { recordId: string; onSave:
   const [a, setA] = useState(''); const [r, setR] = useState(''); const [s, setS] = useState('UNKNOWN'); const [n, setN] = useState('');
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (!a.trim()) return; onSave({ clinicalRecordId: recordId, allergen: a, reaction: r || undefined, severity: s, notes: n || undefined }); }} className="space-y-2 p-3 border rounded mb-2">
-      <FormField><Label className="text-xs">Allergen *</Label><Input value={a} onChange={(e) => setA(e.target.value)} placeholder="e.g. Penicillin" /></FormField>
-      <FormField><Label className="text-xs">Reaction</Label><Input value={r} onChange={(e) => setR(e.target.value)} placeholder="e.g. Rash" /></FormField>
+      <FormField><Label htmlFor="clinical-allergy-allergen" className="text-xs">Allergen *</Label><Input id="clinical-allergy-allergen" value={a} onChange={(e) => setA(e.target.value)} placeholder="e.g. Penicillin" /></FormField>
+      <FormField><Label htmlFor="clinical-allergy-reaction" className="text-xs">Reaction</Label><Input id="clinical-allergy-reaction" value={r} onChange={(e) => setR(e.target.value)} placeholder="e.g. Rash" /></FormField>
       <FormField>
-        <Label className="text-xs">Severity</Label>
-        <NativeSelect value={s} onChange={(e) => setS(e.target.value)}>
+        <Label htmlFor="clinical-allergy-severity" className="text-xs">Severity</Label>
+        <NativeSelect id="clinical-allergy-severity" value={s} onChange={(e) => setS(e.target.value)}>
           <option value="UNKNOWN">Unknown</option><option value="MILD">Mild</option><option value="MODERATE">Moderate</option><option value="SEVERE">Severe</option>
         </NativeSelect>
       </FormField>
-      <FormField><Label className="text-xs">Notes</Label><Input value={n} onChange={(e) => setN(e.target.value)} /></FormField>
+      <FormField><Label htmlFor="clinical-allergy-notes" className="text-xs">Notes</Label><Input id="clinical-allergy-notes" value={n} onChange={(e) => setN(e.target.value)} /></FormField>
       <div className="flex gap-2"><Button type="submit" className="text-xs h-7">Save</Button><Button type="button" variant="outline" className="text-xs h-7" onClick={onCancel}>Cancel</Button></div>
     </form>
   );
@@ -77,14 +77,14 @@ function MedicationForm({ recordId, onSave, onCancel }: { recordId: string; onSa
   const [nm, setNm] = useState(''); const [dos, setDos] = useState(''); const [freq, setFreq] = useState(''); const [rt, setRt] = useState(''); const [st, setSt] = useState(''); const [nt, setNt] = useState('');
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (!nm.trim()) return; onSave({ clinicalRecordId: recordId, name: nm, dosage: dos || undefined, frequency: freq || undefined, route: rt || undefined, startedAt: st || undefined, notes: nt || undefined }); }} className="space-y-2 p-3 border rounded mb-2">
-      <FormField><Label className="text-xs">Name *</Label><Input value={nm} onChange={(e) => setNm(e.target.value)} placeholder="e.g. Amoxicillin" /></FormField>
+      <FormField><Label htmlFor="clinical-medication-name" className="text-xs">Name *</Label><Input id="clinical-medication-name" value={nm} onChange={(e) => setNm(e.target.value)} placeholder="e.g. Amoxicillin" /></FormField>
       <div className="grid gap-2 md:grid-cols-2">
-        <FormField><Label className="text-xs">Dosage</Label><Input value={dos} onChange={(e) => setDos(e.target.value)} placeholder="500mg" /></FormField>
-        <FormField><Label className="text-xs">Frequency</Label><Input value={freq} onChange={(e) => setFreq(e.target.value)} placeholder="TID" /></FormField>
+        <FormField><Label htmlFor="clinical-medication-dosage" className="text-xs">Dosage</Label><Input id="clinical-medication-dosage" value={dos} onChange={(e) => setDos(e.target.value)} placeholder="500mg" /></FormField>
+        <FormField><Label htmlFor="clinical-medication-frequency" className="text-xs">Frequency</Label><Input id="clinical-medication-frequency" value={freq} onChange={(e) => setFreq(e.target.value)} placeholder="TID" /></FormField>
       </div>
-      <FormField><Label className="text-xs">Route</Label><Input value={rt} onChange={(e) => setRt(e.target.value)} placeholder="Oral" /></FormField>
-      <FormField><Label className="text-xs">Started at</Label><Input type="date" value={st} onChange={(e) => setSt(e.target.value)} /></FormField>
-      <FormField><Label className="text-xs">Notes</Label><Input value={nt} onChange={(e) => setNt(e.target.value)} /></FormField>
+      <FormField><Label htmlFor="clinical-medication-route" className="text-xs">Route</Label><Input id="clinical-medication-route" value={rt} onChange={(e) => setRt(e.target.value)} placeholder="Oral" /></FormField>
+      <FormField><Label htmlFor="clinical-medication-started-at" className="text-xs">Started at</Label><Input id="clinical-medication-started-at" type="date" value={st} onChange={(e) => setSt(e.target.value)} /></FormField>
+      <FormField><Label htmlFor="clinical-medication-notes" className="text-xs">Notes</Label><Input id="clinical-medication-notes" value={nt} onChange={(e) => setNt(e.target.value)} /></FormField>
       <div className="flex gap-2"><Button type="submit" className="text-xs h-7">Save</Button><Button type="button" variant="outline" className="text-xs h-7" onClick={onCancel}>Cancel</Button></div>
     </form>
   );
@@ -97,16 +97,16 @@ function NoteForm({ recordId, onSave, onCancel }: { recordId: string; onSave: (d
   return (
     <form onSubmit={(e) => { e.preventDefault(); onSave({ clinicalRecordId: recordId, noteType: nt, subjective: s || undefined, objective: o || undefined, assessment: a || undefined, plan: p || undefined, generalNote: gn || undefined }); }} className="space-y-2 p-3 border rounded mb-2">
       <FormField>
-        <Label className="text-xs">Type</Label>
-        <NativeSelect value={nt} onChange={(e) => setNt(e.target.value)}>
+        <Label htmlFor="clinical-note-type" className="text-xs">Type</Label>
+        <NativeSelect id="clinical-note-type" value={nt} onChange={(e) => setNt(e.target.value)}>
           <option value="GENERAL">General</option><option value="INITIAL">Initial</option><option value="FOLLOW_UP">Follow-up</option><option value="EVOLUTION">Evolution</option><option value="EMERGENCY">Emergency</option>
         </NativeSelect>
       </FormField>
-      <FormField><Label className="text-xs">Subjective</Label><Input value={s} onChange={(e) => setS(e.target.value)} placeholder="Patient reports..." /></FormField>
-      <FormField><Label className="text-xs">Objective</Label><Input value={o} onChange={(e) => setO(e.target.value)} placeholder="Examination findings..." /></FormField>
-      <FormField><Label className="text-xs">Assessment</Label><Input value={a} onChange={(e) => setA(e.target.value)} placeholder="Diagnosis..." /></FormField>
-      <FormField><Label className="text-xs">Plan</Label><Input value={p} onChange={(e) => setP(e.target.value)} placeholder="Treatment plan..." /></FormField>
-      <FormField><Label className="text-xs">General Note</Label><Input value={gn} onChange={(e) => setGn(e.target.value)} placeholder="Additional notes..." /></FormField>
+      <FormField><Label htmlFor="clinical-note-subjective" className="text-xs">Subjective</Label><Input id="clinical-note-subjective" value={s} onChange={(e) => setS(e.target.value)} placeholder="Patient reports..." /></FormField>
+      <FormField><Label htmlFor="clinical-note-objective" className="text-xs">Objective</Label><Input id="clinical-note-objective" value={o} onChange={(e) => setO(e.target.value)} placeholder="Examination findings..." /></FormField>
+      <FormField><Label htmlFor="clinical-note-assessment" className="text-xs">Assessment</Label><Input id="clinical-note-assessment" value={a} onChange={(e) => setA(e.target.value)} placeholder="Diagnosis..." /></FormField>
+      <FormField><Label htmlFor="clinical-note-plan" className="text-xs">Plan</Label><Input id="clinical-note-plan" value={p} onChange={(e) => setP(e.target.value)} placeholder="Treatment plan..." /></FormField>
+      <FormField><Label htmlFor="clinical-note-general" className="text-xs">General Note</Label><Input id="clinical-note-general" value={gn} onChange={(e) => setGn(e.target.value)} placeholder="Additional notes..." /></FormField>
       <div className="flex gap-2"><Button type="submit" className="text-xs h-7">Save</Button><Button type="button" variant="outline" className="text-xs h-7" onClick={onCancel}>Cancel</Button></div>
     </form>
   );
@@ -118,9 +118,9 @@ function DiagnosisForm({ recordId, onSave, onCancel }: { recordId: string; onSav
   const [title, setTitle] = useState(''); const [desc, setDesc] = useState(''); const [toothNum, setToothNum] = useState('');
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (!title.trim()) return; onSave({ clinicalRecordId: recordId, title, description: desc || undefined, toothNumber: toothNum ? parseInt(toothNum) : undefined }); }} className="space-y-2 p-3 border rounded mb-2">
-      <FormField><Label className="text-xs">Title *</Label><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Initial Caries" /></FormField>
-      <FormField><Label className="text-xs">Description</Label><Input value={desc} onChange={(e) => setDesc(e.target.value)} /></FormField>
-      <FormField><Label className="text-xs">Tooth # (optional)</Label><Input type="number" value={toothNum} onChange={(e) => setToothNum(e.target.value)} /></FormField>
+      <FormField><Label htmlFor="clinical-diagnosis-title" className="text-xs">Title *</Label><Input id="clinical-diagnosis-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Initial Caries" /></FormField>
+      <FormField><Label htmlFor="clinical-diagnosis-description" className="text-xs">Description</Label><Input id="clinical-diagnosis-description" value={desc} onChange={(e) => setDesc(e.target.value)} /></FormField>
+      <FormField><Label htmlFor="clinical-diagnosis-tooth" className="text-xs">Tooth # (optional)</Label><Input id="clinical-diagnosis-tooth" type="number" value={toothNum} onChange={(e) => setToothNum(e.target.value)} /></FormField>
       <div className="flex gap-2"><Button type="submit" className="text-xs h-7">Save</Button><Button type="button" variant="outline" className="text-xs h-7" onClick={onCancel}>Cancel</Button></div>
     </form>
   );
@@ -335,14 +335,14 @@ export default function ClinicalRecordPage() {
                 <div className="mt-3 p-3 border rounded space-y-2">
                   <p className="font-semibold text-sm">Tooth #{selectedTooth}</p>
                   <FormField>
-                    <Label className="text-xs">Condition</Label>
-                    <NativeSelect value={toothCondition} onChange={(e) => setToothCondition(e.target.value)}>
+                    <Label htmlFor="clinical-tooth-condition" className="text-xs">Condition</Label>
+                    <NativeSelect id="clinical-tooth-condition" value={toothCondition} onChange={(e) => setToothCondition(e.target.value)} disabled={savingTooth}>
                       {Object.entries(CONDITION_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                     </NativeSelect>
                   </FormField>
                   <FormField>
-                    <Label className="text-xs">Notes</Label>
-                    <Input value={toothNotes} onChange={(e) => setToothNotes(e.target.value)} placeholder="Notes (optional)" />
+                    <Label htmlFor="clinical-tooth-notes" className="text-xs">Notes</Label>
+                    <Input id="clinical-tooth-notes" value={toothNotes} onChange={(e) => setToothNotes(e.target.value)} placeholder="Notes (optional)" disabled={savingTooth} />
                   </FormField>
                   {toothError && <FormMessage role="alert">{toothError}</FormMessage>}
                   <div className="flex gap-2">

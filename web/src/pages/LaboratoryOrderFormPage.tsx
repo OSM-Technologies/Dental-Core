@@ -15,7 +15,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { FormField } from '@/components/ui/form-field';
+import { FormField, FormMessage } from '@/components/ui/form-field';
 import { Textarea } from '@/components/ui/textarea';
 import { NativeSelect } from '@/components/ui/select';
 
@@ -138,7 +138,9 @@ export default function LaboratoryOrderFormPage() {
     : null;
   const [formOverrides, setFormOverrides] = useState<Partial<LaboratoryOrderFormState>>({});
   const form = { ...(loadedOrderForm || defaultForm), ...formOverrides };
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const selectedPatientId = form.patientId;
   const { data: planData } = useQuery<PatientPlansForLabData>(PLANS_QUERY, {
@@ -148,6 +150,13 @@ export default function LaboratoryOrderFormPage() {
 
   const set = (key: keyof typeof form, value: string) => {
     setFormOverrides((prev) => ({ ...prev, [key]: value }));
+    setErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+    setSubmitError('');
   };
 
   const buildInput = (): LaboratoryOrderInput => {
@@ -178,31 +187,40 @@ export default function LaboratoryOrderFormPage() {
   };
 
   const validate = () => {
-    if (!form.patientId) return 'Selecciona paciente.';
-    if (!form.staffId) return 'Selecciona odontólogo responsable.';
-    if (!form.laboratoryId) return 'Selecciona laboratorio.';
-    if (!form.workType) return 'Selecciona tipo de trabajo.';
-    if (!form.toothNumbers.trim()) return 'Indica piezas dentales.';
-    if (!form.description.trim()) return 'La descripción es obligatoria.';
-    return null;
+    const nextErrors: Record<string, string> = {};
+    if (!form.patientId) nextErrors.patientId = 'Selecciona paciente.';
+    if (!form.staffId) nextErrors.staffId = 'Selecciona odontólogo responsable.';
+    if (!form.laboratoryId) nextErrors.laboratoryId = 'Selecciona laboratorio.';
+    if (!form.workType) nextErrors.workType = 'Selecciona tipo de trabajo.';
+    if (!form.toothNumbers.trim()) nextErrors.toothNumbers = 'Indica piezas dentales.';
+    if (!form.description.trim()) nextErrors.description = 'La descripción es obligatoria.';
+    return nextErrors;
   };
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     const validation = validate();
-    if (validation) {
-      setError(validation);
+    if (Object.keys(validation).length > 0) {
+      setErrors(validation);
       return;
     }
-    setError(null);
-    const input = buildInput();
-    if (isEdit && orderId) {
-      await updateOrder(orderId, input);
-      navigate(`/lab/${orderId}`);
-    } else {
-      const result = await createOrder(input);
-      const id = result.data?.createLaboratoryOrder?.id;
-      navigate(id ? `/lab/${id}` : '/lab');
+    setErrors({});
+    setSubmitError('');
+    setSaving(true);
+    try {
+      const input = buildInput();
+      if (isEdit && orderId) {
+        await updateOrder(orderId, input);
+        navigate(`/lab/${orderId}`);
+      } else {
+        const result = await createOrder(input);
+        const id = result.data?.createLaboratoryOrder?.id;
+        navigate(id ? `/lab/${id}` : '/lab');
+      }
+    } catch {
+      setSubmitError('No se pudo guardar la orden de laboratorio.');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -220,47 +238,71 @@ export default function LaboratoryOrderFormPage() {
 
       <Card>
         <CardContent className="p-4">
-          {error && <p className="mb-3 text-sm text-destructive">{error}</p>}
-          <form onSubmit={handleSubmit} className="space-y-4">
+          {submitError && <FormMessage role="alert" className="mb-3">{submitError}</FormMessage>}
+          <form onSubmit={handleSubmit} className="space-y-4" aria-busy={saving}>
             <div className="grid md:grid-cols-2 gap-3">
-              <FormField>
-                <Label>Paciente *</Label>
-                <NativeSelect value={form.patientId} onChange={(e) => set('patientId', e.target.value)}>
+              <FormField data-invalid={!!errors.patientId}>
+                <Label htmlFor="lab-order-patient">Paciente *</Label>
+                <NativeSelect
+                  id="lab-order-patient"
+                  value={form.patientId}
+                  onChange={(e) => set('patientId', e.target.value)}
+                  disabled={saving}
+                  aria-invalid={!!errors.patientId}
+                  aria-describedby={errors.patientId ? 'lab-order-patient-error' : undefined}
+                >
                   <option value="">Seleccionar paciente</option>
                   {patients.map((patient) => <option key={patient.id} value={patient.id}>{patient.firstName} {patient.lastName}</option>)}
                 </NativeSelect>
+                {errors.patientId && <FormMessage id="lab-order-patient-error">{errors.patientId}</FormMessage>}
               </FormField>
-              <FormField>
-                <Label>Odontólogo responsable *</Label>
-                <NativeSelect value={form.staffId} onChange={(e) => set('staffId', e.target.value)}>
+              <FormField data-invalid={!!errors.staffId}>
+                <Label htmlFor="lab-order-staff">Odontólogo responsable *</Label>
+                <NativeSelect
+                  id="lab-order-staff"
+                  value={form.staffId}
+                  onChange={(e) => set('staffId', e.target.value)}
+                  disabled={saving}
+                  aria-invalid={!!errors.staffId}
+                  aria-describedby={errors.staffId ? 'lab-order-staff-error' : undefined}
+                >
                   <option value="">Seleccionar odontólogo</option>
                   {staff.map((member) => <option key={member.id} value={member.id}>{member.userName} · {member.role}</option>)}
                 </NativeSelect>
+                {errors.staffId && <FormMessage id="lab-order-staff-error">{errors.staffId}</FormMessage>}
               </FormField>
-              <FormField>
-                <Label>Laboratorio *</Label>
-                <NativeSelect value={form.laboratoryId} onChange={(e) => set('laboratoryId', e.target.value)}>
+              <FormField data-invalid={!!errors.laboratoryId}>
+                <Label htmlFor="lab-order-laboratory">Laboratorio *</Label>
+                <NativeSelect
+                  id="lab-order-laboratory"
+                  value={form.laboratoryId}
+                  onChange={(e) => set('laboratoryId', e.target.value)}
+                  disabled={saving}
+                  aria-invalid={!!errors.laboratoryId}
+                  aria-describedby={errors.laboratoryId ? 'lab-order-laboratory-error' : undefined}
+                >
                   <option value="">Seleccionar laboratorio</option>
                   {laboratories.map((lab) => <option key={lab.id} value={lab.id}>{lab.name}</option>)}
                 </NativeSelect>
+                {errors.laboratoryId && <FormMessage id="lab-order-laboratory-error">{errors.laboratoryId}</FormMessage>}
               </FormField>
               <FormField>
-                <Label>Tratamiento</Label>
-                <NativeSelect value={form.treatmentId} onChange={(e) => set('treatmentId', e.target.value)}>
+                <Label htmlFor="lab-order-treatment">Tratamiento</Label>
+                <NativeSelect id="lab-order-treatment" value={form.treatmentId} onChange={(e) => set('treatmentId', e.target.value)} disabled={saving}>
                   <option value="">Sin tratamiento</option>
                   {treatments.filter((t) => t.isActive).map((treatment) => <option key={treatment.id} value={treatment.id}>{treatment.name}</option>)}
                 </NativeSelect>
               </FormField>
               <FormField>
-                <Label>Plan de tratamiento</Label>
-                <NativeSelect value={form.treatmentPlanId} onChange={(e) => set('treatmentPlanId', e.target.value)}>
+                <Label htmlFor="lab-order-plan">Plan de tratamiento</Label>
+                <NativeSelect id="lab-order-plan" value={form.treatmentPlanId} onChange={(e) => set('treatmentPlanId', e.target.value)} disabled={saving}>
                   <option value="">Sin plan</option>
                   {plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.title} · {plan.status}</option>)}
                 </NativeSelect>
               </FormField>
               <FormField>
-                <Label>Ítem del plan</Label>
-                <NativeSelect value={form.treatmentPlanItemId} onChange={(e) => set('treatmentPlanItemId', e.target.value)} disabled={!form.treatmentPlanId}>
+                <Label htmlFor="lab-order-plan-item">Ítem del plan</Label>
+                <NativeSelect id="lab-order-plan-item" value={form.treatmentPlanItemId} onChange={(e) => set('treatmentPlanItemId', e.target.value)} disabled={saving || !form.treatmentPlanId}>
                   <option value="">Sin ítem</option>
                   {(selectedPlan?.items || []).map((item) => <option key={item.id} value={item.id}>{item.treatmentName}{item.toothNumber ? ` · #${item.toothNumber}` : ''}</option>)}
                 </NativeSelect>
@@ -268,30 +310,74 @@ export default function LaboratoryOrderFormPage() {
             </div>
 
             <div className="grid md:grid-cols-3 gap-3">
-              <FormField>
-                <Label>Tipo de trabajo *</Label>
-                <NativeSelect value={form.workType} onChange={(e) => set('workType', e.target.value)}>
+              <FormField data-invalid={!!errors.workType}>
+                <Label htmlFor="lab-order-work-type">Tipo de trabajo *</Label>
+                <NativeSelect
+                  id="lab-order-work-type"
+                  value={form.workType}
+                  onChange={(e) => set('workType', e.target.value)}
+                  disabled={saving}
+                  aria-invalid={!!errors.workType}
+                  aria-describedby={errors.workType ? 'lab-order-work-type-error' : undefined}
+                >
                   {WORK_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
                 </NativeSelect>
+                {errors.workType && <FormMessage id="lab-order-work-type-error">{errors.workType}</FormMessage>}
               </FormField>
-              <FormField><Label>Piezas dentales *</Label><Input value={form.toothNumbers} onChange={(e) => set('toothNumbers', e.target.value)} placeholder="11, 12, 21" /></FormField>
-              <FormField><Label>Entrega estimada</Label><Input type="date" value={form.expectedDeliveryAt} onChange={(e) => set('expectedDeliveryAt', e.target.value)} /></FormField>
+              <FormField data-invalid={!!errors.toothNumbers}>
+                <Label htmlFor="lab-order-teeth">Piezas dentales *</Label>
+                <Input
+                  id="lab-order-teeth"
+                  value={form.toothNumbers}
+                  onChange={(e) => set('toothNumbers', e.target.value)}
+                  placeholder="11, 12, 21"
+                  disabled={saving}
+                  aria-invalid={!!errors.toothNumbers}
+                  aria-describedby={errors.toothNumbers ? 'lab-order-teeth-error' : undefined}
+                />
+                {errors.toothNumbers && <FormMessage id="lab-order-teeth-error">{errors.toothNumbers}</FormMessage>}
+              </FormField>
+              <FormField>
+                <Label htmlFor="lab-order-delivery">Entrega estimada</Label>
+                <Input id="lab-order-delivery" type="date" value={form.expectedDeliveryAt} onChange={(e) => set('expectedDeliveryAt', e.target.value)} disabled={saving} />
+              </FormField>
             </div>
 
             <div className="grid md:grid-cols-2 gap-3">
-              <FormField><Label>Material</Label><Input value={form.material} onChange={(e) => set('material', e.target.value)} placeholder="Zirconia, acrílico..." /></FormField>
-              <FormField><Label>Tono/color</Label><Input value={form.shade} onChange={(e) => set('shade', e.target.value)} placeholder="A2" /></FormField>
-              <FormField><Label>Costo estimado</Label><Input type="number" min="0" value={form.estimatedCost} onChange={(e) => set('estimatedCost', e.target.value)} /></FormField>
-              <FormField><Label>Costo final</Label><Input type="number" min="0" value={form.finalCost} onChange={(e) => set('finalCost', e.target.value)} /></FormField>
+              <FormField><Label htmlFor="lab-order-material">Material</Label><Input id="lab-order-material" value={form.material} onChange={(e) => set('material', e.target.value)} placeholder="Zirconia, acrílico..." disabled={saving} /></FormField>
+              <FormField><Label htmlFor="lab-order-shade">Tono/color</Label><Input id="lab-order-shade" value={form.shade} onChange={(e) => set('shade', e.target.value)} placeholder="A2" disabled={saving} /></FormField>
+              <FormField><Label htmlFor="lab-order-estimated-cost">Costo estimado</Label><Input id="lab-order-estimated-cost" type="number" min="0" value={form.estimatedCost} onChange={(e) => set('estimatedCost', e.target.value)} disabled={saving} /></FormField>
+              <FormField><Label htmlFor="lab-order-final-cost">Costo final</Label><Input id="lab-order-final-cost" type="number" min="0" value={form.finalCost} onChange={(e) => set('finalCost', e.target.value)} disabled={saving} /></FormField>
             </div>
 
-            <FormField><Label>Descripción / instrucciones *</Label><Textarea value={form.description} onChange={(e) => set('description', e.target.value)} placeholder="Instrucciones para el laboratorio" /></FormField>
-            <FormField><Label>Notas clínicas</Label><Textarea value={form.clinicalNotes} onChange={(e) => set('clinicalNotes', e.target.value)} /></FormField>
-            <FormField><Label>Notas internas</Label><Textarea value={form.internalNotes} onChange={(e) => set('internalNotes', e.target.value)} /></FormField>
+            <FormField data-invalid={!!errors.description}>
+              <Label htmlFor="lab-order-description">Descripción / instrucciones *</Label>
+              <Textarea
+                id="lab-order-description"
+                value={form.description}
+                onChange={(e) => set('description', e.target.value)}
+                placeholder="Instrucciones para el laboratorio"
+                disabled={saving}
+                aria-invalid={!!errors.description}
+                aria-describedby={errors.description ? 'lab-order-description-error' : undefined}
+              />
+              {errors.description && <FormMessage id="lab-order-description-error">{errors.description}</FormMessage>}
+            </FormField>
+            <FormField><Label htmlFor="lab-order-clinical-notes">Notas clínicas</Label><Textarea id="lab-order-clinical-notes" value={form.clinicalNotes} onChange={(e) => set('clinicalNotes', e.target.value)} disabled={saving} /></FormField>
+            <FormField><Label htmlFor="lab-order-internal-notes">Notas internas</Label><Textarea id="lab-order-internal-notes" value={form.internalNotes} onChange={(e) => set('internalNotes', e.target.value)} disabled={saving} /></FormField>
 
             <div className="flex justify-end gap-2">
-              <Link to={isEdit && orderId ? `/lab/${orderId}` : '/lab'} className={buttonVariants({ variant: 'outline' })}>Cancelar</Link>
-              <Button type="submit">{isEdit ? 'Guardar cambios' : 'Crear orden'}</Button>
+              <Link
+                to={isEdit && orderId ? `/lab/${orderId}` : '/lab'}
+                className={buttonVariants({ variant: 'outline' })}
+                aria-disabled={saving}
+                onClick={(event) => {
+                  if (saving) event.preventDefault();
+                }}
+              >
+                Cancelar
+              </Link>
+              <Button type="submit" disabled={saving}>{saving ? 'Guardando...' : isEdit ? 'Guardar cambios' : 'Crear orden'}</Button>
             </div>
           </form>
         </CardContent>

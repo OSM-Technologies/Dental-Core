@@ -44,36 +44,36 @@ export function AdminProfileCard({ name, address, city, state, zipCode, phone, e
         {editing ? (
           <>
             <FormField>
-              <Label>Clinic Name</Label>
-              <Input value={name} onChange={(e) => onChange('name', e.target.value)} />
+              <Label htmlFor="clinic-name">Clinic Name</Label>
+              <Input id="clinic-name" value={name} onChange={(e) => onChange('name', e.target.value)} />
             </FormField>
             <div className="grid gap-3 md:grid-cols-2">
               <FormField>
-                <Label>Address</Label>
-                <Input value={address || ''} onChange={(e) => onChange('address', e.target.value)} />
+                <Label htmlFor="clinic-address">Address</Label>
+                <Input id="clinic-address" value={address || ''} onChange={(e) => onChange('address', e.target.value)} />
               </FormField>
               <FormField>
-                <Label>City</Label>
-                <Input value={city || ''} onChange={(e) => onChange('city', e.target.value)} />
+                <Label htmlFor="clinic-city">City</Label>
+                <Input id="clinic-city" value={city || ''} onChange={(e) => onChange('city', e.target.value)} />
               </FormField>
             </div>
             <div className="grid gap-3 md:grid-cols-2">
               <FormField>
-                <Label>State</Label>
-                <Input value={state || ''} onChange={(e) => onChange('state', e.target.value)} />
+                <Label htmlFor="clinic-state">State</Label>
+                <Input id="clinic-state" value={state || ''} onChange={(e) => onChange('state', e.target.value)} />
               </FormField>
               <FormField>
-                <Label>ZIP</Label>
-                <Input value={zipCode || ''} onChange={(e) => onChange('zipCode', e.target.value)} />
+                <Label htmlFor="clinic-zip">ZIP</Label>
+                <Input id="clinic-zip" value={zipCode || ''} onChange={(e) => onChange('zipCode', e.target.value)} />
               </FormField>
             </div>
             <FormField>
-              <Label>Phone</Label>
-              <Input value={phone || ''} onChange={(e) => onChange('phone', e.target.value)} />
+              <Label htmlFor="clinic-phone">Phone</Label>
+              <Input id="clinic-phone" value={phone || ''} onChange={(e) => onChange('phone', e.target.value)} />
             </FormField>
             <FormField>
-              <Label>Email</Label>
-              <Input value={email || ''} onChange={(e) => onChange('email', e.target.value)} />
+              <Label htmlFor="clinic-email">Email</Label>
+              <Input id="clinic-email" type="email" value={email || ''} onChange={(e) => onChange('email', e.target.value)} />
             </FormField>
             <Button onClick={onSave} loading={loading} className="w-full">Save Changes</Button>
           </>
@@ -113,9 +113,9 @@ export function BusinessHoursCard({ hours, editing, onChange, onSave, loading }:
                 </Button>
               ) : (
                 <div className="flex items-center gap-2">
-                  <Input className="w-24 text-center" value={h.openTime} onChange={(e) => onChange(i, 'openTime', e.target.value)} />
+                  <Input aria-label={`${DAYS[h.dayOfWeek]} opening time`} className="w-24 text-center" value={h.openTime} onChange={(e) => onChange(i, 'openTime', e.target.value)} />
                   <span className="text-xs text-muted-foreground">to</span>
-                  <Input className="w-24 text-center" value={h.closeTime} onChange={(e) => onChange(i, 'closeTime', e.target.value)} />
+                  <Input aria-label={`${DAYS[h.dayOfWeek]} closing time`} className="w-24 text-center" value={h.closeTime} onChange={(e) => onChange(i, 'closeTime', e.target.value)} />
                   <Button variant="ghost" size="icon-xs" className="text-muted-foreground hover:text-destructive" onClick={() => onChange(i, 'isClosed', true)} aria-label="Close day">&times;</Button>
                 </div>
               )
@@ -172,24 +172,24 @@ export function AppPreferencesCard({ smsEnabled, autoSyncEnabled, theme, onToggl
       <CardContent className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <div className="text-sm font-medium">SMS Notifications</div>
+            <Label htmlFor="clinic-sms-enabled">SMS Notifications</Label>
             <div className="text-xs text-muted-foreground">Send automatic appointment reminders to patients.</div>
           </div>
-          <Switch checked={smsEnabled} onCheckedChange={(v) => onToggle('smsEnabled', v)} />
+          <Switch id="clinic-sms-enabled" checked={smsEnabled} onCheckedChange={(v) => onToggle('smsEnabled', v)} />
         </div>
 
         <div className="flex items-center justify-between">
           <div>
-            <div className="text-sm font-medium">Automated Sync</div>
+            <Label htmlFor="clinic-auto-sync">Automated Sync</Label>
             <div className="text-xs text-muted-foreground">Keep local patient charts in sync with the cloud.</div>
           </div>
-          <Switch checked={autoSyncEnabled} onCheckedChange={(v) => onToggle('autoSyncEnabled', v)} />
+          <Switch id="clinic-auto-sync" checked={autoSyncEnabled} onCheckedChange={(v) => onToggle('autoSyncEnabled', v)} />
         </div>
 
         <FormField>
-          <Label>Display Theme</Label>
+          <p id="clinic-theme-label" className="text-sm font-medium">Display Theme</p>
           <Tabs value={theme} onValueChange={(v) => onToggle('theme', v)}>
-            <TabsList className="w-full">
+            <TabsList className="w-full" aria-labelledby="clinic-theme-label">
               <TabsTrigger value="light" className="flex-1">Light</TabsTrigger>
               <TabsTrigger value="dark" className="flex-1">Dark</TabsTrigger>
             </TabsList>

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import {
   clearTestSession,
   seedTestSession,
@@ -199,5 +200,16 @@ describe('InventoryPage behavior', () => {
     const matches = screen.getAllByText('Guantes Nitrilo');
     expect(matches.length).toBe(2);
     expect(screen.getByText('5/20 caja')).toBeDefined();
+  });
+
+  it('associates movement labels with their controls', async () => {
+    const user = userEvent.setup();
+    useInventoryMock.mockReturnValue({ ...emptyInventory, items: mockItems });
+    render(<InventoryPage />);
+
+    await user.click(screen.getByRole('button', { name: /stock in/i }));
+
+    expect(screen.getByLabelText('Item ID *')).toHaveAttribute('id', 'inventory-item-id');
+    expect(screen.getByLabelText('Quantity *')).toHaveAttribute('id', 'inventory-quantity');
   });
 });

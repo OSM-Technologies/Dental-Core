@@ -149,9 +149,9 @@ export default function LaboratoryOrdersPage() {
         <div className="flex flex-col md:flex-row gap-2">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-            <Input className="pl-9" placeholder="Buscar por número, paciente o laboratorio" value={search} onChange={(e) => set('search', e.target.value)} />
+            <Input aria-label="Buscar órdenes de laboratorio" className="pl-9" placeholder="Buscar por número, paciente o laboratorio" value={search} onChange={(e) => set('search', e.target.value)} />
           </div>
-          <NativeSelect value={status || ''} onChange={(e) => set('status', e.target.value || undefined)} className="md:w-52">
+          <NativeSelect aria-label="Filtrar por estado" value={status || ''} onChange={(e) => set('status', e.target.value || undefined)} className="md:w-52">
             {STATUS_OPTIONS.map((option) => <option key={option.label} value={option.value || ''}>{option.label}</option>)}
           </NativeSelect>
           <Button variant={get('overdue') ? 'default' : 'outline'} onClick={() => set('overdue', get('overdue') ? undefined : 'true')}>Atrasadas</Button>

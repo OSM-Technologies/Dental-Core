@@ -66,6 +66,19 @@ describe('LaboratoriesPage mutation safety', () => {
     expect(nameInput).toHaveValue('Nuevo laboratorio');
   });
 
+  it('associates the required name error with its input', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: 'Nuevo' }));
+    const nameInput = screen.getByLabelText('Nombre *');
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+
+    expect(nameInput).toHaveAttribute('aria-invalid', 'true');
+    expect(nameInput).toHaveAttribute('aria-describedby', 'laboratory-name-error');
+    expect(document.querySelector('#laboratory-name-error')).not.toBeNull();
+  });
+
   it('requires confirmation before deactivation', async () => {
     const user = userEvent.setup();
     renderPage();

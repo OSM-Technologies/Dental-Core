@@ -387,11 +387,13 @@ export default function AccessControlPage() {
             </label>
             <div className="grid min-w-72 flex-1 grid-cols-[1fr_1fr_auto] gap-2">
               <Input
+                aria-label="Código del nuevo rol"
                 placeholder="Codigo"
                 value={newRoleCode}
                 onChange={(event) => setNewRoleCode(event.target.value)}
               />
               <Input
+                aria-label="Nombre del nuevo rol"
                 placeholder="Nombre"
                 value={newRoleName}
                 onChange={(event) => setNewRoleName(event.target.value)}
@@ -481,6 +483,7 @@ export default function AccessControlPage() {
             </h2>
             <div className="mb-3 flex gap-2">
               <NativeSelect
+                aria-label="Rol para asignar"
                 value={roleToAssignValue}
                 onChange={(event) => setRoleToAssign(event.target.value)}
               >
@@ -519,6 +522,7 @@ export default function AccessControlPage() {
             </h2>
             <div className="mb-3 grid grid-cols-[1fr_auto_auto] gap-2">
               <NativeSelect
+                aria-label="Permiso directo"
                 value={permissionToAssignValue}
                 onChange={(event) => setPermissionToAssign(event.target.value)}
               >

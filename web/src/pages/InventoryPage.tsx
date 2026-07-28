@@ -74,9 +74,9 @@ export default function InventoryPage() {
           <form onSubmit={handleSubmit} className="space-y-3">
             <h3 className="font-semibold text-sm">{showForm === 'in' ? 'Stock Entry' : showForm === 'out' ? 'Consumption' : 'Adjustment'}</h3>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-              <FormField><Label className="text-xs">Item ID *</Label><Input value={form.itemId} onChange={e => setForm(p => ({ ...p, itemId: e.target.value }))} placeholder="UUID" required /></FormField>
-              <FormField><Label className="text-xs">Quantity *</Label><Input type="number" value={form.quantity} onChange={e => setForm(p => ({ ...p, quantity: +e.target.value }))} min={1} required /></FormField>
-              {(showForm === 'adj' || showForm === 'out') && <FormField><Label className="text-xs">Reason{showForm==='adj'?' *':''}</Label><Input value={form.reason} onChange={e => setForm(p => ({ ...p, reason: e.target.value }))} required={showForm==='adj'} /></FormField>}
+              <FormField><Label htmlFor="inventory-item-id" className="text-xs">Item ID *</Label><Input id="inventory-item-id" value={form.itemId} onChange={e => setForm(p => ({ ...p, itemId: e.target.value }))} placeholder="UUID" required /></FormField>
+              <FormField><Label htmlFor="inventory-quantity" className="text-xs">Quantity *</Label><Input id="inventory-quantity" type="number" value={form.quantity} onChange={e => setForm(p => ({ ...p, quantity: +e.target.value }))} min={1} required /></FormField>
+              {(showForm === 'adj' || showForm === 'out') && <FormField><Label htmlFor="inventory-reason" className="text-xs">Reason{showForm==='adj'?' *':''}</Label><Input id="inventory-reason" value={form.reason} onChange={e => setForm(p => ({ ...p, reason: e.target.value }))} required={showForm==='adj'} /></FormField>}
             </div>
             <div className="flex gap-2"><Button type="submit" className="text-xs h-7">Confirm</Button><Button type="button" variant="outline" className="text-xs h-7" onClick={() => setShowForm(null)}>Cancel</Button></div>
           </form>
@@ -108,7 +108,7 @@ export default function InventoryPage() {
         </div>
       )}
 
-      <div className="relative"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" /><Input placeholder="Search items..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9 h-9" /></div>
+      <div className="relative"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" /><Input aria-label="Search inventory" placeholder="Search items..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9 h-9" /></div>
 
       <div className="space-y-2">
         {!itemsLoading && items.length === 0 ? (
