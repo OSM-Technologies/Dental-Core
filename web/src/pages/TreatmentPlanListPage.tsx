@@ -9,7 +9,7 @@ import { CardListSkeleton } from '@/components/shared/CardListSkeleton';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { ErrorAlert } from '@/components/shared/ErrorAlert';
 
-const STATUS: Record<string, string> = { PROPOSED: 'bg-gray-100 text-gray-600', APPROVED: 'bg-blue-100 text-blue-700', IN_PROGRESS: 'bg-amber-100 text-amber-700', COMPLETED: 'bg-[#E6F5F3] text-[#4DB6AC]', CANCELLED: 'bg-red-100 text-red-600' };
+const STATUS: Record<string, string> = { PROPOSED: 'bg-gray-100 text-gray-600', APPROVED: 'bg-blue-100 text-blue-700', IN_PROGRESS: 'bg-amber-100 text-amber-700', COMPLETED: 'bg-muted text-secondary', CANCELLED: 'bg-red-100 text-red-600' };
 
 export default function TreatmentPlanListPage() {
   const { patientId } = useParams<{ patientId: string }>();
@@ -28,7 +28,7 @@ export default function TreatmentPlanListPage() {
 
       <div className="flex gap-2 flex-wrap">
         {['', 'PROPOSED', 'APPROVED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'].map(s => (
-          <button type="button" key={s} onClick={() => setFilter(s)} className={`text-xs px-3 py-1 rounded-full font-semibold transition-colors ${filter === s ? 'bg-[#4FC3F7] text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>{s || 'All'}</button>
+          <button type="button" key={s} onClick={() => setFilter(s)} className={`text-xs px-3 py-1 rounded-full font-semibold transition-colors ${filter === s ? 'bg-primary text-primary-foreground' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>{s || 'All'}</button>
         ))}
       </div>
 

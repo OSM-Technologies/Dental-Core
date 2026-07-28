@@ -9,10 +9,10 @@ import { FormField } from '@/components/ui/form-field';
 import { ArrowLeft, ClipboardList, CheckCircle, Play, XCircle, Plus, Archive } from 'lucide-react';
 import { hasPermission } from '@/lib/auth';
 
-const STATUS_COLORS: Record<string, string> = { PROPOSED: 'bg-gray-100 text-gray-600', APPROVED: 'bg-blue-100 text-blue-700', IN_PROGRESS: 'bg-amber-100 text-amber-700', COMPLETED: 'bg-[#E6F5F3] text-[#4DB6AC]', CANCELLED: 'bg-red-100 text-red-600' };
+const STATUS_COLORS: Record<string, string> = { PROPOSED: 'bg-gray-100 text-gray-600', APPROVED: 'bg-blue-100 text-blue-700', IN_PROGRESS: 'bg-amber-100 text-amber-700', COMPLETED: 'bg-muted text-secondary', CANCELLED: 'bg-red-100 text-red-600' };
 
 function ProgressBar({ pct }: { pct: number }) {
-  return <div className="w-full bg-gray-200 rounded-full h-2"><div className="bg-[#4DB6AC] h-2 rounded-full transition-all" style={{ width: `${pct}%` }} /></div>;
+  return <div className="w-full bg-gray-200 rounded-full h-2"><div className="bg-secondary h-2 rounded-full transition-all" style={{ width: `${pct}%` }} /></div>;
 }
 
 export default function TreatmentPlanDetailPage() {
@@ -128,7 +128,7 @@ export default function TreatmentPlanDetailPage() {
           {plan.discountAmount ? <div className="flex justify-between"><span>Discount</span><span>-${plan.discountAmount?.toFixed(2)}</span></div> : null}
           <div className="flex justify-between font-semibold border-t pt-1"><span>Total</span><span>${plan.finalTotal?.toFixed(2)} MXN</span></div>
           <div className="flex justify-between text-gray-500"><span>Paid</span><span>$0.00 (not implemented)</span></div>
-          <div className="flex justify-between font-semibold text-[#4DB6AC]"><span>Balance</span><span>${plan.balance?.toFixed(2)}</span></div>
+          <div className="flex justify-between font-semibold text-secondary"><span>Balance</span><span>${plan.balance?.toFixed(2)}</span></div>
         </CardContent></Card>
       )}
     </div>

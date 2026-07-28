@@ -351,7 +351,7 @@ export default function ClinicalRecordPage() {
             {timelineEvents.map((e: any, i: number) => (
               <div key={e.id} className="flex gap-3 py-2">
                 <div className="flex flex-col items-center">
-                  <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${e.eventType === 'APPOINTMENT' ? 'bg-[#4FC3F7]' : e.eventType === 'NOTE' ? 'bg-green-500' : e.eventType === 'DIAGNOSIS' ? 'bg-purple-500' : e.eventType === 'ODONTOGRAM' ? 'bg-amber-500' : e.eventType === 'ALLERGY' ? 'bg-red-500' : e.eventType === 'MEDICATION' ? 'bg-blue-500' : 'bg-gray-400'}`} />
+                  <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${e.eventType === 'APPOINTMENT' ? 'bg-primary' : e.eventType === 'NOTE' ? 'bg-green-500' : e.eventType === 'DIAGNOSIS' ? 'bg-purple-500' : e.eventType === 'ODONTOGRAM' ? 'bg-amber-500' : e.eventType === 'ALLERGY' ? 'bg-red-500' : e.eventType === 'MEDICATION' ? 'bg-blue-500' : 'bg-gray-400'}`} />
                   {i < timelineEvents.length - 1 && <div className="w-px flex-1 bg-[rgba(29,43,46,0.12)]" />}
                 </div>
                 <div className="flex-1 min-w-0 pb-1">

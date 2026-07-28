@@ -15,7 +15,7 @@ const MOVEMENT_LABELS: Record<string, string> = { STOCK_IN: 'Entrada', CONSUMPTI
 function StockBadge({ current, min }: { current: number; min: number }) {
   if (current <= 0) return <span className="text-xs px-2 py-0.5 rounded-full font-semibold bg-red-100 text-red-700">Sin stock</span>;
   if (current <= min) return <span className="text-xs px-2 py-0.5 rounded-full font-semibold bg-amber-100 text-amber-700">Bajo</span>;
-  return <span className="text-xs px-2 py-0.5 rounded-full font-semibold bg-[#E6F5F3] text-[#4DB6AC]">OK</span>;
+  return <span className="text-xs px-2 py-0.5 rounded-full font-semibold bg-muted text-secondary">OK</span>;
 }
 
 export default function InventoryPage() {
@@ -70,7 +70,7 @@ export default function InventoryPage() {
       </div>
 
       {showForm && (
-        <Card className="border-[#4FC3F7]"><CardContent className="p-4">
+        <Card className="border-primary"><CardContent className="p-4">
           <form onSubmit={handleSubmit} className="space-y-3">
             <h3 className="font-semibold text-sm">{showForm === 'in' ? 'Stock Entry' : showForm === 'out' ? 'Consumption' : 'Adjustment'}</h3>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
