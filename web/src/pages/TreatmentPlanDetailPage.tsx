@@ -4,8 +4,8 @@ import { useTreatmentPlan } from '@/hooks/useTreatmentPlans';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { FormField } from '@/components/ui/form-field';
+import { ActionDialog } from '@/components/shared/ActionDialog';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { ArrowLeft, ClipboardList, CheckCircle, Play, XCircle, Plus, Archive } from 'lucide-react';
 import { hasPermission } from '@/lib/auth';
 
@@ -19,8 +19,8 @@ export default function TreatmentPlanDetailPage() {
   const { patientId, planId } = useParams<{ patientId: string; planId: string }>();
   const { plan, loading, error, addItem, archiveItem, approve, start, complete, cancel, completeSession, createSessions } = useTreatmentPlan(planId || '');
   const [showAddItem, setShowAddItem] = useState(false);
-  const [cancelReason, setCancelReason] = useState('');
   const [showCancel, setShowCancel] = useState(false);
+  const [archiveTarget, setArchiveTarget] = useState<{ id: string; name: string } | null>(null);
   const [itemForm, setItemForm] = useState({ treatmentId: '', quantity: 1, unitPrice: 0, plannedSessions: 1, toothNumber: '', notes: '' });
   const canViewFinancial = hasPermission('treatment_plan.financial.read');
 
@@ -80,17 +80,6 @@ export default function TreatmentPlanDetailPage() {
         </div>
       )}
 
-      {/* Cancel dialog */}
-      {showCancel && (
-        <Card className="border-red-200"><CardContent className="p-4 space-y-2">
-          <FormField>
-            <Label className="text-sm">Cancellation reason *</Label>
-            <Input value={cancelReason} onChange={e => setCancelReason(e.target.value)} placeholder="Required" />
-          </FormField>
-          <div className="flex gap-2"><Button variant="outline" className="border-red-200 text-red-500" onClick={() => { cancel(cancelReason); setShowCancel(false); }} disabled={!cancelReason.trim()}>Confirm Cancel</Button><Button variant="outline" onClick={() => setShowCancel(false)}>Back</Button></div>
-        </CardContent></Card>
-      )}
-
       {/* Items */}
       <Card><CardContent className="p-4 space-y-3">
         <div className="flex items-center justify-between"><h3 className="font-semibold text-sm">Treatments ({plan.items?.length || 0})</h3>{canEdit && <Button variant="secondary" className="text-xs h-7" onClick={() => setShowAddItem(!showAddItem)}><Plus size={12} className="mr-1" />Add</Button>}</div>
@@ -111,7 +100,7 @@ export default function TreatmentPlanDetailPage() {
               <p className="font-medium">{i.treatmentName || `Treatment ${i.treatmentId.slice(0,8)}`}</p>
               <p className="text-xs text-gray-500">{i.quantity}x {canViewFinancial ? `$${i.unitPrice?.toFixed(2)} | ` : ''}{i.completedSessions}/{i.plannedSessions} sess | {i.toothNumber ? `Tooth #${i.toothNumber}` : 'General'}</p>
             </div>
-            <div className="text-right">{canViewFinancial && <p className="font-semibold text-sm">${i.subtotal?.toFixed(2)}</p>}{canEdit && <Button variant="outline" className="text-xs h-6 px-2 border-red-200 text-red-500 mt-1" aria-label={`Archivar ${i.treatmentName || 'tratamiento'}`} onClick={() => archiveItem(i.id)}><Archive size={10} /></Button>}</div>
+            <div className="text-right">{canViewFinancial && <p className="font-semibold text-sm">${i.subtotal?.toFixed(2)}</p>}{canEdit && <Button variant="destructive" size="icon-xs" className="mt-1" aria-label={`Archivar ${i.treatmentName || 'tratamiento'}`} onClick={() => setArchiveTarget({ id: i.id, name: i.treatmentName || 'tratamiento' })}><Archive /></Button>}</div>
           </div>
         ))}
       </CardContent></Card>
@@ -139,6 +128,33 @@ export default function TreatmentPlanDetailPage() {
           <div className="flex justify-between text-gray-500"><span>Paid</span><span>$0.00 (not implemented)</span></div>
           <div className="flex justify-between font-semibold text-secondary"><span>Balance</span><span>${plan.balance?.toFixed(2)}</span></div>
         </CardContent></Card>
+      )}
+
+      <ActionDialog
+        open={showCancel}
+        onClose={() => setShowCancel(false)}
+        onSubmit={cancel}
+        title="Cancelar plan"
+        label="Motivo de cancelación"
+        description="El plan dejará de estar disponible para nuevas sesiones."
+        placeholder="Describe el motivo"
+        confirmLabel="Cancelar plan"
+        pendingLabel="Cancelando..."
+        errorMessage="No se pudo cancelar el plan."
+        variant="destructive"
+      />
+
+      {archiveTarget && (
+        <ConfirmDialog
+          open
+          onClose={() => setArchiveTarget(null)}
+          onConfirm={() => archiveItem(archiveTarget.id)}
+          title="Archivar tratamiento"
+          description={`Se archivará ${archiveTarget.name} del plan de tratamiento.`}
+          confirmLabel="Archivar tratamiento"
+          pendingLabel="Archivando..."
+          errorMessage="No se pudo archivar el tratamiento."
+        />
       )}
     </div>
   );

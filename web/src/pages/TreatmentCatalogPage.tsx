@@ -13,7 +13,6 @@ import { Badge } from '@/components/ui/badge';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
@@ -24,6 +23,7 @@ import { EmptyState } from '@/components/shared/EmptyState';
 import { SearchInput } from '@/components/shared/SearchInput';
 import { ErrorAlert } from '@/components/shared/ErrorAlert';
 import { PageHeader } from '@/components/shared/PageHeader';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 
 function TreatmentCard({
   treatment,
@@ -176,39 +176,6 @@ function TreatmentDialog({
   );
 }
 
-function DeleteConfirmDialog({
-  open,
-  name,
-  loading,
-  onClose,
-  onConfirm,
-}: {
-  open: boolean;
-  name: string;
-  loading: boolean;
-  onClose: () => void;
-  onConfirm: () => void;
-}) {
-  return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o && !loading) onClose(); }}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Eliminar tratamiento</DialogTitle>
-          <DialogDescription>
-            ¿Seguro que deseas eliminar &ldquo;{name}&rdquo;? Esta acción no se puede deshacer.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={loading}>Cancelar</Button>
-          <Button variant="destructive" onClick={onConfirm} disabled={loading}>
-            Eliminar
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 export default function TreatmentCatalogPage() {
   const navigate = useNavigate();
   const { treatments, loading, error, search, create, update, deactivate } = useTreatments();
@@ -216,8 +183,6 @@ export default function TreatmentCatalogPage() {
   const [showDialog, setShowDialog] = useState(false);
   const [editing, setEditing] = useState<Treatment | undefined>();
   const [deletingTarget, setDeletingTarget] = useState<Treatment | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState('');
 
   const canUpdate = hasPermission('treatment.update');
   const canDeactivate = hasPermission('treatment.deactivate');
@@ -238,17 +203,7 @@ export default function TreatmentCatalogPage() {
 
   const handleDeleteConfirm = async () => {
     if (!deletingTarget) return;
-    setDeleting(true);
-    setDeleteError('');
-    try {
-      await deactivate(deletingTarget.id);
-      setDeletingTarget(null);
-      setEditing(undefined);
-    } catch {
-      setDeleteError('No se pudo eliminar el tratamiento.');
-    } finally {
-      setDeleting(false);
-    }
+    await deactivate(deletingTarget.id);
   };
 
   return (
@@ -310,22 +265,23 @@ export default function TreatmentCatalogPage() {
         canDelete={canDeactivate}
         onClose={() => setEditing(undefined)}
         onSave={handleSave}
-        onDelete={() => { if (editing) setDeletingTarget(editing); }}
+        onDelete={() => {
+          if (!editing) return;
+          setDeletingTarget(editing);
+          setEditing(undefined);
+        }}
       />
 
-      <DeleteConfirmDialog
+      <ConfirmDialog
         open={!!deletingTarget}
-        name={deletingTarget?.name || ''}
-        loading={deleting}
-        onClose={() => { if (!deleting) { setDeletingTarget(null); setDeleteError(''); } }}
+        title="Eliminar tratamiento"
+        description={`¿Seguro que deseas eliminar “${deletingTarget?.name || ''}”? Esta acción no se puede deshacer.`}
+        confirmLabel="Eliminar"
+        errorMessage="No se pudo eliminar el tratamiento."
+        variant="destructive"
+        onClose={() => setDeletingTarget(null)}
         onConfirm={handleDeleteConfirm}
       />
-
-      {deleteError && (
-        <div className="fixed bottom-4 right-4 z-50">
-          <ErrorAlert error={deleteError} />
-        </div>
-      )}
     </div>
   );
 }

@@ -1,11 +1,12 @@
 import { gql } from '@apollo/client';
 import { useMutation, useQuery } from '@apollo/client/react';
 import { useMemo, useState } from 'react';
-import { ShieldCheck } from 'lucide-react';
+import { ShieldCheck, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/select';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 
 interface Permission {
   id: string;
@@ -49,6 +50,16 @@ interface AccessData {
   permissions: Permission[];
   accessUsers: AccessUser[];
 }
+
+type AccessRemoval =
+  | {
+      type: 'role-permission';
+      roleCode: string;
+      permissionCode: string;
+      permissionName: string;
+    }
+  | { type: 'user-role'; userId: string; roleCode: string }
+  | { type: 'direct-permission'; userId: string; permissionCode: string };
 
 const ACCESS_QUERY = gql`
   query AccessControl {
@@ -200,6 +211,7 @@ export default function AccessControlPage() {
   const [roleToAssign, setRoleToAssign] = useState('');
   const [permissionToAssign, setPermissionToAssign] = useState('');
   const [directAllowed, setDirectAllowed] = useState(true);
+  const [removal, setRemoval] = useState<AccessRemoval | null>(null);
   const selectedRoleCodeValue = selectedRoleCode || roles[0]?.code || '';
   const selectedUserIdValue = selectedUserId || users[0]?.id || '';
   const roleToAssignValue = roleToAssign || roles[0]?.code || '';
@@ -247,8 +259,18 @@ export default function AccessControlPage() {
 
   async function toggleRolePermission(permissionCode: string, checked: boolean) {
     if (!selectedRole) return;
-    const mutation = checked ? assignPermissionToRole : removePermissionFromRole;
-    await mutation({
+    if (!checked) {
+      const permission = permissions.find((item) => item.code === permissionCode);
+      setRemoval({
+        type: 'role-permission',
+        roleCode: selectedRole.code,
+        permissionCode,
+        permissionName: permission?.name ?? permissionCode,
+      });
+      return;
+    }
+
+    await assignPermissionToRole({
       variables: {
         input: { roleCode: selectedRole.code, permissionCode },
       },
@@ -266,12 +288,13 @@ export default function AccessControlPage() {
     await refetchAccess();
   }
 
-  async function handleRemoveRoleFromUser(roleCode: string) {
+  function handleRemoveRoleFromUser(roleCode: string) {
     if (!selectedUserIdValue) return;
-    await removeRoleFromUser({
-      variables: { input: { userId: selectedUserIdValue, roleCode } },
+    setRemoval({
+      type: 'user-role',
+      userId: selectedUserIdValue,
+      roleCode,
     });
-    await refetchAccess();
   }
 
   async function handleAssignUserPermission() {
@@ -288,11 +311,43 @@ export default function AccessControlPage() {
     await refetchAccess();
   }
 
-  async function handleRemoveDirectPermission(permissionCode: string) {
+  function handleRemoveDirectPermission(permissionCode: string) {
     if (!selectedUserIdValue) return;
-    await removeUserPermission({
-      variables: { userId: selectedUserIdValue, permissionCode },
+    setRemoval({
+      type: 'direct-permission',
+      userId: selectedUserIdValue,
+      permissionCode,
     });
+  }
+
+  async function confirmRemoval() {
+    if (!removal) return;
+
+    if (removal.type === 'role-permission') {
+      await removePermissionFromRole({
+        variables: {
+          input: {
+            roleCode: removal.roleCode,
+            permissionCode: removal.permissionCode,
+          },
+        },
+      });
+    }
+    if (removal.type === 'user-role') {
+      await removeRoleFromUser({
+        variables: {
+          input: { userId: removal.userId, roleCode: removal.roleCode },
+        },
+      });
+    }
+    if (removal.type === 'direct-permission') {
+      await removeUserPermission({
+        variables: {
+          userId: removal.userId,
+          permissionCode: removal.permissionCode,
+        },
+      });
+    }
     await refetchAccess();
   }
 
@@ -443,13 +498,16 @@ export default function AccessControlPage() {
               {(effective?.roles ?? selectedUser?.roles ?? []).map((roleCode) => (
                 <Badge key={roleCode} variant="outline">
                   {roleCode}
-                  <button
+                  <Button
                     type="button"
-                    className="ml-2 text-muted-foreground hover:text-destructive"
+                    variant="ghost"
+                    size="icon-xs"
+                    className="ml-1 text-muted-foreground hover:text-destructive"
+                    aria-label={`Quitar rol ${roleCode}`}
                     onClick={() => handleRemoveRoleFromUser(roleCode)}
                   >
-                    x
-                  </button>
+                    <X />
+                  </Button>
                 </Badge>
               ))}
             </div>
@@ -489,13 +547,16 @@ export default function AccessControlPage() {
                   variant={permission.allowed ? 'secondary' : 'destructive'}
                 >
                   {permission.allowed ? '+' : '-'} {permission.code}
-                  <button
+                  <Button
                     type="button"
-                    className="ml-2 text-muted-foreground hover:text-foreground"
+                    variant="ghost"
+                    size="icon-xs"
+                    className="ml-1 text-muted-foreground hover:text-foreground"
+                    aria-label={`Quitar permiso ${permission.code}`}
                     onClick={() => handleRemoveDirectPermission(permission.code)}
                   >
-                    x
-                  </button>
+                    <X />
+                  </Button>
                 </Badge>
               ))}
             </div>
@@ -511,6 +572,31 @@ export default function AccessControlPage() {
           </section>
         </div>
       </section>
+
+      {removal && (
+        <ConfirmDialog
+          open
+          onClose={() => setRemoval(null)}
+          onConfirm={confirmRemoval}
+          title={
+            removal.type === 'user-role'
+              ? 'Quitar rol'
+              : 'Quitar permiso'
+          }
+          description={
+            removal.type === 'role-permission'
+              ? `Se quitará ${removal.permissionName} del rol ${removal.roleCode}.`
+              : removal.type === 'user-role'
+                ? `Se quitará el rol ${removal.roleCode} del usuario seleccionado.`
+                : `Se quitará el permiso directo ${removal.permissionCode} del usuario seleccionado.`
+          }
+          confirmLabel={
+            removal.type === 'user-role' ? 'Quitar rol' : 'Quitar permiso'
+          }
+          pendingLabel="Quitando..."
+          errorMessage="No se pudo quitar el acceso. Intenta nuevamente."
+        />
+      )}
     </div>
   );
 }

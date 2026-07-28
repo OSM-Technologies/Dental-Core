@@ -29,6 +29,7 @@ import { EmptyState } from '@/components/shared/EmptyState';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { SearchInput } from '@/components/shared/SearchInput';
 import { ErrorAlert } from '@/components/shared/ErrorAlert';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { FilterTabs } from '@/components/shared/FilterTabs';
 import { DatePicker } from '@/components/shared/DatePicker';
 
@@ -122,6 +123,7 @@ function PatientDialog({ open, patient, onClose, onSave }: {
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const isEdit = !!patient;
 
@@ -147,24 +149,32 @@ function PatientDialog({ open, patient, onClose, onSave }: {
   };
 
   const handleSave = async () => {
+    if (saving) return;
     setSubmitError('');
     if (!validate()) return;
 
+    setSaving(true);
     try {
       await onSave(buildPatientPayload(form));
       onClose();
-    } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : 'Could not save patient');
+    } catch {
+      setSubmitError('No se pudo guardar el paciente.');
+    } finally {
+      setSaving(false);
     }
   };
 
+  const handleClose = () => {
+    if (!saving) onClose();
+  };
+
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+    <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) handleClose(); }}>
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto" aria-busy={saving}>
         <DialogHeader>
           <DialogTitle>{isEdit ? 'Edit Patient' : 'New Patient'}</DialogTitle>
         </DialogHeader>
-        <div className="space-y-3">
+        <fieldset disabled={saving} className="space-y-3">
           <div className="grid gap-3 md:grid-cols-2">
             <FormField><Label>First Name *</Label><Input value={form.firstName} onChange={(e) => set('firstName', e.target.value)} />{errors.firstName && <FormMessage>{errors.firstName}</FormMessage>}</FormField>
             <FormField><Label>Last Name *</Label><Input value={form.lastName} onChange={(e) => set('lastName', e.target.value)} />{errors.lastName && <FormMessage>{errors.lastName}</FormMessage>}</FormField>
@@ -197,11 +207,13 @@ function PatientDialog({ open, patient, onClose, onSave }: {
             <FormField><Label>Phone *</Label><Input value={form.emergencyContactPhone} onChange={(e) => set('emergencyContactPhone', e.target.value)} placeholder="5598765432" />{errors.emergencyContactPhone && <FormMessage>{errors.emergencyContactPhone}</FormMessage>}</FormField>
             <FormField><Label>Relationship</Label><Input value={form.emergencyContactRelationship} onChange={(e) => set('emergencyContactRelationship', e.target.value)} /></FormField>
           </div>
-          {submitError && <FormMessage>{submitError}</FormMessage>}
-        </div>
+          {submitError && <FormMessage role="alert">{submitError}</FormMessage>}
+        </fieldset>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={handleSave}>{isEdit ? 'Save Changes' : 'Add Patient'}</Button>
+          <Button type="button" variant="outline" onClick={handleClose} disabled={saving}>Cancel</Button>
+          <Button type="button" onClick={handleSave} disabled={saving}>
+            {saving ? 'Saving...' : isEdit ? 'Save Changes' : 'Add Patient'}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -219,6 +231,7 @@ export default function PatientDirectoryPage() {
   const [activeFilter, setActiveFilter] = useState<boolean | undefined>();
   const [showDialog, setShowDialog] = useState(false);
   const [editing, setEditing] = useState<Patient | undefined>();
+  const [deactivateTarget, setDeactivateTarget] = useState<Patient | null>(null);
 
   const { patients, total, loading, error, loadMore, create, update, deactivate, reactivate } = usePatients(search || undefined, activeFilter);
 
@@ -257,7 +270,12 @@ export default function PatientDirectoryPage() {
 
         <div className="space-y-2">
           {patients.map((p) => (
-            <PatientCard key={p.id} patient={p} onEdit={() => setEditing(p)} onToggle={() => p.isActive ? deactivate(p.id) : reactivate(p.id)} />
+            <PatientCard
+              key={p.id}
+              patient={p}
+              onEdit={() => setEditing(p)}
+              onToggle={() => p.isActive ? setDeactivateTarget(p) : reactivate(p.id)}
+            />
           ))}
           {!loading && patients.length === 0 && <EmptyState message="No patients found" />}
         </div>
@@ -271,6 +289,16 @@ export default function PatientDirectoryPage() {
 
       <PatientDialog open={showDialog} onClose={() => setShowDialog(false)} onSave={handleSave} />
       <PatientDialog open={!!editing} patient={editing} onClose={() => setEditing(undefined)} onSave={handleSave} />
+      <ConfirmDialog
+        open={!!deactivateTarget}
+        title="Deactivate Patient"
+        description={`Are you sure you want to deactivate ${deactivateTarget?.firstName || ''} ${deactivateTarget?.lastName || ''}?`}
+        confirmLabel="Deactivate"
+        errorMessage="No se pudo desactivar el paciente."
+        variant="destructive"
+        onClose={() => setDeactivateTarget(null)}
+        onConfirm={() => deactivateTarget ? deactivate(deactivateTarget.id) : undefined}
+      />
     </div>
   );
 }

@@ -22,6 +22,8 @@ import {
 import { CalendarCheck2, Clock } from 'lucide-react';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { DatePicker } from '@/components/shared/DatePicker';
+import { ActionDialog } from '@/components/shared/ActionDialog';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 
 type ViewMode = 'day' | 'week';
 
@@ -136,30 +138,8 @@ function AppointmentCard({ a, onAction }: { a: Appointment; onAction: (action: s
   );
 }
 
-function CancelDialog({ open, onClose, onConfirm }: { open: boolean; onClose: () => void; onConfirm: (reason: string) => void }) {
-  const [reason, setReason] = useState('');
-
-  return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Cancel Appointment</DialogTitle>
-        </DialogHeader>
-        <FormField>
-          <Label>Cancellation reason (optional)</Label>
-          <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Enter reason..." />
-        </FormField>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Back</Button>
-          <Button variant="destructive" onClick={() => { onConfirm(reason); onClose(); }}>Cancel Appointment</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 function AppointmentForm({ open, onClose, onSave, staffId, appointment, patients, staff }: {
-  open: boolean; onClose: () => void; onSave: (d: AppointmentInput, id?: string) => void;
+  open: boolean; onClose: () => void; onSave: (d: AppointmentInput, id?: string) => Promise<unknown> | unknown;
   staffId?: string; appointment?: Appointment; patients: Patient[]; staff: AppointmentProfessional[];
 }) {
   const initialStart = parseDateTime(appointment?.startAt);
@@ -187,6 +167,8 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, patients
   const [patientSearch, setPatientSearch] = useState('');
   const [staffSearch, setStaffSearch] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState('');
+  const [saving, setSaving] = useState(false);
   const isEdit = !!appointment;
 
   const activePatients = useMemo(() => patients.filter((patient) => patient.isActive !== false), [patients]);
@@ -254,7 +236,11 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, patients
     updateStart(selectedStartDate, startHour, startMinute, d);
   };
 
-  const handleSubmit = () => {
+  const handleClose = () => {
+    if (!saving) onClose();
+  };
+
+  const handleSubmit = async () => {
     if (!validate()) return;
     const payload: AppointmentInput = {
       patientId: form.patientId,
@@ -266,8 +252,16 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, patients
       ...(form.reason?.trim() ? { reason: form.reason.trim() } : {}),
       ...(form.notes?.trim() ? { notes: form.notes.trim() } : {}),
     };
-    onSave(payload, appointment?.id);
-    onClose();
+    setSaving(true);
+    setSubmitError('');
+    try {
+      await onSave(payload, appointment?.id);
+      onClose();
+    } catch {
+      setSubmitError('No se pudo guardar la cita.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const endDate = parseDateTime(form.endAt);
@@ -277,7 +271,7 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, patients
   const staffErrorId = errors.staffId ? 'appointment-staff-error' : undefined;
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
+    <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) handleClose(); }}>
       <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{isEdit ? 'Edit Appointment' : 'New Appointment'}</DialogTitle>
@@ -426,9 +420,12 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, patients
             <Input id="appointment-notes" value={form.notes} onChange={e => set('notes', e.target.value)} placeholder="Internal notes" />
           </FormField>
         </div>
+        {submitError && <FormMessage role="alert">{submitError}</FormMessage>}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={handleSubmit}>{isEdit ? 'Save Changes' : 'Create Appointment'}</Button>
+          <Button type="button" variant="outline" onClick={handleClose} disabled={saving}>Cancel</Button>
+          <Button type="button" onClick={handleSubmit} disabled={saving}>
+            {saving ? 'Saving...' : isEdit ? 'Save Changes' : 'Create Appointment'}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -442,6 +439,7 @@ export default function AppointmentCalendarPage() {
   const [showForm, setShowForm] = useState(false);
   const [editAppointment, setEditAppointment] = useState<Appointment | undefined>(undefined);
   const [cancelTarget, setCancelTarget] = useState<string | null>(null);
+  const [noShowTarget, setNoShowTarget] = useState<string | null>(null);
 
   const fromDate = view === 'day' ? selectedDate : new Date(addDays(new Date(selectedDate + 'T00:00:00'), -new Date(selectedDate + 'T00:00:00').getDay())).toISOString().slice(0, 10);
   const toDateObj = view === 'day' ? new Date(selectedDate + 'T23:59:59') : addDays(new Date(fromDate + 'T00:00:00'), 6);
@@ -469,7 +467,7 @@ export default function AppointmentCalendarPage() {
       case 'confirm': confirm(id); break;
       case 'complete': complete(id); break;
       case 'cancel': setCancelTarget(id); break;
-      case 'noshow': noShow(id); break;
+      case 'noshow': setNoShowTarget(id); break;
       case 'edit': {
         const found = appointments.find(a => a.id === id);
         setEditAppointment(found);
@@ -480,8 +478,13 @@ export default function AppointmentCalendarPage() {
   };
 
   const handleCancelConfirm = (reason: string) => {
-    if (cancelTarget) cancel(cancelTarget, reason || undefined);
-    setCancelTarget(null);
+    if (!cancelTarget) return;
+    return cancel(cancelTarget, reason || undefined);
+  };
+
+  const handleNoShowConfirm = () => {
+    if (!noShowTarget) return;
+    return noShow(noShowTarget);
   };
 
   if (loading && appointments.length === 0) {
@@ -553,13 +556,34 @@ export default function AppointmentCalendarPage() {
         key={editAppointment?.id || 'new'}
         open={showForm}
         onClose={() => { setShowForm(false); setEditAppointment(undefined); }}
-        onSave={(data, id) => { if (id) { update(id, data); } else { create(data); } }}
+        onSave={(data, id) => id ? update(id, data) : create(data)}
         staffId={staffFilter}
         appointment={editAppointment}
         patients={patients}
         staff={staff}
       />
-      <CancelDialog open={!!cancelTarget} onClose={() => setCancelTarget(null)} onConfirm={handleCancelConfirm} />
+      <ActionDialog
+        open={!!cancelTarget}
+        title="Cancel Appointment"
+        label="Cancellation reason (optional)"
+        placeholder="Enter reason..."
+        required={false}
+        confirmLabel="Cancel Appointment"
+        errorMessage="No se pudo cancelar la cita."
+        variant="destructive"
+        onClose={() => setCancelTarget(null)}
+        onSubmit={handleCancelConfirm}
+      />
+      <ConfirmDialog
+        open={!!noShowTarget}
+        title="Mark as No Show"
+        description="This will mark the appointment as missed."
+        confirmLabel="Mark No Show"
+        errorMessage="No se pudo marcar la cita como no asistida."
+        variant="destructive"
+        onClose={() => setNoShowTarget(null)}
+        onConfirm={handleNoShowConfirm}
+      />
     </div>
   );
 }

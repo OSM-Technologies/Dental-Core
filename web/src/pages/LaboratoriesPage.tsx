@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label';
 import { FormField } from '@/components/ui/form-field';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 
 function LaboratoryForm({
   laboratory,
@@ -18,7 +19,7 @@ function LaboratoryForm({
   onCancel,
 }: {
   laboratory?: Laboratory;
-  onSave: (input: Partial<Laboratory>) => void;
+  onSave: (input: Partial<Laboratory>) => Promise<unknown> | unknown;
   onCancel: () => void;
 }) {
   const [form, setForm] = useState({
@@ -32,40 +33,49 @@ function LaboratoryForm({
     notes: laboratory?.notes || '',
   });
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
   const set = (key: keyof typeof form, value: string) => setForm((prev) => ({ ...prev, [key]: value }));
 
-  const submit = (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!form.name.trim()) {
       setError('El nombre es obligatorio.');
       return;
     }
-    onSave({
-      name: form.name,
-      contactName: form.contactName || undefined,
-      phone: form.phone || undefined,
-      email: form.email || undefined,
-      address: form.address || undefined,
-      specialties: form.specialties.split(',').map((item) => item.trim()).filter(Boolean),
-      estimatedTurnaroundDays: form.estimatedTurnaroundDays ? Number(form.estimatedTurnaroundDays) : undefined,
-      notes: form.notes || undefined,
-    });
+    setSaving(true);
+    setError('');
+    try {
+      await onSave({
+        name: form.name,
+        contactName: form.contactName || undefined,
+        phone: form.phone || undefined,
+        email: form.email || undefined,
+        address: form.address || undefined,
+        specialties: form.specialties.split(',').map((item) => item.trim()).filter(Boolean),
+        estimatedTurnaroundDays: form.estimatedTurnaroundDays ? Number(form.estimatedTurnaroundDays) : undefined,
+        notes: form.notes || undefined,
+      });
+    } catch {
+      setError('No se pudo guardar el laboratorio.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <form onSubmit={submit} className="space-y-3 p-3 border rounded-2xl">
       {error && <p className="text-sm text-destructive">{error}</p>}
       <div className="grid md:grid-cols-2 gap-3">
-        <FormField><Label>Nombre *</Label><Input value={form.name} onChange={(e) => set('name', e.target.value)} /></FormField>
-        <FormField><Label>Contacto</Label><Input value={form.contactName} onChange={(e) => set('contactName', e.target.value)} /></FormField>
-        <FormField><Label>Teléfono</Label><Input value={form.phone} onChange={(e) => set('phone', e.target.value)} /></FormField>
-        <FormField><Label>Correo</Label><Input type="email" value={form.email} onChange={(e) => set('email', e.target.value)} /></FormField>
-        <FormField><Label>Especialidades</Label><Input value={form.specialties} onChange={(e) => set('specialties', e.target.value)} placeholder="CROWN, BRIDGE" /></FormField>
-        <FormField><Label>Días estimados</Label><Input type="number" min="1" value={form.estimatedTurnaroundDays} onChange={(e) => set('estimatedTurnaroundDays', e.target.value)} /></FormField>
+        <FormField><Label htmlFor="laboratory-name">Nombre *</Label><Input id="laboratory-name" value={form.name} onChange={(e) => set('name', e.target.value)} disabled={saving} /></FormField>
+        <FormField><Label htmlFor="laboratory-contact">Contacto</Label><Input id="laboratory-contact" value={form.contactName} onChange={(e) => set('contactName', e.target.value)} disabled={saving} /></FormField>
+        <FormField><Label htmlFor="laboratory-phone">Teléfono</Label><Input id="laboratory-phone" value={form.phone} onChange={(e) => set('phone', e.target.value)} disabled={saving} /></FormField>
+        <FormField><Label htmlFor="laboratory-email">Correo</Label><Input id="laboratory-email" type="email" value={form.email} onChange={(e) => set('email', e.target.value)} disabled={saving} /></FormField>
+        <FormField><Label htmlFor="laboratory-specialties">Especialidades</Label><Input id="laboratory-specialties" value={form.specialties} onChange={(e) => set('specialties', e.target.value)} placeholder="CROWN, BRIDGE" disabled={saving} /></FormField>
+        <FormField><Label htmlFor="laboratory-turnaround">Días estimados</Label><Input id="laboratory-turnaround" type="number" min="1" value={form.estimatedTurnaroundDays} onChange={(e) => set('estimatedTurnaroundDays', e.target.value)} disabled={saving} /></FormField>
       </div>
-      <FormField><Label>Dirección</Label><Input value={form.address} onChange={(e) => set('address', e.target.value)} /></FormField>
-      <FormField><Label>Notas</Label><Textarea value={form.notes} onChange={(e) => set('notes', e.target.value)} /></FormField>
-      <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onCancel}>Cancelar</Button><Button type="submit">Guardar</Button></div>
+      <FormField><Label htmlFor="laboratory-address">Dirección</Label><Input id="laboratory-address" value={form.address} onChange={(e) => set('address', e.target.value)} disabled={saving} /></FormField>
+      <FormField><Label htmlFor="laboratory-notes">Notas</Label><Textarea id="laboratory-notes" value={form.notes} onChange={(e) => set('notes', e.target.value)} disabled={saving} /></FormField>
+      <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onCancel} disabled={saving}>Cancelar</Button><Button type="submit" disabled={saving}>{saving ? 'Guardando...' : 'Guardar'}</Button></div>
     </form>
   );
 }
@@ -74,6 +84,7 @@ export default function LaboratoriesPage() {
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<Laboratory | null>(null);
   const [showNew, setShowNew] = useState(false);
+  const [deactivateTarget, setDeactivateTarget] = useState<Laboratory | null>(null);
   const { laboratories, total, loading, error, create, update, deactivate, reactivate } = useLaboratories({ search: search || undefined });
   const canCreate = hasPermission('laboratory.create');
   const canUpdate = hasPermission('laboratory.update');
@@ -96,8 +107,8 @@ export default function LaboratoriesPage() {
 
       <Input placeholder="Buscar laboratorio" value={search} onChange={(e) => setSearch(e.target.value)} />
       {error && <p className="text-sm text-destructive">{error}</p>}
-      {showNew && <LaboratoryForm onSave={(input) => { create(input); setShowNew(false); }} onCancel={() => setShowNew(false)} />}
-      {editing && <LaboratoryForm laboratory={editing} onSave={(input) => { update(editing.id, input); setEditing(null); }} onCancel={() => setEditing(null)} />}
+      {showNew && <LaboratoryForm onSave={async (input) => { await create(input); setShowNew(false); }} onCancel={() => setShowNew(false)} />}
+      {editing && <LaboratoryForm laboratory={editing} onSave={async (input) => { await update(editing.id, input); setEditing(null); }} onCancel={() => setEditing(null)} />}
 
       {loading && <p className="text-sm text-muted-foreground">Cargando...</p>}
       <div className="space-y-2">
@@ -111,7 +122,7 @@ export default function LaboratoriesPage() {
               </div>
               <div className="flex gap-2">
                 {canUpdate && <Button variant="outline" className="h-8 text-xs" onClick={() => setEditing(lab)}>Editar</Button>}
-                {canDeactivate && lab.isActive && <Button variant="outline" className="h-8 text-xs border-red-200 text-red-500" onClick={() => deactivate(lab.id)}>Desactivar</Button>}
+                {canDeactivate && lab.isActive && <Button variant="outline" className="h-8 text-xs border-red-200 text-red-500" onClick={() => setDeactivateTarget(lab)}>Desactivar</Button>}
                 {canDeactivate && !lab.isActive && <Button variant="outline" className="h-8 text-xs" onClick={() => reactivate(lab.id)}>Reactivar</Button>}
               </div>
             </CardContent>
@@ -119,6 +130,16 @@ export default function LaboratoriesPage() {
         ))}
         {!loading && laboratories.length === 0 && <EmptyState message="No hay laboratorios." />}
       </div>
+      <ConfirmDialog
+        open={!!deactivateTarget}
+        title="Desactivar laboratorio"
+        description={`¿Seguro que deseas desactivar “${deactivateTarget?.name || ''}”?`}
+        confirmLabel="Desactivar"
+        errorMessage="No se pudo desactivar el laboratorio."
+        variant="destructive"
+        onClose={() => setDeactivateTarget(null)}
+        onConfirm={() => deactivateTarget ? deactivate(deactivateTarget.id) : undefined}
+      />
     </div>
   );
 }

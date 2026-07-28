@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 
 const mockActions = {
@@ -100,12 +101,28 @@ describe('LaboratoryOrdersPage', () => {
   });
 
   it('cancels with reason', async () => {
-    vi.spyOn(window, 'prompt').mockReturnValue('Paciente cancela');
+    const user = userEvent.setup();
+    mockActions.cancelOrder.mockResolvedValueOnce(undefined);
     render(<MemoryRouter><LaboratoryOrdersPage /></MemoryRouter>);
 
-    fireEvent.click(screen.getByText('Cancelar'));
+    await user.click(screen.getByText('Cancelar'));
+    await user.type(screen.getByLabelText('Motivo de cancelación'), 'Paciente cancela');
+    await user.click(screen.getByRole('button', { name: 'Cancelar orden' }));
 
     expect(mockActions.cancelOrder).toHaveBeenCalledWith('lo1', 'Paciente cancela');
+  });
+
+  it('keeps cancellation open and reports mutation failure', async () => {
+    const user = userEvent.setup();
+    mockActions.cancelOrder.mockRejectedValueOnce(new Error('internal detail'));
+    render(<MemoryRouter><LaboratoryOrdersPage /></MemoryRouter>);
+
+    await user.click(screen.getByText('Cancelar'));
+    await user.type(screen.getByLabelText('Motivo de cancelación'), 'Paciente cancela');
+    await user.click(screen.getByRole('button', { name: 'Cancelar orden' }));
+
+    expect(await screen.findByText('No se pudo cancelar la orden.')).toBeVisible();
+    expect(screen.getByRole('dialog')).toBeVisible();
   });
 
   it('hides cost and actions without permission', () => {

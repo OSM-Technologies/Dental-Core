@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 vi.mock('@/hooks/useClinicalRecord', () => ({
@@ -7,7 +8,11 @@ vi.mock('@/hooks/useClinicalRecord', () => ({
 }));
 
 vi.mock('@/components/clinical-records/Odontogram', () => ({
-  default: () => <div data-testid="odontogram" />,
+  default: ({ onSelect }: { onSelect: (toothNumber: number) => void }) => (
+    <button type="button" data-testid="odontogram" onClick={() => onSelect(16)}>
+      Seleccionar diente 16
+    </button>
+  ),
   CONDITION_LABELS: { HEALTHY: 'Healthy', CARIES: 'Caries' },
 }));
 
@@ -31,6 +36,12 @@ const mockData: any = {
   loading: false,
   error: null,
   refetch: vi.fn(),
+  archiveHistoryItem: vi.fn(),
+  archiveAllergyItem: vi.fn(),
+  archiveMedicationItem: vi.fn(),
+  archiveDiagnosisItem: vi.fn(),
+  archiveNoteItem: vi.fn(),
+  updateToothRecord: vi.fn(),
 };
 
 import ClinicalRecordPage from '@/pages/ClinicalRecordPage';
@@ -38,6 +49,8 @@ import ClinicalRecordPage from '@/pages/ClinicalRecordPage';
 describe('ClinicalRecordPage', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
+    mockData.archiveHistoryItem.mockResolvedValue(undefined);
+    mockData.updateToothRecord.mockResolvedValue(undefined);
     const { useClinicalRecord } = await import('@/hooks/useClinicalRecord');
     (useClinicalRecord as any).mockReturnValue(mockData);
   });
@@ -98,5 +111,43 @@ describe('ClinicalRecordPage', () => {
     );
 
     expect(container.querySelector('.animate-pulse')).toBeDefined();
+  });
+
+  it('confirms before archiving a medical history item', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/patients/p1/records']}>
+        <Routes>
+          <Route path="/patients/:patientId/records" element={<ClinicalRecordPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByText('Medical History'));
+    await user.click(screen.getByRole('button', { name: 'Archive' }));
+
+    expect(mockData.archiveHistoryItem).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeDefined();
+
+    await user.click(screen.getByRole('button', { name: 'Archivar' }));
+    expect(mockData.archiveHistoryItem).toHaveBeenCalledWith('h1');
+  });
+
+  it('keeps the tooth editor open when saving fails', async () => {
+    const user = userEvent.setup();
+    mockData.updateToothRecord.mockRejectedValueOnce(new Error('internal details'));
+    render(
+      <MemoryRouter initialEntries={['/patients/p1/records']}>
+        <Routes>
+          <Route path="/patients/:patientId/records" element={<ClinicalRecordPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Seleccionar diente 16' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('No se pudo guardar el diente.')).toBeDefined();
+    expect(screen.getByText('Tooth #16')).toBeDefined();
   });
 });

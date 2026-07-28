@@ -5,14 +5,13 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { FormField } from '@/components/ui/form-field';
+import { FormField, FormMessage } from '@/components/ui/form-field';
 import { Badge } from '@/components/ui/badge';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog';
 import { useNavigate } from 'react-router-dom';
@@ -24,6 +23,7 @@ import { PageHeader } from '@/components/shared/PageHeader';
 import { SearchInput } from '@/components/shared/SearchInput';
 import { ErrorAlert } from '@/components/shared/ErrorAlert';
 import { FilterTabs } from '@/components/shared/FilterTabs';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 
 function StaffCard({ member, onEdit, onDeactivate }: { member: StaffMember; onEdit: () => void; onDeactivate: () => void }) {
   const statusVariant =
@@ -60,19 +60,56 @@ function StaffCard({ member, onEdit, onDeactivate }: { member: StaffMember; onEd
   );
 }
 
-function AddEditDialog({ open, member, onClose, onSave }: {
+interface AddEditDialogProps {
   open: boolean;
   member?: StaffMember;
   onClose: () => void;
-  onSave: (data: { userId?: string; role: string; specialty: string; status?: string }) => void;
-}) {
+  onSave: (data: { userId?: string; role: string; specialty: string; status?: string }) => Promise<unknown> | unknown;
+}
+
+function AddEditDialog(props: AddEditDialogProps) {
+  if (!props.open) return null;
+  return <AddEditDialogContent {...props} />;
+}
+
+function AddEditDialogContent({ member, onClose, onSave }: AddEditDialogProps) {
   const isEdit = !!member;
   const [userId, setUserId] = useState('');
   const [role, setRole] = useState(member?.role || '');
   const [specialty, setSpecialty] = useState(member?.specialty || '');
+  const [errors, setErrors] = useState<{ userId?: string; role?: string }>({});
+  const [saveError, setSaveError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const handleClose = () => {
+    if (!saving) onClose();
+  };
+
+  const handleSave = async () => {
+    const nextErrors: { userId?: string; role?: string } = {};
+    if (!isEdit && !userId.trim()) nextErrors.userId = 'El ID de usuario es obligatorio.';
+    if (!role.trim()) nextErrors.role = 'El rol es obligatorio.';
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0 || saving) return;
+
+    setSaving(true);
+    setSaveError('');
+    try {
+      await onSave({
+        userId: isEdit ? member?.userId : userId.trim(),
+        role: role.trim(),
+        specialty: specialty.trim(),
+      });
+      onClose();
+    } catch {
+      setSaveError('No se pudo guardar el miembro del personal.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
+    <Dialog open onOpenChange={(nextOpen) => { if (!nextOpen) handleClose(); }}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{isEdit ? 'Edit Staff' : 'Add Staff Member'}</DialogTitle>
@@ -80,45 +117,47 @@ function AddEditDialog({ open, member, onClose, onSave }: {
         <div className="space-y-3">
           {!isEdit && (
             <FormField>
-              <Label>User ID</Label>
-              <Input value={userId} onChange={(e) => setUserId(e.target.value)} placeholder="UUID del usuario" />
+              <Label htmlFor="staff-user-id">User ID</Label>
+              <Input
+                id="staff-user-id"
+                value={userId}
+                onChange={(event) => setUserId(event.target.value)}
+                placeholder="UUID del usuario"
+                aria-invalid={!!errors.userId}
+                disabled={saving}
+              />
+              {errors.userId && <FormMessage>{errors.userId}</FormMessage>}
             </FormField>
           )}
           <FormField>
-            <Label>Role</Label>
-            <Input value={role} onChange={(e) => setRole(e.target.value)} placeholder="SENIOR_DENTIST, HYGIENIST..." />
+            <Label htmlFor="staff-role">Role</Label>
+            <Input
+              id="staff-role"
+              value={role}
+              onChange={(event) => setRole(event.target.value)}
+              placeholder="SENIOR_DENTIST, HYGIENIST..."
+              aria-invalid={!!errors.role}
+              disabled={saving}
+            />
+            {errors.role && <FormMessage>{errors.role}</FormMessage>}
           </FormField>
           <FormField>
-            <Label>Specialty</Label>
-            <Input value={specialty} onChange={(e) => setSpecialty(e.target.value)} placeholder="ORTHODONTIST, ENDODONTIST..." />
+            <Label htmlFor="staff-specialty">Specialty</Label>
+            <Input
+              id="staff-specialty"
+              value={specialty}
+              onChange={(event) => setSpecialty(event.target.value)}
+              placeholder="ORTHODONTIST, ENDODONTIST..."
+              disabled={saving}
+            />
           </FormField>
+          {saveError && <FormMessage role="alert">{saveError}</FormMessage>}
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={() => { onSave({ userId, role, specialty }); onClose(); }}>
-            {isEdit ? 'Save' : 'Add'}
+          <Button type="button" variant="outline" onClick={handleClose} disabled={saving}>Cancel</Button>
+          <Button type="button" onClick={handleSave} disabled={saving}>
+            {saving ? 'Saving...' : isEdit ? 'Save' : 'Add'}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function DeactivateDialog({ open, memberName, onClose, onConfirm }: {
-  open: boolean; memberName: string; onClose: () => void; onConfirm: () => void;
-}) {
-  return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Deactivate Staff Member</DialogTitle>
-          <DialogDescription>
-            Are you sure you want to deactivate {memberName}? This member will lose access to the system.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button variant="destructive" onClick={() => { onConfirm(); onClose(); }}>Deactivate</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -145,13 +184,12 @@ export default function StaffManagementPage() {
     search: search || undefined,
   });
 
-  const handleAdd = (data: { userId?: string; role: string; specialty: string }) => {
+  const handleAdd = (data: { userId?: string; role: string; specialty: string }) =>
     create({ userId: data.userId || '', role: data.role, specialty: data.specialty || undefined });
-  };
 
   const handleUpdate = (data: { role: string; specialty: string }) => {
     if (!editingMember) return;
-    update(editingMember.id, { role: data.role, specialty: data.specialty || undefined });
+    return update(editingMember.id, { role: data.role, specialty: data.specialty || undefined });
   };
 
   const handleDeactivateClick = (member: StaffMember) => {
@@ -163,10 +201,8 @@ export default function StaffManagementPage() {
   };
 
   const handleDeactivateConfirm = () => {
-    if (deactivateTarget) {
-      update(deactivateTarget.id, { status: 'INACTIVE' });
-      setDeactivateTarget(null);
-    }
+    if (!deactivateTarget) return;
+    return update(deactivateTarget.id, { status: 'INACTIVE' });
   };
 
   const activeTab = !statusFilter ? 'ALL' : statusFilter;
@@ -212,9 +248,13 @@ export default function StaffManagementPage() {
 
       <AddEditDialog open={showAddDialog} onClose={() => setShowAddDialog(false)} onSave={handleAdd} />
       <AddEditDialog open={!!editingMember} member={editingMember} onClose={() => setEditingMember(undefined)} onSave={handleUpdate} />
-      <DeactivateDialog
+      <ConfirmDialog
         open={!!deactivateTarget}
-        memberName={deactivateTarget?.userName || ''}
+        title="Deactivate Staff Member"
+        description={`Are you sure you want to deactivate ${deactivateTarget?.userName || ''}? This member will lose access to the system.`}
+        confirmLabel="Deactivate"
+        errorMessage="No se pudo desactivar el miembro del personal."
+        variant="destructive"
         onClose={() => setDeactivateTarget(null)}
         onConfirm={handleDeactivateConfirm}
       />

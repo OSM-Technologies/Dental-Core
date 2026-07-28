@@ -8,9 +8,16 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { FormField } from '@/components/ui/form-field';
+import { FormField, FormMessage } from '@/components/ui/form-field';
 import { NativeSelect } from '@/components/ui/select';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { AlertTriangle, Phone, Mail, Calendar, Clock, ArrowLeft, FileText, Plus, ChevronDown, ChevronRight } from 'lucide-react';
+
+type ArchiveTarget = {
+  type: 'history' | 'allergy' | 'medication' | 'diagnosis' | 'note';
+  id: string;
+  label: string;
+};
 
 // ── Helpers ──
 
@@ -128,9 +135,37 @@ export default function ClinicalRecordPage() {
   const [selectedTooth, setSelectedTooth] = useState<number | null>(null);
   const [toothCondition, setToothCondition] = useState('HEALTHY');
   const [toothNotes, setToothNotes] = useState('');
+  const [savingTooth, setSavingTooth] = useState(false);
+  const [toothError, setToothError] = useState('');
   const [showForm, setShowForm] = useState<string | null>(null);
+  const [archiveTarget, setArchiveTarget] = useState<ArchiveTarget | null>(null);
 
   const toggle = (s: string) => setOpenSections((p) => ({ ...p, [s]: !p[s] }));
+  const confirmArchive = async () => {
+    if (!archiveTarget) return;
+    if (archiveTarget.type === 'history') await data.archiveHistoryItem(archiveTarget.id);
+    if (archiveTarget.type === 'allergy') await data.archiveAllergyItem(archiveTarget.id);
+    if (archiveTarget.type === 'medication') await data.archiveMedicationItem(archiveTarget.id);
+    if (archiveTarget.type === 'diagnosis') await data.archiveDiagnosisItem(archiveTarget.id);
+    if (archiveTarget.type === 'note') await data.archiveNoteItem(archiveTarget.id);
+  };
+  const saveTooth = async () => {
+    if (!selectedTooth || savingTooth) return;
+    setSavingTooth(true);
+    setToothError('');
+    try {
+      await data.updateToothRecord(data.record?.id || '', {
+        toothNumber: selectedTooth,
+        condition: toothCondition,
+        notes: toothNotes || undefined,
+      });
+      setSelectedTooth(null);
+    } catch {
+      setToothError('No se pudo guardar el diente.');
+    } finally {
+      setSavingTooth(false);
+    }
+  };
 
   if (!patientId) return <div className="p-6 text-center text-muted-foreground">No patient ID provided.</div>;
   if (data.error) return (
@@ -223,7 +258,7 @@ export default function ClinicalRecordPage() {
                     {h.description && <p className="text-xs text-muted-foreground">{h.description}</p>}
                     {h.diagnosedAt && <p className="text-xs text-muted-foreground/60">Diagnosed: {new Date(h.diagnosedAt).toLocaleDateString()}</p>}
                   </div>
-                  {h.isActive && <Button variant="outline" className="text-xs h-6 px-2 border-red-200 text-red-500" onClick={() => data.archiveHistoryItem(h.id)}>Archive</Button>}
+                  {h.isActive && <Button variant="destructive" size="xs" onClick={() => setArchiveTarget({ type: 'history', id: h.id, label: h.condition })}>Archive</Button>}
                 </div>
               ))}
             </div>
@@ -246,7 +281,7 @@ export default function ClinicalRecordPage() {
                     <span className="text-xs px-1.5 py-0.5 rounded-full bg-gray-100">{a.severity}</span>
                     {a.reaction && <span className="text-xs text-muted-foreground">— {a.reaction}</span>}
                   </div>
-                  {a.isActive && <Button variant="outline" className="text-xs h-6 px-2 border-red-200 text-red-500" onClick={() => data.archiveAllergyItem(a.id)}>Archive</Button>}
+                  {a.isActive && <Button variant="destructive" size="xs" onClick={() => setArchiveTarget({ type: 'allergy', id: a.id, label: a.allergen })}>Archive</Button>}
                 </div>
               ))}
             </div>
@@ -275,7 +310,7 @@ export default function ClinicalRecordPage() {
                   </div>
                   <div className="flex gap-1">
                     {m.isActive && !m.endedAt && <Button variant="outline" className="text-xs h-6 px-2" onClick={() => data.endMedicationItem(m.id)}>End</Button>}
-                    {m.isActive && <Button variant="outline" className="text-xs h-6 px-2 border-red-200 text-red-500" onClick={() => data.archiveMedicationItem(m.id)}>Archive</Button>}
+                    {m.isActive && <Button variant="destructive" size="xs" onClick={() => setArchiveTarget({ type: 'medication', id: m.id, label: m.name })}>Archive</Button>}
                   </div>
                 </div>
               ))}
@@ -295,7 +330,7 @@ export default function ClinicalRecordPage() {
           </button>
           {openSections.odontogram && (
             <div className="px-3 pb-3">
-              <Odontogram teeth={toothData as ToothData[]} selectedTooth={selectedTooth} onSelect={(n) => { setSelectedTooth(n); const t = (toothData as ToothData[]).find((x: ToothData) => x.toothNumber === n); setToothCondition(t?.condition || 'HEALTHY'); setToothNotes(t?.notes || ''); }} />
+              <Odontogram teeth={toothData as ToothData[]} selectedTooth={selectedTooth} onSelect={(n) => { setSelectedTooth(n); setToothError(''); const t = (toothData as ToothData[]).find((x: ToothData) => x.toothNumber === n); setToothCondition(t?.condition || 'HEALTHY'); setToothNotes(t?.notes || ''); }} />
               {selectedTooth && (
                 <div className="mt-3 p-3 border rounded space-y-2">
                   <p className="font-semibold text-sm">Tooth #{selectedTooth}</p>
@@ -309,9 +344,10 @@ export default function ClinicalRecordPage() {
                     <Label className="text-xs">Notes</Label>
                     <Input value={toothNotes} onChange={(e) => setToothNotes(e.target.value)} placeholder="Notes (optional)" />
                   </FormField>
+                  {toothError && <FormMessage role="alert">{toothError}</FormMessage>}
                   <div className="flex gap-2">
-                    <Button className="text-xs h-7" onClick={() => { data.updateToothRecord(recordId, { toothNumber: selectedTooth, condition: toothCondition, notes: toothNotes || undefined }); setSelectedTooth(null); }}>Save</Button>
-                    <Button variant="outline" className="text-xs h-7" onClick={() => setSelectedTooth(null)}>Cancel</Button>
+                    <Button size="xs" onClick={saveTooth} disabled={savingTooth}>{savingTooth ? 'Saving...' : 'Save'}</Button>
+                    <Button type="button" variant="outline" size="xs" onClick={() => setSelectedTooth(null)} disabled={savingTooth}>Cancel</Button>
                   </div>
                 </div>
               )}
@@ -336,7 +372,7 @@ export default function ClinicalRecordPage() {
                     <p className="font-medium">{d.title}{d.toothNumber ? ` (#${d.toothNumber})` : ''}</p>
                     {d.description && <p className="text-xs text-muted-foreground">{d.description}</p>}
                   </div>
-                  {d.isActive && <Button variant="outline" className="text-xs h-6 px-2 border-red-200 text-red-500" onClick={() => data.archiveDiagnosisItem(d.id)}>Archive</Button>}
+                  {d.isActive && <Button variant="destructive" size="xs" onClick={() => setArchiveTarget({ type: 'diagnosis', id: d.id, label: d.title })}>Archive</Button>}
                 </div>
               ))}
             </div>
@@ -395,7 +431,7 @@ export default function ClinicalRecordPage() {
                     <div className="flex items-center gap-1">
                       <span className={`text-xs px-1.5 py-0.5 rounded-full ${n.status === 'DRAFT' ? 'bg-amber-100 text-amber-700' : n.status === 'FINAL' ? 'bg-green-100 text-green-700' : n.status === 'AMENDED' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-500'}`}>{n.status}</span>
                       {n.status === 'DRAFT' && <Button className="text-xs h-6 px-2" onClick={() => data.finalizeNoteItem(n.id)}>Finalize</Button>}
-                      {n.status !== 'ARCHIVED' && <Button variant="outline" className="text-xs h-6 px-2 border-red-200 text-red-500" onClick={() => data.archiveNoteItem(n.id)}>Archive</Button>}
+                      {n.status !== 'ARCHIVED' && <Button variant="destructive" size="xs" onClick={() => setArchiveTarget({ type: 'note', id: n.id, label: n.noteType })}>Archive</Button>}
                     </div>
                   </div>
                   {(n.subjective || n.objective || n.assessment || n.plan || n.generalNote) && (
@@ -421,6 +457,19 @@ export default function ClinicalRecordPage() {
       )}
 
       </>)}
+
+      {archiveTarget && (
+        <ConfirmDialog
+          open
+          onClose={() => setArchiveTarget(null)}
+          onConfirm={confirmArchive}
+          title="Archivar elemento clínico"
+          description={`Se archivará ${archiveTarget.label}. El elemento dejará de mostrarse como activo.`}
+          confirmLabel="Archivar"
+          pendingLabel="Archivando..."
+          errorMessage="No se pudo archivar el elemento clínico."
+        />
+      )}
     </div>
   );
 }

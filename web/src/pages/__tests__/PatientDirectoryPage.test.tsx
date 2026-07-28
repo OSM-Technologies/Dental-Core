@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 
 const patientsMock = vi.hoisted(() => ({
+  patients: [] as Array<Record<string, unknown>>,
   create: vi.fn().mockResolvedValue(undefined),
   update: vi.fn().mockResolvedValue(undefined),
   deactivate: vi.fn().mockResolvedValue(undefined),
@@ -12,8 +13,8 @@ const patientsMock = vi.hoisted(() => ({
 
 vi.mock('@/hooks/usePatients', () => ({
   usePatients: vi.fn(() => ({
-    patients: [],
-    total: 0,
+    patients: patientsMock.patients,
+    total: patientsMock.patients.length,
     loading: false,
     error: null,
     loadMore: vi.fn(),
@@ -60,6 +61,8 @@ function fillRequiredPatientFields(dialog: HTMLElement, phone = '+525551234567',
 describe('PatientDirectoryPage patient form', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    patientsMock.patients = [];
+    patientsMock.deactivate.mockResolvedValue(undefined);
   });
 
   it('omits empty optional fields before creating a patient', async () => {
@@ -97,7 +100,7 @@ describe('PatientDirectoryPage patient form', () => {
     }));
   });
 
-  it('keeps the dialog open and shows GraphQL creation errors', async () => {
+  it('keeps the dialog open and hides internal creation errors', async () => {
     patientsMock.create.mockRejectedValueOnce(new Error('Bad Request Exception'));
     const user = userEvent.setup();
     const dialog = await openNewPatientDialog();
@@ -105,7 +108,32 @@ describe('PatientDirectoryPage patient form', () => {
 
     await user.click(within(dialog).getByRole('button', { name: /add patient/i }));
 
-    expect(await screen.findByText('Bad Request Exception')).toBeInTheDocument();
+    expect(await screen.findByText('No se pudo guardar el paciente.')).toBeInTheDocument();
+    expect(screen.queryByText('Bad Request Exception')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /add patient/i })).toBeInTheDocument();
+  });
+
+  it('requires confirmation before deactivating a patient', async () => {
+    const user = userEvent.setup();
+    patientsMock.patients = [{
+      id: 'patient-1',
+      firstName: 'Ana',
+      lastName: 'Pérez',
+      phone: '5551234567',
+      dateOfBirth: '1990-01-01',
+      emergencyContactName: 'Luis',
+      emergencyContactPhone: '5559876543',
+      isActive: true,
+    }];
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: 'Deact' }));
+
+    expect(screen.getByRole('heading', { name: 'Deactivate Patient' })).toBeVisible();
+    expect(patientsMock.deactivate).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Deactivate' }));
+
+    expect(patientsMock.deactivate).toHaveBeenCalledWith('patient-1');
   });
 });

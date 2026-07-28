@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import {
   clearTestSession,
@@ -110,6 +111,38 @@ describe('TreatmentPlanDetailPage PBAC rendering', () => {
     expect(screen.getByText('Financial Summary')).toBeDefined();
     expect(screen.getAllByText('$250.00').length).toBeGreaterThan(0);
     expect(screen.getAllByText('$200.00 MXN').length).toBeGreaterThan(0);
+  });
+
+  it('confirms before archiving a treatment', async () => {
+    const user = userEvent.setup();
+    seedTestSession({
+      permissions: ['treatment_plan.read', 'treatment_plan.financial.read'],
+    });
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: 'Archivar Brackets' }));
+
+    expect(actions.archiveItem).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeDefined();
+
+    await user.click(screen.getByRole('button', { name: 'Archivar tratamiento' }));
+    expect(actions.archiveItem).toHaveBeenCalledWith('item-1');
+  });
+
+  it('keeps the cancellation dialog open when the mutation fails', async () => {
+    const user = userEvent.setup();
+    actions.cancel.mockRejectedValueOnce(new Error('internal details'));
+    seedTestSession({
+      permissions: ['treatment_plan.read', 'treatment_plan.financial.read'],
+    });
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.type(screen.getByLabelText('Motivo de cancelación'), 'Cambio de plan');
+    await user.click(screen.getByRole('button', { name: 'Cancelar plan' }));
+
+    expect(await screen.findByText('No se pudo cancelar el plan.')).toBeDefined();
+    expect(screen.getByRole('dialog')).toBeDefined();
   });
 });
 

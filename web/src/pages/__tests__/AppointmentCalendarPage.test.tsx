@@ -3,6 +3,7 @@ import { render, screen, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const mocks = vi.hoisted(() => ({
+  appointments: [] as Array<Record<string, unknown>>,
   createAppointment: vi.fn().mockResolvedValue(undefined),
   updateAppointment: vi.fn().mockResolvedValue(undefined),
   confirmAppointment: vi.fn().mockResolvedValue(undefined),
@@ -13,7 +14,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/hooks/useAppointments', () => ({
   useAppointments: vi.fn(() => ({
-    appointments: [],
+    appointments: mocks.appointments,
     loading: false,
     error: null,
     create: mocks.createAppointment,
@@ -71,6 +72,10 @@ function renderPage() {
 describe('AppointmentCalendarPage appointment form', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.appointments = [];
+    mocks.createAppointment.mockResolvedValue(undefined);
+    mocks.cancelAppointment.mockResolvedValue(undefined);
+    mocks.noShowAppointment.mockResolvedValue(undefined);
   });
 
   it('uses user-facing selectors instead of UUID fields', async () => {
@@ -139,6 +144,77 @@ describe('AppointmentCalendarPage appointment form', () => {
     expect(screen.getByText(/professional is required/i)).toBeInTheDocument();
     expect(screen.getByText(/start date and time is required/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/patient/i)).toHaveValue('patient-2');
+  });
+
+  it('keeps entered values and reports a failed creation', async () => {
+    const user = userEvent.setup();
+    mocks.createAppointment.mockRejectedValueOnce(new Error('internal detail'));
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: /new appointment/i }));
+    fireEvent.change(screen.getByLabelText(/patient/i), { target: { value: 'patient-1' } });
+    fireEvent.change(screen.getByLabelText(/professional|dentist/i), { target: { value: 'staff-1' } });
+    await user.click(screen.getByRole('button', { name: /choose start date/i }));
+    await user.click(screen.getByRole('button', { name: /next month/i }));
+    const selectableDay = within(screen.getByRole('grid', { name: /calendar/i }))
+      .getAllByRole('button', { name: /^select /i })
+      .find((button) => !(button as HTMLButtonElement).disabled);
+    await user.click(selectableDay as HTMLButtonElement);
+    await user.click(screen.getByRole('button', { name: /create appointment/i }));
+
+    expect(await screen.findByText('No se pudo guardar la cita.')).toBeVisible();
+    expect(screen.getByLabelText(/patient/i)).toHaveValue('patient-1');
+    expect(screen.getByRole('dialog')).toBeVisible();
+  });
+
+  it('keeps cancellation open when the mutation fails', async () => {
+    const user = userEvent.setup();
+    mocks.appointments = [{
+      id: 'appointment-1',
+      patientId: 'patient-1',
+      patientName: 'Ana Pérez',
+      staffId: 'staff-1',
+      staffName: 'Dra. Sofía Ruiz',
+      startAt: new Date().toISOString(),
+      endAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+      durationMinutes: 30,
+      status: 'SCHEDULED',
+    }];
+    mocks.cancelAppointment.mockRejectedValueOnce(new Error('internal detail'));
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.type(screen.getByPlaceholderText('Enter reason...'), 'Paciente cancela');
+    await user.click(screen.getByRole('button', { name: 'Cancel Appointment' }));
+
+    expect(await screen.findByText('No se pudo cancelar la cita.')).toBeVisible();
+    expect(screen.getByRole('dialog')).toBeVisible();
+    expect(mocks.cancelAppointment).toHaveBeenCalledWith('appointment-1', 'Paciente cancela');
+  });
+
+  it('confirms No Show before changing appointment status', async () => {
+    const user = userEvent.setup();
+    mocks.appointments = [{
+      id: 'appointment-1',
+      patientId: 'patient-1',
+      patientName: 'Ana Pérez',
+      staffId: 'staff-1',
+      staffName: 'Dra. Sofía Ruiz',
+      startAt: new Date().toISOString(),
+      endAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+      durationMinutes: 30,
+      status: 'CONFIRMED',
+    }];
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: 'No Show' }));
+
+    expect(screen.getByRole('heading', { name: 'Mark as No Show' })).toBeVisible();
+    expect(mocks.noShowAppointment).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Mark No Show' }));
+
+    expect(mocks.noShowAppointment).toHaveBeenCalledWith('appointment-1');
   });
 
   it('renders the appointment dialog and calendar with viewport-safe containers', async () => {

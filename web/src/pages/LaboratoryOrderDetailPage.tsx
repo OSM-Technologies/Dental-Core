@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, CheckCircle2, FlaskConical } from 'lucide-react';
 import { useLaboratoryOrder, useLaboratoryOrders, type LaboratoryOrderStatus } from '@/hooks/useLaboratoryOrders';
@@ -6,6 +7,9 @@ import { formatDateTime } from '@/lib/formatters';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { ActionDialog } from '@/components/shared/ActionDialog';
+
+type PendingOrderAction = 'sent' | 'cancel';
 
 const STATUS_LABELS: Record<LaboratoryOrderStatus, string> = {
   DRAFT: 'Borrador',
@@ -18,6 +22,7 @@ const STATUS_LABELS: Record<LaboratoryOrderStatus, string> = {
 };
 
 export default function LaboratoryOrderDetailPage() {
+  const [pendingAction, setPendingAction] = useState<PendingOrderAction | null>(null);
   const { orderId } = useParams<{ orderId: string }>();
   const { order, loading, error, refetch } = useLaboratoryOrder(orderId || '');
   const actions = useLaboratoryOrders();
@@ -29,15 +34,26 @@ export default function LaboratoryOrderDetailPage() {
     if (!order) return;
     if (action === 'request') await actions.requestOrder(order.id);
     if (action === 'sent') {
-      const sentAt = window.prompt('Fecha de envío (YYYY-MM-DD)', new Date().toISOString().slice(0, 10));
-      if (sentAt) await actions.markSent(order.id, `${sentAt}T00:00:00.000Z`);
+      setPendingAction('sent');
+      return;
     }
     if (action === 'progress') await actions.markInProgress(order.id);
     if (action === 'ready') await actions.markReady(order.id);
     if (action === 'deliver') await actions.markDelivered(order.id, {});
     if (action === 'cancel') {
-      const reason = window.prompt('Motivo de cancelación');
-      if (reason?.trim()) await actions.cancelOrder(order.id, reason);
+      setPendingAction('cancel');
+      return;
+    }
+    await refetch();
+  };
+
+  const submitPendingAction = async (value: string) => {
+    if (!order || !pendingAction) return;
+
+    if (pendingAction === 'sent') {
+      await actions.markSent(order.id, `${value}T00:00:00.000Z`);
+    } else {
+      await actions.cancelOrder(order.id, value);
     }
     await refetch();
   };
@@ -139,6 +155,33 @@ export default function LaboratoryOrderDetailPage() {
           ))}
         </div>
       </CardContent></Card>
+
+      {pendingAction && (
+        <ActionDialog
+          open
+          onClose={() => setPendingAction(null)}
+          onSubmit={submitPendingAction}
+          title={pendingAction === 'sent' ? 'Enviar orden' : 'Cancelar orden'}
+          label={pendingAction === 'sent' ? 'Fecha de envío' : 'Motivo de cancelación'}
+          description={
+            pendingAction === 'cancel'
+              ? 'Esta acción cancelará la orden de laboratorio.'
+              : undefined
+          }
+          type={pendingAction === 'sent' ? 'date' : 'text'}
+          defaultValue={
+            pendingAction === 'sent' ? new Date().toISOString().slice(0, 10) : ''
+          }
+          confirmLabel={pendingAction === 'sent' ? 'Enviar orden' : 'Cancelar orden'}
+          pendingLabel="Guardando..."
+          errorMessage={
+            pendingAction === 'sent'
+              ? 'No se pudo enviar la orden.'
+              : 'No se pudo cancelar la orden.'
+          }
+          variant={pendingAction === 'cancel' ? 'destructive' : 'default'}
+        />
+      )}
     </div>
   );
 }

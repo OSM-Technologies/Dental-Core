@@ -258,7 +258,7 @@ describe('TreatmentCatalogPage', () => {
       expect(screen.queryByText('Eliminar tratamiento')).toBeNull();
     });
 
-    it('clicking delete opens confirmation with treatment name', async () => {
+    it('closes edit before opening a single confirmation dialog', async () => {
       const user = userEvent.setup();
       render(
         <MockedProvider mocks={[dataMock()]}>
@@ -268,10 +268,10 @@ describe('TreatmentCatalogPage', () => {
       await screen.findByText('Prophylaxis Cleaning');
       await user.click(screen.getAllByText('Editar')[0]);
       await user.click(screen.getByText('Eliminar tratamiento'));
-      const titles = screen.getAllByText('Eliminar tratamiento');
-      expect(titles.length).toBeGreaterThanOrEqual(2);
-      const matches = screen.getAllByText(/Prophylaxis Cleaning/);
-      expect(matches.length).toBeGreaterThanOrEqual(2);
+
+      expect(screen.getAllByRole('dialog')).toHaveLength(1);
+      expect(screen.queryByText('Editar Tratamiento')).toBeNull();
+      expect(screen.getAllByText(/Prophylaxis Cleaning/).length).toBeGreaterThan(0);
     });
 
     it('cancel confirmation does not delete', async () => {
@@ -289,9 +289,7 @@ describe('TreatmentCatalogPage', () => {
       const confirmCancelBtn = cancelButtons[cancelButtons.length - 1];
       await user.click(confirmCancelBtn);
 
-      await waitFor(() => {
-        expect(screen.getByText('Editar Tratamiento')).toBeDefined();
-      });
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     });
 
     it('confirm executes deactivate mutation', async () => {
@@ -327,5 +325,3 @@ describe('TreatmentCatalogPage', () => {
     });
   });
 });
-
-

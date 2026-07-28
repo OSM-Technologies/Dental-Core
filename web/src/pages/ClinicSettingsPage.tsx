@@ -10,14 +10,8 @@ import {
 } from '@/components/clinic-settings/ClinicSettingsCards';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from '@/components/ui/dialog';
+import { ErrorAlert } from '@/components/shared/ErrorAlert';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 
 export default function ClinicSettingsPage() {
   const {
@@ -36,6 +30,7 @@ export default function ClinicSettingsPage() {
   const [profile, setProfile] = useState<Record<string, string>>({});
   const [hours, setHours] = useState<BusinessHour[]>([]);
   const [showDeactivateDialog, setShowDeactivateDialog] = useState(false);
+  const [actionError, setActionError] = useState('');
 
   const clinic = settings;
   const hasData = !!clinic;
@@ -47,26 +42,52 @@ export default function ClinicSettingsPage() {
   };
 
   const handleProfileChange = (field: string, value: string) => setProfile((p) => ({ ...p, [field]: value }));
-  const handleProfileSave = () => { updateClinic(profile); setEditingProfile(false); };
+  const handleProfileSave = async () => {
+    setActionError('');
+    try {
+      await updateClinic(profile);
+      setEditingProfile(false);
+    } catch {
+      setActionError('No se pudo guardar el perfil de la clínica.');
+    }
+  };
 
   const initHours = () => { if (!clinic) return; setHours(clinic.businessHours.map((h) => ({ ...h }))); setEditingHours(true); };
   const handleHoursChange = (idx: number, field: string, value: string | boolean) => {
     setHours((h) => h.map((item, i) => i === idx ? { ...item, [field]: value } : item));
   };
-  const handleHoursSave = () => { updateBusinessHours(hours.map((h) => ({ dayOfWeek: h.dayOfWeek, openTime: h.openTime, closeTime: h.closeTime, isClosed: h.isClosed }))); setEditingHours(false); };
-
-  const handlePrefToggle = (key: string, value: boolean | string) => updatePreferences({ [key]: value });
-
-  const handleDeactivate = () => {
-    deactivateClinic();
-    setShowDeactivateDialog(false);
+  const handleHoursSave = async () => {
+    setActionError('');
+    try {
+      await updateBusinessHours(hours.map((h) => ({
+        dayOfWeek: h.dayOfWeek,
+        openTime: h.openTime,
+        closeTime: h.closeTime,
+        isClosed: h.isClosed,
+      })));
+      setEditingHours(false);
+    } catch {
+      setActionError('No se pudo guardar el horario de la clínica.');
+    }
   };
+
+  const handlePrefToggle = async (key: string, value: boolean | string) => {
+    setActionError('');
+    try {
+      await updatePreferences({ [key]: value });
+    } catch {
+      setActionError('No se pudo actualizar la preferencia.');
+    }
+  };
+
+  const handleDeactivate = () => deactivateClinic();
 
   return (
     <div className="min-h-svh bg-background p-4 md:p-6">
       <div className="max-w-6xl mx-auto">
         <h1 className="text-2xl font-heading font-bold text-foreground mb-1">Clinic Settings</h1>
         <p className="text-sm text-muted-foreground mb-6">Manage your practice information, staff members, and system preferences.</p>
+        {actionError && <ErrorAlert error={actionError} className="mb-4" />}
 
         {error && !hasData && <div className="flex items-center justify-center py-16 text-destructive">Error loading settings</div>}
 
@@ -116,20 +137,16 @@ export default function ClinicSettingsPage() {
         ) : null}
       </div>
 
-      <Dialog open={showDeactivateDialog} onOpenChange={(o) => { if (!o) setShowDeactivateDialog(false); }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Deactivate Clinic</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to deactivate the clinic? This will disable all user access.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowDeactivateDialog(false)}>Cancel</Button>
-            <Button variant="destructive" onClick={handleDeactivate}>Deactivate Clinic</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={showDeactivateDialog}
+        title="Deactivate Clinic"
+        description="Are you sure you want to deactivate the clinic? This will disable all user access."
+        confirmLabel="Deactivate Clinic"
+        errorMessage="No se pudo desactivar la clínica."
+        variant="destructive"
+        onClose={() => setShowDeactivateDialog(false)}
+        onConfirm={handleDeactivate}
+      />
     </div>
   );
 }
