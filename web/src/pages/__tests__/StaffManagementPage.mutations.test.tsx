@@ -2,10 +2,12 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { clearTestSession, seedTestSession } from '@/test-utils/auth';
 
 const staffMocks = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
+  deactivate: vi.fn(),
 }));
 
 vi.mock('@/hooks/useStaff', () => ({
@@ -26,6 +28,7 @@ vi.mock('@/hooks/useStaff', () => ({
     error: null,
     create: staffMocks.create,
     update: staffMocks.update,
+    deactivate: staffMocks.deactivate,
   })),
 }));
 
@@ -42,8 +45,18 @@ function renderPage() {
 describe('StaffManagementPage mutation safety', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    clearTestSession();
+    seedTestSession({
+      permissions: [
+        'staff.read',
+        'staff.create',
+        'staff.update',
+        'staff.deactivate',
+      ],
+    });
     staffMocks.create.mockResolvedValue(undefined);
     staffMocks.update.mockResolvedValue(undefined);
+    staffMocks.deactivate.mockResolvedValue(undefined);
   });
 
   it('keeps the add dialog open with entered values when creation fails', async () => {
@@ -80,7 +93,7 @@ describe('StaffManagementPage mutation safety', () => {
 
   it('keeps deactivation open when the mutation fails', async () => {
     const user = userEvent.setup();
-    staffMocks.update.mockRejectedValueOnce(new Error('internal detail'));
+    staffMocks.deactivate.mockRejectedValueOnce(new Error('internal detail'));
     renderPage();
 
     await user.click(screen.getByRole('button', { name: 'Deact' }));
@@ -88,6 +101,17 @@ describe('StaffManagementPage mutation safety', () => {
 
     expect(await screen.findByText('No se pudo desactivar el miembro del personal.')).toBeVisible();
     expect(screen.getByRole('dialog')).toBeVisible();
-    expect(staffMocks.update).toHaveBeenCalledWith('staff-1', { status: 'INACTIVE' });
+    expect(staffMocks.deactivate).toHaveBeenCalledWith('staff-1');
+  });
+
+  it('hides staff mutations from a read-only user', () => {
+    clearTestSession();
+    seedTestSession({ permissions: ['staff.read'] });
+
+    renderPage();
+
+    expect(screen.queryByRole('button', { name: 'Add Member' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Deact' })).toBeNull();
   });
 });

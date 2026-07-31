@@ -125,6 +125,18 @@ describe('LaboratoryOrdersPage', () => {
     expect(screen.getByRole('dialog')).toBeVisible();
   });
 
+  it('reports a direct status mutation failure and re-enables the action', async () => {
+    const user = userEvent.setup();
+    mockActions.requestOrder.mockRejectedValueOnce(new Error('internal detail'));
+    render(<MemoryRouter><LaboratoryOrdersPage /></MemoryRouter>);
+
+    await user.click(screen.getByRole('button', { name: 'Solicitar' }));
+
+    expect(await screen.findByText('No se pudo solicitar la orden.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Solicitar' })).toBeEnabled();
+    expect(mockActions.requestOrder).toHaveBeenCalledTimes(1);
+  });
+
   it('hides cost and actions without permission', () => {
     permissionMode = 'read-only';
     render(<MemoryRouter><LaboratoryOrdersPage /></MemoryRouter>);

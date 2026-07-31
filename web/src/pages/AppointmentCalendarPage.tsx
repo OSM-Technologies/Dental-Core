@@ -1,6 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useAppointmentProfessionals, useAppointments } from '@/hooks/useAppointments';
-import type { Appointment, AppointmentInput, AppointmentProfessional } from '@/hooks/useAppointments';
+import type {
+  Appointment,
+  AppointmentInput,
+  AppointmentProfessional,
+  AppointmentUpdateInput,
+} from '@/hooks/useAppointments';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -23,6 +28,8 @@ import { DatePicker } from '@/components/shared/DatePicker';
 import { ActionDialog } from '@/components/shared/ActionDialog';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { PatientCombobox } from '@/components/shared/PatientCombobox';
+import { ErrorAlert } from '@/components/shared/ErrorAlert';
+import { hasPermission } from '@/lib/auth';
 
 type ViewMode = 'day' | 'week';
 
@@ -99,7 +106,26 @@ function matchesSearch(value: string, search: string): boolean {
   return value.toLowerCase().includes(search.trim().toLowerCase());
 }
 
-function AppointmentCard({ a, onAction }: { a: Appointment; onAction: (action: string, id: string) => void }) {
+interface AppointmentActionAccess {
+  update: boolean;
+  reschedule: boolean;
+  confirm: boolean;
+  complete: boolean;
+  cancel: boolean;
+  noShow: boolean;
+}
+
+function AppointmentCard({
+  a,
+  onAction,
+  access,
+  pending,
+}: {
+  a: Appointment;
+  onAction: (action: string, id: string) => void;
+  access: AppointmentActionAccess;
+  pending: boolean;
+}) {
   return (
     <Card size="sm">
       <CardContent className="p-3">
@@ -115,15 +141,15 @@ function AppointmentCard({ a, onAction }: { a: Appointment; onAction: (action: s
         {a.reason && <div className="text-xs text-muted-foreground mt-1">{a.reason}</div>}
         <div className="flex gap-1 mt-2 flex-wrap">
           {a.status === 'SCHEDULED' && (
-            <><Button size="xs" variant="secondary" onClick={() => onAction('confirm', a.id)}>Confirm</Button>
-            <Button size="xs" variant="ghost" className="text-destructive hover:bg-destructive/10" onClick={() => onAction('cancel', a.id)}>Cancel</Button></>
+            <>{access.confirm && <Button size="xs" variant="secondary" onClick={() => onAction('confirm', a.id)} disabled={pending}>Confirm</Button>}
+            {access.cancel && <Button size="xs" variant="ghost" className="text-destructive hover:bg-destructive/10" onClick={() => onAction('cancel', a.id)} disabled={pending}>Cancel</Button>}</>
           )}
           {a.status === 'CONFIRMED' && (
-            <><Button size="xs" variant="default" onClick={() => onAction('complete', a.id)}>Complete</Button>
-            <Button size="xs" variant="ghost" className="text-destructive hover:bg-destructive/10" onClick={() => onAction('noshow', a.id)}>No Show</Button></>
+            <>{access.complete && <Button size="xs" variant="default" onClick={() => onAction('complete', a.id)} disabled={pending}>Complete</Button>}
+            {access.noShow && <Button size="xs" variant="ghost" className="text-destructive hover:bg-destructive/10" onClick={() => onAction('noshow', a.id)} disabled={pending}>No Show</Button>}</>
           )}
-          {(a.status === 'SCHEDULED' || a.status === 'CONFIRMED') && (
-            <Button size="xs" variant="ghost" onClick={() => onAction('edit', a.id)}>Edit</Button>
+          {(access.update || access.reschedule) && (a.status === 'SCHEDULED' || a.status === 'CONFIRMED') && (
+            <Button size="xs" variant="ghost" onClick={() => onAction('edit', a.id)} disabled={pending}>Edit</Button>
           )}
         </div>
       </CardContent>
@@ -131,9 +157,11 @@ function AppointmentCard({ a, onAction }: { a: Appointment; onAction: (action: s
   );
 }
 
-function AppointmentForm({ open, onClose, onSave, staffId, appointment, staff }: {
+function AppointmentForm({ open, onClose, onSave, staffId, appointment, staff, canUpdateDetails, canReschedule }: {
   open: boolean; onClose: () => void; onSave: (d: AppointmentInput, id?: string) => Promise<unknown> | unknown;
   staffId?: string; appointment?: Appointment; staff: AppointmentProfessional[];
+  canUpdateDetails: boolean;
+  canReschedule: boolean;
 }) {
   const initialStart = parseDateTime(appointment?.startAt);
   const initialDuration = appointment?.durationMinutes || 30;
@@ -162,6 +190,8 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, staff }:
   const [submitError, setSubmitError] = useState('');
   const [saving, setSaving] = useState(false);
   const isEdit = !!appointment;
+  const scheduleDisabled = saving || (isEdit && !canReschedule);
+  const detailsDisabled = saving || (isEdit && !canUpdateDetails);
 
   const visibleStaff = useMemo(() => {
     if (!staffSearch.trim()) return staff;
@@ -207,7 +237,12 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, staff }:
     if (!start) e.startAt = 'Start date and time is required';
     if (!end) e.endAt = 'End time could not be calculated';
     if (start && end && end <= start) e.endAt = 'End time must be after start';
-    if (!isEdit && start && start.getTime() < Date.now() - 60_000) e.startAt = 'Start date cannot be in the past';
+    const scheduleChanged = !isEdit
+      || !initialStart
+      || !start
+      || start.getTime() !== initialStart.getTime()
+      || form.durationMinutes !== initialDuration;
+    if (scheduleChanged && start && start.getTime() < Date.now() - 60_000) e.startAt = 'Start date cannot be in the past';
     if (form.durationMinutes <= 0) e.durationMinutes = 'Must be positive';
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -265,7 +300,7 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, staff }:
               value={form.patientId}
               selectedLabel={appointment?.patientName}
               onValueChange={(patientId) => set('patientId', patientId)}
-              disabled={saving}
+              disabled={saving || isEdit}
               ariaInvalid={!!errors.patientId}
               ariaDescribedby={patientErrorId}
             />
@@ -274,7 +309,7 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, staff }:
 
           <FormField data-invalid={!!errors.staffId}>
             <Label htmlFor="appointment-staff">Professional *</Label>
-            {staff.length > SEARCH_THRESHOLD && (
+            {!isEdit && staff.length > SEARCH_THRESHOLD && (
               <Input
                 id="appointment-staff-search"
                 value={staffSearch}
@@ -287,6 +322,7 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, staff }:
               id="appointment-staff"
               value={form.staffId}
               onChange={(event) => set('staffId', event.target.value)}
+              disabled={saving || isEdit}
               aria-invalid={!!errors.staffId}
               aria-describedby={staffErrorId}
             >
@@ -305,11 +341,12 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, staff }:
                 value={selectedStartDate}
                 onChange={(date) => updateStart(date)}
                 placeholder="Choose start date"
-                disablePast={!isEdit}
+                disablePast
                 id="appointment-start-date"
                 ariaLabel="Choose start date"
                 ariaInvalid={!!errors.startAt}
                 ariaDescribedby={startErrorId}
+                disabled={scheduleDisabled}
               />
               {errors.startAt && <FormMessage id={startErrorId}>{errors.startAt}</FormMessage>}
             </FormField>
@@ -323,6 +360,7 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, staff }:
                     id="appointment-hour"
                     value={startHour}
                     onChange={(event) => updateStart(selectedStartDate, event.target.value, startMinute)}
+                    disabled={scheduleDisabled}
                   >
                     {Array.from({ length: 24 }, (_, hour) => pad(hour)).map((hour) => (
                       <option key={hour} value={hour}>{hour}</option>
@@ -335,6 +373,7 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, staff }:
                     id="appointment-minute"
                     value={startMinute}
                     onChange={(event) => updateStart(selectedStartDate, startHour, event.target.value)}
+                    disabled={scheduleDisabled}
                   >
                     {['00', '15', '30', '45'].map((minute) => (
                       <option key={minute} value={minute}>{minute}</option>
@@ -363,6 +402,7 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, staff }:
                     aria-pressed={form.durationMinutes === d}
                     className={form.durationMinutes === d ? 'ring-1 ring-secondary/30' : undefined}
                     onClick={() => handleDuration(d)}
+                    disabled={scheduleDisabled}
                   >
                     {d}
                   </Button>
@@ -391,12 +431,12 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, staff }:
 
           <FormField>
             <Label htmlFor="appointment-reason">Reason</Label>
-            <Input id="appointment-reason" value={form.reason} onChange={e => set('reason', e.target.value)} placeholder="Reason for the visit" />
+            <Input id="appointment-reason" value={form.reason} onChange={e => set('reason', e.target.value)} placeholder="Reason for the visit" disabled={detailsDisabled} />
           </FormField>
 
           <FormField>
             <Label htmlFor="appointment-notes">Notes</Label>
-            <Input id="appointment-notes" value={form.notes} onChange={e => set('notes', e.target.value)} placeholder="Internal notes" />
+            <Input id="appointment-notes" value={form.notes} onChange={e => set('notes', e.target.value)} placeholder="Internal notes" disabled={detailsDisabled} />
           </FormField>
         </div>
         {submitError && <FormMessage role="alert">{submitError}</FormMessage>}
@@ -419,14 +459,25 @@ export default function AppointmentCalendarPage() {
   const [editAppointment, setEditAppointment] = useState<Appointment | undefined>(undefined);
   const [cancelTarget, setCancelTarget] = useState<string | null>(null);
   const [noShowTarget, setNoShowTarget] = useState<string | null>(null);
+  const [runningActionId, setRunningActionId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState('');
 
   const fromDate = view === 'day' ? selectedDate : new Date(addDays(new Date(selectedDate + 'T00:00:00'), -new Date(selectedDate + 'T00:00:00').getDay())).toISOString().slice(0, 10);
   const toDateObj = view === 'day' ? new Date(selectedDate + 'T23:59:59') : addDays(new Date(fromDate + 'T00:00:00'), 6);
   const toDate = toDateObj.toISOString().slice(0, 10);
 
   const filter = { fromDate, toDate: toDate + 'T23:59:59Z', ...(staffFilter ? { staffId: staffFilter } : {}) };
-  const { appointments, loading, error, create, update, confirm, complete, cancel, noShow } = useAppointments(filter);
+  const { appointments, loading, error, create, update, reschedule, confirm, complete, cancel, noShow } = useAppointments(filter);
   const { professionals: staff } = useAppointmentProfessionals();
+  const canCreate = hasPermission('appointment.create');
+  const actionAccess: AppointmentActionAccess = {
+    update: hasPermission('appointment.update'),
+    reschedule: hasPermission('appointment.reschedule'),
+    confirm: hasPermission('appointment.confirm'),
+    complete: hasPermission('appointment.complete'),
+    cancel: hasPermission('appointment.cancel'),
+    noShow: hasPermission('appointment.no_show'),
+  };
 
   const grouped = useMemo(() => {
     const map: Record<string, Appointment[]> = {};
@@ -440,16 +491,33 @@ export default function AppointmentCalendarPage() {
 
   const days = view === 'day' ? [selectedDate] : Array.from({ length: 7 }, (_, i) => addDays(new Date(fromDate + 'T00:00:00'), i).toISOString().slice(0, 10));
 
-  const handleAction = (action: string, id: string) => {
+  const handleAction = async (action: string, id: string) => {
     switch (action) {
-      case 'confirm': confirm(id); break;
-      case 'complete': complete(id); break;
       case 'cancel': setCancelTarget(id); break;
       case 'noshow': setNoShowTarget(id); break;
       case 'edit': {
         const found = appointments.find(a => a.id === id);
         setEditAppointment(found);
         setShowForm(true);
+        break;
+      }
+      case 'confirm':
+      case 'complete': {
+        if (runningActionId) return;
+        setRunningActionId(id);
+        setActionError('');
+        try {
+          if (action === 'confirm') await confirm(id);
+          else await complete(id);
+        } catch {
+          setActionError(
+            action === 'confirm'
+              ? 'No se pudo confirmar la cita.'
+              : 'No se pudo completar la cita.',
+          );
+        } finally {
+          setRunningActionId(null);
+        }
         break;
       }
     }
@@ -463,6 +531,45 @@ export default function AppointmentCalendarPage() {
   const handleNoShowConfirm = () => {
     if (!noShowTarget) return;
     return noShow(noShowTarget);
+  };
+
+  const saveAppointment = async (data: AppointmentInput, id?: string) => {
+    if (!id) {
+      await create(data);
+      return;
+    }
+
+    const original = editAppointment;
+    if (!original || original.id !== id) {
+      throw new Error('Appointment being edited is no longer available');
+    }
+
+    const scheduleChanged =
+      new Date(data.startAt).getTime() !== new Date(original.startAt).getTime()
+      || new Date(data.endAt).getTime() !== new Date(original.endAt).getTime()
+      || data.durationMinutes !== original.durationMinutes;
+
+    if (scheduleChanged && actionAccess.reschedule) {
+      await reschedule(id, {
+        startAt: data.startAt,
+        endAt: data.endAt,
+        durationMinutes: data.durationMinutes,
+      });
+    }
+
+    const updateInput: AppointmentUpdateInput = {
+      treatmentId: data.treatmentId || null,
+      reason: data.reason?.trim() || null,
+      notes: data.notes?.trim() || null,
+    };
+    const detailsChanged =
+      updateInput.treatmentId !== (original.treatmentId || null)
+      || updateInput.reason !== (original.reason?.trim() || null)
+      || updateInput.notes !== (original.notes?.trim() || null);
+
+    if (detailsChanged && actionAccess.update) {
+      await update(id, updateInput);
+    }
   };
 
   if (loading && appointments.length === 0) {
@@ -487,7 +594,7 @@ export default function AppointmentCalendarPage() {
         <PageHeader
           title="Schedule"
           count={`${appointments.length} appointments`}
-          action={<Button onClick={() => { setEditAppointment(undefined); setShowForm(true); }}><CalendarCheck2 className="size-4" /> New Appointment</Button>}
+          action={canCreate ? <Button onClick={() => { setEditAppointment(undefined); setShowForm(true); }}><CalendarCheck2 data-icon="inline-start" /> New Appointment</Button> : undefined}
         />
 
         <div className="flex items-center gap-4 mb-4 flex-wrap">
@@ -517,12 +624,13 @@ export default function AppointmentCalendarPage() {
         </div>
 
         <div className={view === 'week' ? 'grid grid-cols-7 gap-2' : 'space-y-2'}>
+          {actionError && <ErrorAlert message={actionError} className={view === 'week' ? 'col-span-full' : undefined} />}
           {days.map(day => (
             <div key={day} className={view === 'week' ? '' : 'mb-4'}>
               <div className="text-sm font-semibold text-foreground mb-2">
                 {view === 'week' ? <><span className="block text-xs text-muted-foreground">{new Date(day + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'short' })}</span><span>{new Date(day + 'T00:00:00').getDate()}</span></> : formatDate(day + 'T00:00:00')}
               </div>
-              {(grouped[day] || []).map(a => <AppointmentCard key={a.id} a={a} onAction={handleAction} />)}
+              {(grouped[day] || []).map(a => <AppointmentCard key={a.id} a={a} onAction={handleAction} access={actionAccess} pending={runningActionId === a.id} />)}
               {(!grouped[day] || grouped[day].length === 0) && (
                 <div className="text-xs text-muted-foreground py-2 text-center">No appointments</div>
               )}
@@ -534,10 +642,12 @@ export default function AppointmentCalendarPage() {
         key={editAppointment?.id || 'new'}
         open={showForm}
         onClose={() => { setShowForm(false); setEditAppointment(undefined); }}
-        onSave={(data, id) => id ? update(id, data) : create(data)}
+        onSave={saveAppointment}
         staffId={staffFilter}
         appointment={editAppointment}
         staff={staff}
+        canUpdateDetails={!editAppointment || actionAccess.update}
+        canReschedule={!editAppointment || actionAccess.reschedule}
       />
       <ActionDialog
         open={!!cancelTarget}

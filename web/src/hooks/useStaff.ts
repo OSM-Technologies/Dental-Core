@@ -25,6 +25,12 @@ export const UPDATE_STAFF_MUTATION = gql`
   }
 `;
 
+export const DEACTIVATE_STAFF_MUTATION = gql`
+  mutation RemoveStaffMember($id: String!) {
+    removeStaffMember(id: $id)
+  }
+`;
+
 export interface StaffMember {
   id: string;
   userId: string;
@@ -58,6 +64,7 @@ export function useStaff(filter?: StaffFilter) {
 
   const [createMutation] = useMutation(CREATE_STAFF_MUTATION);
   const [updateMutation] = useMutation(UPDATE_STAFF_MUTATION);
+  const [deactivateMutation] = useMutation(DEACTIVATE_STAFF_MUTATION);
 
   const r = () => refetch();
 
@@ -71,6 +78,8 @@ export function useStaff(filter?: StaffFilter) {
       id: string,
       input: { role?: string; specialty?: string; status?: string },
     ) => updateMutation({ variables: { id, input } }).then(r),
+    deactivate: (id: string) =>
+      deactivateMutation({ variables: { id } }).then(r),
     refetch: r,
   };
 }

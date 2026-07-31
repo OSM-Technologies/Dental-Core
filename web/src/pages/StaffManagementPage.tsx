@@ -24,8 +24,23 @@ import { SearchInput } from '@/components/shared/SearchInput';
 import { ErrorAlert } from '@/components/shared/ErrorAlert';
 import { FilterTabs } from '@/components/shared/FilterTabs';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { hasPermission } from '@/lib/auth';
 
-function StaffCard({ member, onEdit, onDeactivate }: { member: StaffMember; onEdit: () => void; onDeactivate: () => void }) {
+function StaffCard({
+  member,
+  onEdit,
+  onDeactivate,
+  canUpdate,
+  canDeactivate,
+  pending,
+}: {
+  member: StaffMember;
+  onEdit: () => void;
+  onDeactivate: () => void;
+  canUpdate: boolean;
+  canDeactivate: boolean;
+  pending: boolean;
+}) {
   const statusVariant =
     member.status === 'ACTIVE' ? 'secondary' :
     member.status === 'ON_LEAVE' ? 'outline' :
@@ -52,10 +67,12 @@ function StaffCard({ member, onEdit, onDeactivate }: { member: StaffMember; onEd
           <Badge variant={statusVariant}>
             {member.status.replace('_', ' ')}
           </Badge>
-          <Button variant="secondary" size="xs" onClick={onEdit}>Edit</Button>
-          <Button variant="outline" size="xs" className="border-destructive/30 text-destructive hover:bg-destructive/10" onClick={onDeactivate}>
-            {member.status === 'ACTIVE' ? 'Deact' : 'Reactivate'}
-          </Button>
+          {canUpdate && <Button variant="secondary" size="xs" onClick={onEdit} disabled={pending}>Edit</Button>}
+          {canDeactivate && (
+            <Button variant="outline" size="xs" className="border-destructive/30 text-destructive hover:bg-destructive/10" onClick={onDeactivate} disabled={pending}>
+              {pending ? 'Procesando...' : member.status === 'ACTIVE' ? 'Deact' : 'Reactivate'}
+            </Button>
+          )}
         </div>
       </CardContent>
     </Card>
@@ -182,11 +199,16 @@ export default function StaffManagementPage() {
   const [editingMember, setEditingMember] = useState<StaffMember | undefined>();
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [deactivateTarget, setDeactivateTarget] = useState<StaffMember | null>(null);
+  const [reactivatingId, setReactivatingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState('');
 
-  const { staff, loading, error, create, update } = useStaff({
+  const { staff, loading, error, create, update, deactivate } = useStaff({
     status: statusFilter,
     search: search || undefined,
   });
+  const canCreate = hasPermission('staff.create');
+  const canUpdate = hasPermission('staff.update');
+  const canDeactivate = hasPermission('staff.deactivate');
 
   const handleAdd = (data: { userId?: string; role: string; specialty: string }) =>
     create({ userId: data.userId || '', role: data.role, specialty: data.specialty || undefined });
@@ -196,17 +218,27 @@ export default function StaffManagementPage() {
     return update(editingMember.id, { role: data.role, specialty: data.specialty || undefined });
   };
 
-  const handleDeactivateClick = (member: StaffMember) => {
+  const handleDeactivateClick = async (member: StaffMember) => {
     if (member.status === 'ACTIVE') {
       setDeactivateTarget(member);
-    } else {
-      update(member.id, { status: 'ACTIVE' });
+      return;
+    }
+    if (!canUpdate || reactivatingId) return;
+
+    setReactivatingId(member.id);
+    setActionError('');
+    try {
+      await update(member.id, { status: 'ACTIVE' });
+    } catch {
+      setActionError('No se pudo reactivar el miembro del personal.');
+    } finally {
+      setReactivatingId(null);
     }
   };
 
   const handleDeactivateConfirm = () => {
     if (!deactivateTarget) return;
-    return update(deactivateTarget.id, { status: 'INACTIVE' });
+    return deactivate(deactivateTarget.id);
   };
 
   const activeTab = !statusFilter ? 'ALL' : statusFilter;
@@ -218,7 +250,7 @@ export default function StaffManagementPage() {
         <PageHeader
           title="Staff Management"
           description="Manage your clinic team"
-          action={<Button onClick={() => setShowAddDialog(true)}><UserCog className="size-4" /> Add Member</Button>}
+          action={canCreate ? <Button onClick={() => setShowAddDialog(true)}><UserCog data-icon="inline-start" /> Add Member</Button> : undefined}
         />
 
         <div className="mb-4 flex flex-col gap-3 sm:flex-row">
@@ -232,6 +264,7 @@ export default function StaffManagementPage() {
 
         {loading && staff.length === 0 && <CardListSkeleton count={3} />}
         {error && <ErrorAlert message="Error loading staff" />}
+        {actionError && <ErrorAlert message={actionError} />}
 
         <div className="space-y-2">
           {!error && (
@@ -242,6 +275,9 @@ export default function StaffManagementPage() {
                   member={m}
                   onEdit={() => setEditingMember(m)}
                   onDeactivate={() => handleDeactivateClick(m)}
+                  canUpdate={canUpdate}
+                  canDeactivate={m.status === 'ACTIVE' ? canDeactivate : canUpdate}
+                  pending={reactivatingId === m.id}
                 />
               ))}
               {!loading && staff.length === 0 && <EmptyState message="No staff members found" />}
@@ -250,8 +286,8 @@ export default function StaffManagementPage() {
         </div>
       </div>
 
-      <AddEditDialog open={showAddDialog} onClose={() => setShowAddDialog(false)} onSave={handleAdd} />
-      <AddEditDialog open={!!editingMember} member={editingMember} onClose={() => setEditingMember(undefined)} onSave={handleUpdate} />
+      {canCreate && <AddEditDialog open={showAddDialog} onClose={() => setShowAddDialog(false)} onSave={handleAdd} />}
+      {canUpdate && <AddEditDialog open={!!editingMember} member={editingMember} onClose={() => setEditingMember(undefined)} onSave={handleUpdate} />}
       <ConfirmDialog
         open={!!deactivateTarget}
         title="Deactivate Staff Member"

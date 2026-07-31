@@ -9,6 +9,7 @@ import {
   useLaboratoryOrder,
   useLaboratoryOrderMutations,
   type LaboratoryOrderInput,
+  type LaboratoryOrderUpdateInput,
 } from '@/hooks/useLaboratoryOrders';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -18,6 +19,7 @@ import { FormField, FormMessage } from '@/components/ui/form-field';
 import { Textarea } from '@/components/ui/textarea';
 import { NativeSelect } from '@/components/ui/select';
 import { PatientCombobox } from '@/components/shared/PatientCombobox';
+import { isCalendarDateBefore, toLocalDateInputValue } from '@/lib/date';
 
 const PLANS_QUERY = gql`
   query PatientPlansForLab($patientId: String!) {
@@ -158,14 +160,13 @@ export default function LaboratoryOrderFormPage() {
     setSubmitError('');
   };
 
-  const buildInput = (): LaboratoryOrderInput => {
+  const buildMutableInput = (): LaboratoryOrderUpdateInput => {
     const toothNumbers = form.toothNumbers
       .split(',')
       .map((value) => Number(value.trim()))
       .filter((value) => !Number.isNaN(value));
 
     return {
-      patientId: form.patientId,
       staffId: form.staffId,
       laboratoryId: form.laboratoryId,
       treatmentId: form.treatmentId || undefined,
@@ -185,6 +186,11 @@ export default function LaboratoryOrderFormPage() {
     };
   };
 
+  const buildCreateInput = (): LaboratoryOrderInput => ({
+    patientId: form.patientId,
+    ...buildMutableInput(),
+  });
+
   const validate = () => {
     const nextErrors: Record<string, string> = {};
     if (!form.patientId) nextErrors.patientId = 'Selecciona paciente.';
@@ -193,6 +199,15 @@ export default function LaboratoryOrderFormPage() {
     if (!form.workType) nextErrors.workType = 'Selecciona tipo de trabajo.';
     if (!form.toothNumbers.trim()) nextErrors.toothNumbers = 'Indica piezas dentales.';
     if (!form.description.trim()) nextErrors.description = 'La descripción es obligatoria.';
+    const deliveryDateUnchanged = isEdit
+      && form.expectedDeliveryAt === loadedOrderForm?.expectedDeliveryAt;
+    if (
+      form.expectedDeliveryAt
+      && !deliveryDateUnchanged
+      && isCalendarDateBefore(form.expectedDeliveryAt, toLocalDateInputValue())
+    ) {
+      nextErrors.expectedDeliveryAt = 'La entrega estimada no puede ser anterior a hoy.';
+    }
     return nextErrors;
   };
 
@@ -207,12 +222,11 @@ export default function LaboratoryOrderFormPage() {
     setSubmitError('');
     setSaving(true);
     try {
-      const input = buildInput();
       if (isEdit && orderId) {
-        await updateOrder(orderId, input);
+        await updateOrder(orderId, buildMutableInput());
         navigate(`/lab/${orderId}`);
       } else {
-        const result = await createOrder(input);
+        const result = await createOrder(buildCreateInput());
         const id = result.data?.createLaboratoryOrder?.id;
         navigate(id ? `/lab/${id}` : '/lab');
       }
@@ -238,7 +252,7 @@ export default function LaboratoryOrderFormPage() {
       <Card>
         <CardContent className="p-4">
           {submitError && <FormMessage role="alert" className="mb-3">{submitError}</FormMessage>}
-          <form onSubmit={handleSubmit} className="space-y-4" aria-busy={saving}>
+          <form onSubmit={handleSubmit} noValidate className="space-y-4" aria-busy={saving}>
             <div className="grid md:grid-cols-2 gap-3">
               <FormField data-invalid={!!errors.patientId}>
                 <Label htmlFor="lab-order-patient">Paciente *</Label>
@@ -247,7 +261,7 @@ export default function LaboratoryOrderFormPage() {
                   value={form.patientId}
                   selectedLabel={order?.patientName}
                   onValueChange={(patientId) => set('patientId', patientId)}
-                  disabled={saving}
+                  disabled={saving || isEdit}
                   ariaInvalid={!!errors.patientId}
                   ariaDescribedby={errors.patientId ? 'lab-order-patient-error' : undefined}
                 />
@@ -334,9 +348,10 @@ export default function LaboratoryOrderFormPage() {
                 />
                 {errors.toothNumbers && <FormMessage id="lab-order-teeth-error">{errors.toothNumbers}</FormMessage>}
               </FormField>
-              <FormField>
+              <FormField data-invalid={!!errors.expectedDeliveryAt}>
                 <Label htmlFor="lab-order-delivery">Entrega estimada</Label>
-                <Input id="lab-order-delivery" type="date" value={form.expectedDeliveryAt} onChange={(e) => set('expectedDeliveryAt', e.target.value)} disabled={saving} />
+                <Input id="lab-order-delivery" type="date" min={toLocalDateInputValue()} value={form.expectedDeliveryAt} onChange={(e) => set('expectedDeliveryAt', e.target.value)} disabled={saving} aria-invalid={!!errors.expectedDeliveryAt} aria-describedby={errors.expectedDeliveryAt ? 'lab-order-delivery-error' : undefined} />
+                {errors.expectedDeliveryAt && <FormMessage id="lab-order-delivery-error">{errors.expectedDeliveryAt}</FormMessage>}
               </FormField>
             </div>
 

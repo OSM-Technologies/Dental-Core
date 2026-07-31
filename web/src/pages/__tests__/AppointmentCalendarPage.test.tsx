@@ -1,11 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { clearTestSession, seedTestSession } from '@/test-utils/auth';
 
 const mocks = vi.hoisted(() => ({
   appointments: [] as Array<Record<string, unknown>>,
   createAppointment: vi.fn().mockResolvedValue(undefined),
   updateAppointment: vi.fn().mockResolvedValue(undefined),
+  rescheduleAppointment: vi.fn().mockResolvedValue(undefined),
   confirmAppointment: vi.fn().mockResolvedValue(undefined),
   completeAppointment: vi.fn().mockResolvedValue(undefined),
   cancelAppointment: vi.fn().mockResolvedValue(undefined),
@@ -19,6 +21,7 @@ vi.mock('@/hooks/useAppointments', () => ({
     error: null,
     create: mocks.createAppointment,
     update: mocks.updateAppointment,
+    reschedule: mocks.rescheduleAppointment,
     confirm: mocks.confirmAppointment,
     complete: mocks.completeAppointment,
     cancel: mocks.cancelAppointment,
@@ -77,8 +80,23 @@ async function selectPatient(user: ReturnType<typeof userEvent.setup>, name: Reg
 describe('AppointmentCalendarPage appointment form', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    clearTestSession();
+    seedTestSession({
+      permissions: [
+        'appointment.read',
+        'appointment.create',
+        'appointment.update',
+        'appointment.reschedule',
+        'appointment.confirm',
+        'appointment.complete',
+        'appointment.cancel',
+        'appointment.no_show',
+      ],
+    });
     mocks.appointments = [];
     mocks.createAppointment.mockResolvedValue(undefined);
+    mocks.updateAppointment.mockResolvedValue(undefined);
+    mocks.rescheduleAppointment.mockResolvedValue(undefined);
     mocks.cancelAppointment.mockResolvedValue(undefined);
     mocks.noShowAppointment.mockResolvedValue(undefined);
   });
@@ -184,6 +202,80 @@ describe('AppointmentCalendarPage appointment form', () => {
     expect(screen.getByRole('dialog')).toBeVisible();
   });
 
+  it('uses schema-safe update and reschedule payloads when editing', async () => {
+    const user = userEvent.setup();
+    const start = new Date(Date.now() + 60 * 60 * 1000);
+    const end = new Date(start.getTime() + 30 * 60_000);
+    mocks.appointments = [{
+      id: 'appointment-1',
+      patientId: 'patient-1',
+      patientName: 'Ana Pérez',
+      staffId: 'staff-1',
+      staffName: 'Dra. Sofía Ruiz',
+      startAt: start.toISOString(),
+      endAt: end.toISOString(),
+      durationMinutes: 30,
+      status: 'SCHEDULED',
+      reason: 'Valoración',
+      notes: 'Primera visita',
+    }];
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByLabelText(/patient/i)).toBeDisabled();
+    expect(screen.getByLabelText(/professional|dentist/i)).toBeDisabled();
+
+    await user.clear(screen.getByLabelText('Reason'));
+    await user.type(screen.getByLabelText('Reason'), 'Seguimiento');
+    await user.click(screen.getByRole('button', { name: '45' }));
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    expect(mocks.rescheduleAppointment).toHaveBeenCalledWith('appointment-1', {
+      startAt: expect.any(String),
+      endAt: expect.any(String),
+      durationMinutes: 45,
+    });
+    expect(mocks.updateAppointment).toHaveBeenCalledWith(
+      'appointment-1',
+      expect.objectContaining({
+        reason: 'Seguimiento',
+        notes: 'Primera visita',
+      }),
+    );
+    const updateInput = mocks.updateAppointment.mock.calls[0][1];
+    expect(updateInput).not.toHaveProperty('patientId');
+    expect(updateInput).not.toHaveProperty('staffId');
+    expect(updateInput).not.toHaveProperty('startAt');
+    expect(updateInput).not.toHaveProperty('endAt');
+    expect(updateInput).not.toHaveProperty('durationMinutes');
+  });
+
+  it('prevents rescheduling an appointment to a previous calendar day', async () => {
+    const user = userEvent.setup();
+    const start = new Date();
+    const end = new Date(start.getTime() + 30 * 60_000);
+    mocks.appointments = [{
+      id: 'appointment-1',
+      patientId: 'patient-1',
+      patientName: 'Ana Pérez',
+      staffId: 'staff-1',
+      staffName: 'Dra. Sofía Ruiz',
+      startAt: start.toISOString(),
+      endAt: end.toISOString(),
+      durationMinutes: 30,
+      status: 'SCHEDULED',
+    }];
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.click(screen.getByRole('button', { name: /choose start date/i }));
+    await user.click(screen.getByRole('button', { name: /mes anterior/i }));
+
+    const dayButtons = within(screen.getByRole('grid')).getAllByRole('button');
+    expect(dayButtons).not.toHaveLength(0);
+    expect(dayButtons.every((button) => (button as HTMLButtonElement).disabled)).toBe(true);
+  });
+
   it('keeps cancellation open when the mutation fails', async () => {
     const user = userEvent.setup();
     mocks.appointments = [{
@@ -250,5 +342,28 @@ describe('AppointmentCalendarPage appointment form', () => {
     const popover = document.querySelector('[data-slot="popover-content"]');
     expect(popover).toHaveClass('max-w-[calc(100vw-1rem)]');
     expect(popover).toHaveClass('overflow-auto');
+  });
+
+  it('hides appointment actions from a read-only user', () => {
+    clearTestSession();
+    seedTestSession({ permissions: ['appointment.read'] });
+    mocks.appointments = [{
+      id: 'appointment-1',
+      patientId: 'patient-1',
+      patientName: 'Ana Pérez',
+      staffId: 'staff-1',
+      staffName: 'Dra. Sofía Ruiz',
+      startAt: new Date().toISOString(),
+      endAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+      durationMinutes: 30,
+      status: 'SCHEDULED',
+    }];
+
+    renderPage();
+
+    expect(screen.queryByRole('button', { name: /new appointment/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
   });
 });

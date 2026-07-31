@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { MockedProvider } from '@apollo/client/testing/react';
 import { MemoryRouter } from 'react-router-dom';
 import { gql } from '@apollo/client';
+import { clearTestSession, seedTestSession } from '@/test-utils/auth';
 
 const STAFF_QUERY = gql`
   query Staff($status: String, $role: String, $search: String) {
@@ -70,11 +71,18 @@ const errorMock = {
 
 describe('StaffManagementPage', () => {
   beforeEach(() => {
-    localStorage.setItem('accessToken', 'test-token');
+    seedTestSession({
+      permissions: [
+        'staff.read',
+        'staff.create',
+        'staff.update',
+        'staff.deactivate',
+      ],
+    });
   });
 
   afterEach(() => {
-    localStorage.clear();
+    clearTestSession();
   });
 
   it('shows loading state', () => {

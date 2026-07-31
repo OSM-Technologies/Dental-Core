@@ -52,4 +52,24 @@ describe('Calendar accessibility', () => {
     expect(monthSelect).toHaveValue('6');
     expect(within(monthSelect).getByRole('option', { name: 'Julio', selected: true })).toBeDefined();
   });
+
+  it('keeps the native month control above its visual label', () => {
+    render(<Calendar month={new Date(2026, 6, 1)} locale="es-MX" />);
+
+    const monthSelect = screen.getByRole('combobox', { name: /mes/i });
+    expect(monthSelect).toHaveClass('z-20');
+    expect(monthSelect.nextElementSibling).toHaveClass('pointer-events-none');
+  });
+
+  it('disables future days when configured', () => {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    render(<Calendar month={tomorrow} disableFuture locale="en-US" />);
+
+    const futureDay = within(screen.getByRole('grid'))
+      .getAllByRole('button')
+      .find((button) => button.textContent === String(tomorrow.getDate()));
+
+    expect(futureDay).toBeDisabled();
+  });
 });

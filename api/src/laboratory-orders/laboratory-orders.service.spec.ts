@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../infrastructure/database/prisma/prisma.service';
 import { LaboratoryOrdersService } from './laboratory-orders.service';
@@ -231,6 +235,42 @@ describe('LaboratoryOrdersService', () => {
       );
     });
 
+    it('rejects an estimated delivery date in the past', async () => {
+      const yesterday = new Date();
+      yesterday.setDate(yesterday.getDate() - 1);
+      const deliveryDate = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}T00:00:00.000Z`;
+
+      await expect(
+        service.createLaboratoryOrder(
+          {
+            patientId: 'p1',
+            staffId: 's1',
+            laboratoryId: 'lab1',
+            workType: 'CROWN',
+            toothNumbers: [11],
+            description: 'Corona zirconia',
+            expectedDeliveryAt: deliveryDate,
+          },
+          'u1',
+        ),
+      ).rejects.toThrow('Expected delivery date cannot be in the past');
+    });
+
+    it('preserves an unchanged overdue delivery date during an update', async () => {
+      const overdueDate = new Date('2020-01-01T00:00:00.000Z');
+      const overdueOrder = { ...baseOrder, expectedDeliveryAt: overdueDate };
+      mockPrisma.laboratoryOrder.findUnique.mockResolvedValue(overdueOrder);
+      mockPrisma.laboratoryOrder.update.mockResolvedValue(overdueOrder);
+
+      await expect(
+        service.updateLaboratoryOrder(
+          'lo1',
+          { expectedDeliveryAt: '2020-01-01T00:00:00.000Z' },
+          'u1',
+        ),
+      ).resolves.toEqual(expect.objectContaining({ id: 'lo1' }));
+    });
+
     it('rejects nonexistent patient', async () => {
       mockPrisma.patient.findUnique.mockResolvedValue(null);
 
@@ -331,6 +371,43 @@ describe('LaboratoryOrdersService', () => {
           'u1',
         ),
       ).rejects.toThrow(BadRequestException);
+    });
+
+    it('rejects a second active order for the same treatment plan item', async () => {
+      mockPrisma.treatmentPlan.findUnique.mockResolvedValue({
+        id: 'tp1',
+        patientId: 'p1',
+        archivedAt: null,
+      });
+      mockPrisma.treatmentPlanItem.findUnique.mockResolvedValue({
+        id: 'tpi1',
+        treatmentPlanId: 'tp1',
+        archivedAt: null,
+      });
+      mockPrisma.laboratoryOrder.findFirst.mockResolvedValue({
+        id: 'existing-order',
+        treatmentPlanItemId: 'tpi1',
+        status: 'DRAFT',
+        archivedAt: null,
+      });
+
+      await expect(
+        service.createLaboratoryOrder(
+          {
+            patientId: 'p1',
+            staffId: 's1',
+            laboratoryId: 'lab1',
+            treatmentPlanId: 'tp1',
+            treatmentPlanItemId: 'tpi1',
+            workType: 'CROWN',
+            toothNumbers: [11],
+            description: 'Duplicated work',
+          },
+          'u1',
+        ),
+      ).rejects.toThrow(ConflictException);
+
+      expect(mockPrisma.laboratoryOrder.create).not.toHaveBeenCalled();
     });
 
     it('rejects invalid tooth numbers', async () => {

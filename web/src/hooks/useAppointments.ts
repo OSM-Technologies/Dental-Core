@@ -16,6 +16,18 @@ export interface AppointmentInput {
   reason?: string; notes?: string;
 }
 
+export interface AppointmentUpdateInput {
+  treatmentId?: string | null;
+  reason?: string | null;
+  notes?: string | null;
+}
+
+export interface AppointmentRescheduleInput {
+  startAt: string;
+  endAt: string;
+  durationMinutes: number;
+}
+
 export interface AppointmentProfessional {
   id: string;
   name: string;
@@ -88,8 +100,8 @@ export function useAppointments(filter?: AppointmentFilter) {
     appointments: data?.appointments ?? [],
     loading, error: error?.message || null,
     create: (i: AppointmentInput) => createM({ variables: { input: i } }).then(ref),
-    update: (id: string, i: Partial<AppointmentInput>) => updateM({ variables: { id, input: i } }).then(ref),
-    reschedule: (id: string, i: { startAt: string; endAt: string }) => rescheduleM({ variables: { id, input: i } }).then(ref),
+    update: (id: string, i: AppointmentUpdateInput) => updateM({ variables: { id, input: i } }).then(ref),
+    reschedule: (id: string, i: AppointmentRescheduleInput) => rescheduleM({ variables: { id, input: i } }).then(ref),
     confirm: (id: string) => confirmM({ variables: { id } }).then(ref),
     complete: (id: string) => completeM({ variables: { id } }).then(ref),
     cancel: (id: string, reason?: string) => cancelM({ variables: { id, input: reason ? { cancellationReason: reason } : undefined } }).then(ref),

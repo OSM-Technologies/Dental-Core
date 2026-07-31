@@ -9,8 +9,21 @@ const mockPrisma: any = {
   $transaction: jest.fn((fn: any) => fn(mockPrisma)),
   inventoryCategory: { findUnique: jest.fn(), findMany: jest.fn(), create: jest.fn(), update: jest.fn() },
   inventoryItem: { findUnique: jest.fn(), findMany: jest.fn(), findFirst: jest.fn(), create: jest.fn(), count: jest.fn(), update: jest.fn() },
-  inventoryMovement: { findUnique: jest.fn(), findMany: jest.fn(), create: jest.fn(), count: jest.fn(), update: jest.fn() },
-  inventoryBatch: { findMany: jest.fn(), create: jest.fn(), count: jest.fn(), findUnique: jest.fn() },
+  inventoryMovement: {
+    findUnique: jest.fn(),
+    findMany: jest.fn(),
+    create: jest.fn(),
+    count: jest.fn(),
+    update: jest.fn(),
+    updateMany: jest.fn(),
+  },
+  inventoryBatch: {
+    findMany: jest.fn(),
+    create: jest.fn(),
+    count: jest.fn(),
+    findUnique: jest.fn(),
+    update: jest.fn(),
+  },
   inventoryLocation: { findMany: jest.fn(), create: jest.fn() },
 };
 
@@ -118,6 +131,46 @@ describe('InventoryService', () => {
       expect(r.resultingStock).toBe(40);
     });
 
+    it('retries a concurrent write conflict before registering consumption', async () => {
+      mockPrisma.$transaction.mockRejectedValueOnce({ code: 'P2034' });
+      mockPrisma.inventoryMovement.create.mockResolvedValue({
+        id: 'm1',
+        movementType: 'CONSUMPTION',
+        quantity: 10,
+        resultingStock: 40,
+      });
+
+      const result = await service.registerConsumption(
+        { inventoryItemId: 'i1', quantity: 10 },
+        'u1',
+      );
+
+      expect(result.resultingStock).toBe(40);
+      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(2);
+      expect(mockPrisma.$transaction).toHaveBeenNthCalledWith(
+        1,
+        expect.any(Function),
+        { isolationLevel: 'Serializable' },
+      );
+    });
+
+    it('returns a conflict after repeated concurrent write conflicts', async () => {
+      mockPrisma.$transaction
+        .mockRejectedValueOnce({ code: 'P2034' })
+        .mockRejectedValueOnce({ code: 'P2034' })
+        .mockRejectedValueOnce({ code: 'P2034' });
+
+      await expect(
+        service.registerConsumption(
+          { inventoryItemId: 'i1', quantity: 10 },
+          'u1',
+        ),
+      ).rejects.toThrow(ConflictException);
+
+      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(3);
+      expect(mockPrisma.inventoryMovement.create).not.toHaveBeenCalled();
+    });
+
     it('throws when consumption exceeds stock', async () => {
       mockPrisma.inventoryItem.update.mockResolvedValue({ ...mockItem, currentStock: 0 });
       await expect(
@@ -172,7 +225,7 @@ describe('InventoryService', () => {
   });
 
   describe('movement reversal', () => {
-    it('reverses a movement (stock back to previous level)', async () => {
+    it('reverses an inbound movement by subtracting its quantity', async () => {
       mockPrisma.inventoryMovement.findUnique.mockResolvedValue({
         id: 'm1',
         inventoryItemId: 'i1',
@@ -182,12 +235,152 @@ describe('InventoryService', () => {
         resultingStock: 60,
         reversedAt: null,
       });
-      mockPrisma.inventoryItem.findUnique.mockResolvedValue(mockItem);
-      const reversed = { id: 'm1', reversedAt: new Date(), reversedBy: 'u1' };
-      mockPrisma.inventoryMovement.update.mockResolvedValue(reversed);
-      mockPrisma.inventoryItem.update.mockResolvedValue({ ...mockItem, currentStock: 50 });
-      const r = await service.reverseMovement({ movementId: 'm1', reason: 'Mistake' }, 'u1');
-      expect(r).toBeDefined();
+      mockPrisma.inventoryItem.findUnique.mockResolvedValue({
+        ...mockItem,
+        currentStock: 60,
+      });
+      mockPrisma.inventoryMovement.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.inventoryMovement.create.mockResolvedValue({
+        id: 'm2',
+        movementType: 'ADJUSTMENT_OUT',
+        previousStock: 60,
+        resultingStock: 50,
+      });
+      mockPrisma.inventoryMovement.update.mockResolvedValue({
+        id: 'm1',
+        reversedAt: new Date(),
+      });
+
+      await service.reverseMovement(
+        { movementId: 'm1', reason: 'Mistake' },
+        'u1',
+      );
+
+      expect(mockPrisma.inventoryItem.update).toHaveBeenCalledWith({
+        where: { id: 'i1' },
+        data: { currentStock: 50 },
+      });
+      expect(mockPrisma.inventoryMovement.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          movementType: 'ADJUSTMENT_OUT',
+          previousStock: 60,
+          resultingStock: 50,
+          quantity: 10,
+        }),
+      });
+    });
+
+    it('reverses an outbound movement by returning its quantity', async () => {
+      mockPrisma.inventoryMovement.findUnique.mockResolvedValue({
+        id: 'm1',
+        inventoryItemId: 'i1',
+        movementType: 'CONSUMPTION',
+        quantity: 10,
+        previousStock: 50,
+        resultingStock: 40,
+        reversedAt: null,
+      });
+      mockPrisma.inventoryItem.findUnique.mockResolvedValue({
+        ...mockItem,
+        currentStock: 40,
+      });
+      mockPrisma.inventoryMovement.updateMany.mockResolvedValue({ count: 1 });
+
+      await service.reverseMovement(
+        { movementId: 'm1', reason: 'Mistake' },
+        'u1',
+      );
+
+      expect(mockPrisma.inventoryItem.update).toHaveBeenCalledWith({
+        where: { id: 'i1' },
+        data: { currentStock: 50 },
+      });
+      expect(mockPrisma.inventoryMovement.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          movementType: 'RETURN',
+          previousStock: 40,
+          resultingStock: 50,
+          quantity: 10,
+        }),
+      });
+    });
+
+    it('restores the batch quantity when reversing an outbound movement', async () => {
+      mockPrisma.inventoryMovement.findUnique.mockResolvedValue({
+        id: 'm1',
+        inventoryItemId: 'i1',
+        batchId: 'b1',
+        movementType: 'CONSUMPTION',
+        quantity: 10,
+        previousStock: 50,
+        resultingStock: 40,
+        reversedAt: null,
+      });
+      mockPrisma.inventoryItem.findUnique.mockResolvedValue({
+        ...mockItem,
+        currentStock: 40,
+      });
+      mockPrisma.inventoryMovement.updateMany.mockResolvedValue({ count: 1 });
+
+      await service.reverseMovement(
+        { movementId: 'm1', reason: 'Mistake' },
+        'u1',
+      );
+
+      expect(mockPrisma.inventoryBatch.update).toHaveBeenCalledWith({
+        where: { id: 'b1' },
+        data: { currentQuantity: { increment: 10 } },
+      });
+    });
+
+    it('rejects an inbound reversal that would make stock negative', async () => {
+      mockPrisma.inventoryMovement.findUnique.mockResolvedValue({
+        id: 'm1',
+        inventoryItemId: 'i1',
+        movementType: 'STOCK_IN',
+        quantity: 10,
+        reversedAt: null,
+      });
+      mockPrisma.inventoryItem.findUnique.mockResolvedValue({
+        ...mockItem,
+        currentStock: 5,
+      });
+      mockPrisma.inventoryMovement.updateMany.mockResolvedValue({ count: 1 });
+
+      await expect(
+        service.reverseMovement(
+          { movementId: 'm1', reason: 'Mistake' },
+          'u1',
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(mockPrisma.inventoryItem.update).not.toHaveBeenCalled();
+      expect(mockPrisma.inventoryMovement.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects a reversal when another transaction already claimed it', async () => {
+      mockPrisma.inventoryMovement.findUnique.mockResolvedValue({
+        id: 'm1',
+        inventoryItemId: 'i1',
+        movementType: 'CONSUMPTION',
+        quantity: 10,
+        reversedAt: null,
+      });
+      mockPrisma.inventoryItem.findUnique.mockResolvedValue({
+        ...mockItem,
+        currentStock: 40,
+      });
+      mockPrisma.inventoryMovement.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        service.reverseMovement(
+          { movementId: 'm1', reason: 'Duplicate' },
+          'u1',
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(mockPrisma.inventoryItem.update).not.toHaveBeenCalled();
+      expect(mockPrisma.inventoryMovement.create).not.toHaveBeenCalled();
     });
 
     it('throws when reversing an already reversed movement', async () => {

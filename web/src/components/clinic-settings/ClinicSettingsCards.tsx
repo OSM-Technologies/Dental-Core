@@ -19,12 +19,13 @@ interface Props {
   editing: boolean;
   onChange: (field: string, value: string) => void;
   onSave: () => void;
+  onCancel: () => void;
   loading?: boolean;
 }
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-export function AdminProfileCard({ name, address, city, state, zipCode, phone, email, website, editing, onChange, onSave, loading }: Props) {
+export function AdminProfileCard({ name, address, city, state, zipCode, phone, email, website, editing, onChange, onSave, onCancel, loading }: Props) {
   return (
     <Card>
       <CardHeader>
@@ -45,37 +46,44 @@ export function AdminProfileCard({ name, address, city, state, zipCode, phone, e
           <>
             <FormField>
               <Label htmlFor="clinic-name">Clinic Name</Label>
-              <Input id="clinic-name" value={name} onChange={(e) => onChange('name', e.target.value)} />
+              <Input id="clinic-name" value={name} onChange={(e) => onChange('name', e.target.value)} disabled={loading} />
             </FormField>
             <div className="grid gap-3 md:grid-cols-2">
               <FormField>
                 <Label htmlFor="clinic-address">Address</Label>
-                <Input id="clinic-address" value={address || ''} onChange={(e) => onChange('address', e.target.value)} />
+                <Input id="clinic-address" value={address || ''} onChange={(e) => onChange('address', e.target.value)} disabled={loading} />
               </FormField>
               <FormField>
                 <Label htmlFor="clinic-city">City</Label>
-                <Input id="clinic-city" value={city || ''} onChange={(e) => onChange('city', e.target.value)} />
+                <Input id="clinic-city" value={city || ''} onChange={(e) => onChange('city', e.target.value)} disabled={loading} />
               </FormField>
             </div>
             <div className="grid gap-3 md:grid-cols-2">
               <FormField>
                 <Label htmlFor="clinic-state">State</Label>
-                <Input id="clinic-state" value={state || ''} onChange={(e) => onChange('state', e.target.value)} />
+                <Input id="clinic-state" value={state || ''} onChange={(e) => onChange('state', e.target.value)} disabled={loading} />
               </FormField>
               <FormField>
                 <Label htmlFor="clinic-zip">ZIP</Label>
-                <Input id="clinic-zip" value={zipCode || ''} onChange={(e) => onChange('zipCode', e.target.value)} />
+                <Input id="clinic-zip" value={zipCode || ''} onChange={(e) => onChange('zipCode', e.target.value)} disabled={loading} />
               </FormField>
             </div>
             <FormField>
               <Label htmlFor="clinic-phone">Phone</Label>
-              <Input id="clinic-phone" value={phone || ''} onChange={(e) => onChange('phone', e.target.value)} />
+              <Input id="clinic-phone" value={phone || ''} onChange={(e) => onChange('phone', e.target.value)} disabled={loading} />
             </FormField>
             <FormField>
               <Label htmlFor="clinic-email">Email</Label>
-              <Input id="clinic-email" type="email" value={email || ''} onChange={(e) => onChange('email', e.target.value)} />
+              <Input id="clinic-email" type="email" value={email || ''} onChange={(e) => onChange('email', e.target.value)} disabled={loading} />
             </FormField>
-            <Button onClick={onSave} loading={loading} className="w-full">Save Changes</Button>
+            <FormField>
+              <Label htmlFor="clinic-website">Website</Label>
+              <Input id="clinic-website" type="url" value={website || ''} onChange={(e) => onChange('website', e.target.value)} disabled={loading} />
+            </FormField>
+            <div className="grid grid-cols-2 gap-2">
+              <Button type="button" variant="outline" onClick={onCancel} disabled={loading} aria-label="Cancel Profile Editing">Cancel</Button>
+              <Button type="button" onClick={onSave} loading={loading}>Save Changes</Button>
+            </div>
           </>
         ) : (
           <div className="space-y-2 text-sm">
@@ -158,11 +166,13 @@ export function StaffManagementCard({ staff }: {
   );
 }
 
-export function AppPreferencesCard({ smsEnabled, autoSyncEnabled, theme, onToggle }: {
+export function AppPreferencesCard({ smsEnabled, autoSyncEnabled, theme, onToggle, editable, loading }: {
   smsEnabled: boolean;
   autoSyncEnabled: boolean;
   theme: string;
   onToggle: (key: string, value: boolean | string) => void;
+  editable: boolean;
+  loading?: boolean;
 }) {
   return (
     <Card>
@@ -175,7 +185,7 @@ export function AppPreferencesCard({ smsEnabled, autoSyncEnabled, theme, onToggl
             <Label htmlFor="clinic-sms-enabled">SMS Notifications</Label>
             <div className="text-xs text-muted-foreground">Send automatic appointment reminders to patients.</div>
           </div>
-          <Switch id="clinic-sms-enabled" checked={smsEnabled} onCheckedChange={(v) => onToggle('smsEnabled', v)} />
+          <Switch id="clinic-sms-enabled" checked={smsEnabled} onCheckedChange={(v) => onToggle('smsEnabled', v)} disabled={!editable || loading} />
         </div>
 
         <div className="flex items-center justify-between">
@@ -183,15 +193,15 @@ export function AppPreferencesCard({ smsEnabled, autoSyncEnabled, theme, onToggl
             <Label htmlFor="clinic-auto-sync">Automated Sync</Label>
             <div className="text-xs text-muted-foreground">Keep local patient charts in sync with the cloud.</div>
           </div>
-          <Switch id="clinic-auto-sync" checked={autoSyncEnabled} onCheckedChange={(v) => onToggle('autoSyncEnabled', v)} />
+          <Switch id="clinic-auto-sync" checked={autoSyncEnabled} onCheckedChange={(v) => onToggle('autoSyncEnabled', v)} disabled={!editable || loading} />
         </div>
 
         <FormField>
           <p id="clinic-theme-label" className="text-sm font-medium">Display Theme</p>
           <Tabs value={theme} onValueChange={(v) => onToggle('theme', v)}>
             <TabsList className="w-full" aria-labelledby="clinic-theme-label">
-              <TabsTrigger value="light" className="flex-1">Light</TabsTrigger>
-              <TabsTrigger value="dark" className="flex-1">Dark</TabsTrigger>
+              <TabsTrigger value="light" className="flex-1" disabled={!editable || loading}>Light</TabsTrigger>
+              <TabsTrigger value="dark" className="flex-1" disabled={!editable || loading}>Dark</TabsTrigger>
             </TabsList>
           </Tabs>
         </FormField>

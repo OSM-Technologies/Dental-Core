@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { loginByRole } from './helpers/auth';
+import { seedRoleSession } from './helpers/auth';
 
 const VIEWPORT_WIDTHS = [320, 375, 390, 414, 768, 1024, 1440] as const;
 const TOP_LEVEL_ROUTES = [
@@ -78,7 +78,7 @@ test.describe('Responsive application shell and core workflows', () => {
   for (const width of VIEWPORT_WIDTHS) {
     test(`${width}px keeps core workflows inside the viewport`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
-      await loginByRole(page, 'admin');
+      await seedRoleSession(page, 'admin');
 
       for (const route of TOP_LEVEL_ROUTES) {
         await expectMainContentFits(page, route);

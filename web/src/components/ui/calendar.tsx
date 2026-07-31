@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
-import { DayPicker, getDefaultClassNames } from "react-day-picker"
+import { DayPicker, getDefaultClassNames, type Matcher } from "react-day-picker"
 import { enUS, es } from "react-day-picker/locale"
 
 import { buttonVariants } from "@/components/ui/button"
@@ -24,6 +24,7 @@ type CalendarProps = Omit<
   onMonthChange?: (month: Date) => void
   onSelect?: (date: Date) => void
   disablePast?: boolean
+  disableFuture?: boolean
   locale?: string
   yearRange?: number
 }
@@ -43,6 +44,7 @@ function Calendar({
   onMonthChange,
   onSelect,
   disablePast = false,
+  disableFuture = false,
   locale = "es-MX",
   yearRange = 150,
   ...props
@@ -52,6 +54,10 @@ function Calendar({
   const yearsBack = Math.floor(yearRange * (2 / 3))
   const yearsForward = yearRange - yearsBack
   const calendarLocale = locale.toLowerCase().startsWith("es") ? es : enUS
+  const disabledDays: Matcher[] = [
+    ...(disablePast ? [{ before: today }] : []),
+    ...(disableFuture ? [{ after: today }] : []),
+  ]
 
   return (
     <DayPicker
@@ -63,7 +69,7 @@ function Calendar({
       onSelect={(date) => {
         if (date) onSelect?.(startOfDay(date))
       }}
-      disabled={disablePast ? { before: today } : undefined}
+      disabled={disabledDays.length > 0 ? disabledDays : undefined}
       captionLayout="dropdown"
       navLayout="after"
       startMonth={new Date(today.getFullYear() - yearsBack, 0, 1)}
@@ -111,11 +117,11 @@ function Calendar({
           defaultClassNames.dropdown_root
         ),
         dropdown: cn(
-          "absolute inset-0 cursor-pointer bg-popover opacity-0",
+          "absolute inset-0 z-20 cursor-pointer bg-popover opacity-0",
           defaultClassNames.dropdown
         ),
         caption_label: cn(
-          "flex items-center gap-1 text-xs font-semibold select-none [&>svg]:size-3.5 [&>svg]:text-muted-foreground",
+          "pointer-events-none relative z-10 flex items-center gap-1 text-xs font-semibold select-none [&>svg]:size-3.5 [&>svg]:text-muted-foreground",
           defaultClassNames.caption_label
         ),
         month_grid: cn("w-full border-collapse", defaultClassNames.month_grid),

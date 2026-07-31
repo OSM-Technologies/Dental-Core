@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import {
   clearTestSession,
@@ -119,6 +120,29 @@ describe('DashboardPage behavior', () => {
     expect(screen.getByText('Cancelled')).toBeDefined();
     expect(screen.getByText('Est. Revenue')).toBeDefined();
     expect(screen.getByText('Conf. Revenue')).toBeDefined();
+  });
+
+  it('does not apply an inverted custom date range', async () => {
+    const refetch = vi.fn();
+    useDashboardMock.mockReturnValue({
+      dashboard: defaultDashboard,
+      loading: false,
+      error: null,
+      refetch,
+    });
+    renderPage();
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('tab', { name: 'Custom' }));
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const tomorrowValue = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: tomorrowValue } });
+    expect(screen.getByLabelText('Start date')).toHaveValue(tomorrowValue);
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Start date must be before or equal to end date.');
+    expect(refetch).not.toHaveBeenCalled();
   });
 
   it('renders loading skeleton', () => {

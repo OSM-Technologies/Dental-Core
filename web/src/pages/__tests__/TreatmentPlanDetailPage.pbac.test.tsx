@@ -19,6 +19,19 @@ const actions = {
 };
 
 const useTreatmentPlanMock = vi.fn();
+const ALL_PLAN_PERMISSIONS = [
+  'treatment_plan.read',
+  'treatment_plan.financial.read',
+  'treatment_plan.approve',
+  'treatment_plan.start',
+  'treatment_plan.complete',
+  'treatment_plan.cancel',
+  'treatment_plan_item.create',
+  'treatment_plan_item.archive',
+  'treatment_plan_session.create',
+  'treatment_plan_session.complete',
+  'laboratory_order.read',
+];
 
 vi.mock('@/hooks/useTreatmentPlans', () => ({
   useTreatmentPlan: (...args: unknown[]) => useTreatmentPlanMock(...args),
@@ -115,9 +128,7 @@ describe('TreatmentPlanDetailPage PBAC rendering', () => {
 
   it('confirms before archiving a treatment', async () => {
     const user = userEvent.setup();
-    seedTestSession({
-      permissions: ['treatment_plan.read', 'treatment_plan.financial.read'],
-    });
+    seedTestSession({ permissions: ALL_PLAN_PERMISSIONS });
     renderPage();
 
     await user.click(screen.getByRole('button', { name: 'Archivar Brackets' }));
@@ -132,9 +143,7 @@ describe('TreatmentPlanDetailPage PBAC rendering', () => {
   it('keeps the cancellation dialog open when the mutation fails', async () => {
     const user = userEvent.setup();
     actions.cancel.mockRejectedValueOnce(new Error('internal details'));
-    seedTestSession({
-      permissions: ['treatment_plan.read', 'treatment_plan.financial.read'],
-    });
+    seedTestSession({ permissions: ALL_PLAN_PERMISSIONS });
     renderPage();
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -144,15 +153,25 @@ describe('TreatmentPlanDetailPage PBAC rendering', () => {
     expect(await screen.findByText('No se pudo cancelar el plan.')).toBeDefined();
     expect(screen.getByRole('dialog')).toBeDefined();
   });
+
+  it('hides plan mutations and laboratory navigation from a read-only user', () => {
+    seedTestSession({ permissions: ['treatment_plan.read'] });
+
+    renderPage();
+
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Archivar/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Lab orders' })).toBeNull();
+  });
 });
 
 describe('TreatmentPlanDetailPage behavior', () => {
   beforeEach(() => {
     clearTestSession();
     vi.clearAllMocks();
-    seedTestSession({
-      permissions: ['treatment_plan.read', 'treatment_plan.financial.read'],
-    });
+    seedTestSession({ permissions: ALL_PLAN_PERMISSIONS });
   });
 
   it('renders plan info and status badge', () => {

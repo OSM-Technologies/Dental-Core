@@ -109,6 +109,29 @@ describe('AuditLogsPage', () => {
     );
   });
 
+  it('rejects an inverted audit date range before querying', () => {
+    render(
+      <MemoryRouter>
+        <AuditLogsPage />
+      </MemoryRouter>,
+    );
+
+    const fromDate = screen.getAllByLabelText('Desde')[0];
+    const toDate = screen.getAllByLabelText('Hasta')[0];
+    fireEvent.change(fromDate, { target: { value: '2026-08-10' } });
+    fireEvent.change(toDate, { target: { value: '2026-08-01' } });
+
+    expect(screen.getByRole('alert')).toHaveTextContent('La fecha inicial debe ser anterior o igual a la fecha final.');
+    expect(useAuditLogsMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        fromDate: '2026-08-10T00:00:00.000Z',
+        toDate: undefined,
+      }),
+      0,
+      20,
+    );
+  });
+
   it('opens mobile filter sheet', () => {
     render(
       <MemoryRouter>

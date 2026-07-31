@@ -1,7 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
+import { clearTestSession, seedTestSession } from '@/test-utils/auth';
 
 const patientsMock = vi.hoisted(() => ({
   patients: [] as Array<Record<string, unknown>>,
@@ -61,8 +62,25 @@ function fillRequiredPatientFields(dialog: HTMLElement, phone = '+525551234567',
 describe('PatientDirectoryPage patient form', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    clearTestSession();
+    seedTestSession({
+      permissions: [
+        'patient.read',
+        'patient.create',
+        'patient.update',
+        'patient.deactivate',
+        'patient.reactivate',
+        'clinical_record.read',
+        'treatment_plan.read',
+        'laboratory_order.read',
+      ],
+    });
     patientsMock.patients = [];
     patientsMock.deactivate.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    clearTestSession();
   });
 
   it('omits empty optional fields before creating a patient', async () => {
@@ -125,6 +143,18 @@ describe('PatientDirectoryPage patient form', () => {
     expect(birthDate).toHaveAttribute('aria-describedby', 'patient-date-of-birth-error');
   });
 
+  it('does not allow a future date of birth from the calendar', async () => {
+    const user = userEvent.setup();
+    const dialog = await openNewPatientDialog();
+
+    await user.click(within(dialog).getByLabelText('Date of Birth *'));
+    await user.click(screen.getByRole('button', { name: /next month/i }));
+
+    const dayButtons = within(screen.getByRole('grid')).getAllByRole('button');
+    expect(dayButtons).not.toHaveLength(0);
+    expect(dayButtons.every((button) => (button as HTMLButtonElement).disabled)).toBe(true);
+  });
+
   it('keeps the dialog open and hides internal creation errors', async () => {
     patientsMock.create.mockRejectedValueOnce(new Error('Bad Request Exception'));
     const user = userEvent.setup();
@@ -136,6 +166,24 @@ describe('PatientDirectoryPage patient form', () => {
     expect(await screen.findByText('No se pudo guardar el paciente.')).toBeInTheDocument();
     expect(screen.queryByText('Bad Request Exception')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /add patient/i })).toBeInTheDocument();
+  });
+
+  it('matches the compact staff action button size', () => {
+    patientsMock.patients = [{
+      id: 'patient-1',
+      firstName: 'Ana',
+      lastName: 'Pérez',
+      phone: '5551234567',
+      dateOfBirth: '1990-01-01',
+      emergencyContactName: 'Luis',
+      emergencyContactPhone: '5559876543',
+      isActive: true,
+    }];
+    renderPage();
+
+    expect(screen.getByRole('link', { name: 'Lab' })).toHaveClass('h-6', 'px-2.5', 'text-xs');
+    expect(screen.getByRole('button', { name: 'Edit' })).toHaveClass('h-6', 'px-2.5', 'text-xs');
+    expect(screen.getByRole('button', { name: 'Deact' })).toHaveClass('h-6', 'px-2.5', 'text-xs');
   });
 
   it('requires confirmation before deactivating a patient', async () => {
@@ -160,5 +208,29 @@ describe('PatientDirectoryPage patient form', () => {
     await user.click(screen.getByRole('button', { name: 'Deactivate' }));
 
     expect(patientsMock.deactivate).toHaveBeenCalledWith('patient-1');
+  });
+
+  it('hides patient mutations and protected links from a read-only user', () => {
+    clearTestSession();
+    seedTestSession({ permissions: ['patient.read'] });
+    patientsMock.patients = [{
+      id: 'patient-1',
+      firstName: 'Ana',
+      lastName: 'Pérez',
+      phone: '5551234567',
+      dateOfBirth: '1990-01-01',
+      emergencyContactName: 'Luis',
+      emergencyContactPhone: '5559876543',
+      isActive: true,
+    }];
+
+    renderPage();
+
+    expect(screen.queryByRole('button', { name: /new patient/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Deact' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Expediente' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Planes' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Lab' })).toBeNull();
   });
 });

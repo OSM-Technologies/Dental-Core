@@ -79,6 +79,17 @@ export interface ClinicSettings {
   staffMembers: ClinicStaffMember[];
 }
 
+export interface ClinicProfileUpdateInput {
+  name: string;
+  address: string;
+  city: string;
+  state: string;
+  zipCode: string;
+  phone: string;
+  email: string;
+  website: string;
+}
+
 export function useClinicSettings() {
   const { data, loading, error, refetch } = useQuery<{
     clinicSettings: ClinicSettings;
@@ -86,8 +97,8 @@ export function useClinicSettings() {
 
   const [updateClinic, { loading: savingClinic }] = useMutation(UPDATE_CLINIC_MUTATION);
   const [updateHours, { loading: savingHours }] = useMutation(UPDATE_HOURS_MUTATION);
-  const [updatePreferences] = useMutation(UPDATE_PREFERENCES_MUTATION);
-  const [deactivateClinic] = useMutation(DEACTIVATE_CLINIC_MUTATION);
+  const [updatePreferences, { loading: savingPreferences }] = useMutation(UPDATE_PREFERENCES_MUTATION);
+  const [deactivateClinic, { loading: deactivating }] = useMutation(DEACTIVATE_CLINIC_MUTATION);
 
   const r = () => refetch();
 
@@ -97,7 +108,9 @@ export function useClinicSettings() {
     error: error?.message ?? null,
     savingClinic,
     savingHours,
-    updateClinic: (input: Record<string, unknown>) =>
+    savingPreferences,
+    deactivating,
+    updateClinic: (input: ClinicProfileUpdateInput) =>
       updateClinic({ variables: { input } }).then(r),
     updateBusinessHours: (input: Record<string, unknown>[]) =>
       updateHours({ variables: { input } }).then(r),

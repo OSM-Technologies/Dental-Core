@@ -349,6 +349,7 @@ export class LaboratoryOrdersService {
   ): Promise<LaboratoryOrderPayload> {
     this.validateToothNumbers(input.toothNumbers);
     this.validateCosts(input.estimatedCost, input.finalCost);
+    this.validateExpectedDeliveryDate(input.expectedDeliveryAt);
     await this.validateOrderRelations(input);
     const orderNumber = await this.generateOrderNumber();
 
@@ -416,6 +417,10 @@ export class LaboratoryOrdersService {
     ) {
       throw new BadRequestException(`Cannot update a ${existing.status} order`);
     }
+    this.validateExpectedDeliveryDate(
+      input.expectedDeliveryAt,
+      existing.expectedDeliveryAt,
+    );
 
     const merged = {
       patientId: existing.patientId,
@@ -799,16 +804,16 @@ export class LaboratoryOrdersService {
       }
     }
 
-    if (currentOrderId) {
+    if (input.treatmentPlanItemId) {
       const duplicate = await this.prisma.laboratoryOrder.findFirst({
         where: {
-          id: { not: currentOrderId },
-          treatmentPlanItemId: input.treatmentPlanItemId || undefined,
+          ...(currentOrderId ? { id: { not: currentOrderId } } : {}),
+          treatmentPlanItemId: input.treatmentPlanItemId,
           archivedAt: null,
           status: { not: PrismaLaboratoryOrderStatus.CANCELLED },
         },
       });
-      if (input.treatmentPlanItemId && duplicate) {
+      if (duplicate) {
         throw new ConflictException(
           'Treatment plan item already has an active order',
         );
@@ -915,6 +920,24 @@ export class LaboratoryOrdersService {
     if (finalCost !== undefined && finalCost < 0) {
       throw new BadRequestException('Final cost cannot be negative');
     }
+  }
+
+  private validateExpectedDeliveryDate(
+    value?: string,
+    currentValue?: Date | null,
+  ): void {
+    if (!value) return;
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime()))
+      throw new BadRequestException('Invalid expected delivery date');
+
+    const proposedDate = value.slice(0, 10);
+    const currentDate = currentValue?.toISOString().slice(0, 10);
+    if (proposedDate === currentDate) return;
+
+    const today = new Date().toISOString().slice(0, 10);
+    if (proposedDate < today)
+      throw new BadRequestException('Expected delivery date cannot be in the past');
   }
 
   private async generateOrderNumber(): Promise<string> {

@@ -12,6 +12,7 @@ import { FormField, FormMessage } from '@/components/ui/form-field';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { ErrorAlert } from '@/components/shared/ErrorAlert';
 
 function LaboratoryForm({
   laboratory,
@@ -100,10 +101,26 @@ export default function LaboratoriesPage() {
   const [editing, setEditing] = useState<Laboratory | null>(null);
   const [showNew, setShowNew] = useState(false);
   const [deactivateTarget, setDeactivateTarget] = useState<Laboratory | null>(null);
+  const [reactivatingId, setReactivatingId] = useState('');
+  const [actionError, setActionError] = useState('');
   const { laboratories, total, loading, error, create, update, deactivate, reactivate } = useLaboratories({ search: search || undefined });
   const canCreate = hasPermission('laboratory.create');
   const canUpdate = hasPermission('laboratory.update');
   const canDeactivate = hasPermission('laboratory.deactivate');
+  const canReactivate = hasPermission('laboratory.reactivate');
+
+  const handleReactivate = async (id: string) => {
+    if (!canReactivate || reactivatingId) return;
+    setReactivatingId(id);
+    setActionError('');
+    try {
+      await reactivate(id);
+    } catch {
+      setActionError('No se pudo reactivar el laboratorio.');
+    } finally {
+      setReactivatingId('');
+    }
+  };
 
   if (!hasPermission('laboratory.read')) {
     return <div className="p-6"><Card><CardContent className="py-12 text-center text-muted-foreground">Sin permisos para ver laboratorios.</CardContent></Card></div>;
@@ -122,6 +139,7 @@ export default function LaboratoriesPage() {
 
       <Input aria-label="Buscar laboratorio" placeholder="Buscar laboratorio" value={search} onChange={(e) => setSearch(e.target.value)} />
       {error && <p className="text-sm text-destructive">{error}</p>}
+      {actionError && <ErrorAlert message={actionError} />}
       {showNew && <LaboratoryForm onSave={async (input) => { await create(input); setShowNew(false); }} onCancel={() => setShowNew(false)} />}
       {editing && <LaboratoryForm laboratory={editing} onSave={async (input) => { await update(editing.id, input); setEditing(null); }} onCancel={() => setEditing(null)} />}
 
@@ -138,7 +156,7 @@ export default function LaboratoriesPage() {
               <div className="flex gap-2">
                 {canUpdate && <Button variant="outline" className="h-8 text-xs" onClick={() => setEditing(lab)}>Editar</Button>}
                 {canDeactivate && lab.isActive && <Button variant="outline" className="h-8 text-xs border-red-200 text-red-500" onClick={() => setDeactivateTarget(lab)}>Desactivar</Button>}
-                {canDeactivate && !lab.isActive && <Button variant="outline" className="h-8 text-xs" onClick={() => reactivate(lab.id)}>Reactivar</Button>}
+                {canReactivate && !lab.isActive && <Button variant="outline" className="h-8 text-xs" disabled={Boolean(reactivatingId)} onClick={() => handleReactivate(lab.id)}>{reactivatingId === lab.id ? 'Reactivando...' : 'Reactivar'}</Button>}
               </div>
             </CardContent>
           </Card>

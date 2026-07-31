@@ -83,9 +83,11 @@ describe('LaboratoryOrderDetailPage actions', () => {
   beforeEach(() => {
     clearTestSession();
     vi.clearAllMocks();
+    order.status = 'REQUESTED';
     seedTestSession({
       permissions: [
         'laboratory_order.read',
+        'laboratory_order.request',
         'laboratory_order.send',
         'laboratory_order.cancel',
       ],
@@ -121,5 +123,21 @@ describe('LaboratoryOrderDetailPage actions', () => {
     );
     expect(refetch).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('reports a direct status mutation failure without refetching', async () => {
+    const user = userEvent.setup();
+    order.status = 'DRAFT';
+    actions.requestOrder.mockRejectedValueOnce(new Error('internal detail'));
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: 'Solicitar' }));
+
+    expect(
+      await screen.findByText('No se pudo actualizar el estado de la orden.'),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Solicitar' })).toBeEnabled();
+    expect(actions.requestOrder).toHaveBeenCalledTimes(1);
+    expect(refetch).not.toHaveBeenCalled();
   });
 });

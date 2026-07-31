@@ -49,9 +49,10 @@ interface Props {
   teeth: ToothData[];
   selectedTooth: number | null;
   onSelect: (n: number) => void;
+  readOnly?: boolean;
 }
 
-export default function Odontogram({ teeth, selectedTooth, onSelect }: Props) {
+export default function Odontogram({ teeth, selectedTooth, onSelect, readOnly = false }: Props) {
   const toothMap: Record<number, ToothData> = {};
   teeth.forEach((t) => { toothMap[t.toothNumber] = t; });
 
@@ -86,7 +87,15 @@ export default function Odontogram({ teeth, selectedTooth, onSelect }: Props) {
             const isUpper = tooth.num < 30;
 
             return (
-              <g key={tooth.num} onClick={() => onSelect(tooth.num)} className="cursor-pointer" role="button" aria-label={`Tooth ${tooth.num}: ${CONDITION_LABELS[condition]}`} tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onSelect(tooth.num); }}>
+              <g
+                key={tooth.num}
+                onClick={readOnly ? undefined : () => onSelect(tooth.num)}
+                className={readOnly ? undefined : 'cursor-pointer'}
+                role={readOnly ? undefined : 'button'}
+                aria-label={`Tooth ${tooth.num}: ${CONDITION_LABELS[condition]}`}
+                tabIndex={readOnly ? undefined : 0}
+                onKeyDown={readOnly ? undefined : (e) => { if (e.key === 'Enter' || e.key === ' ') onSelect(tooth.num); }}
+              >
                 {/* Tooth shape */}
                 <rect
                   x={tooth.x} y={tooth.y}
@@ -114,7 +123,7 @@ export default function Odontogram({ teeth, selectedTooth, onSelect }: Props) {
           })}
         </svg>
 
-        <p className="text-center text-xs text-[rgba(29,43,46,0.40)] mt-2">Click a tooth to view details and update its condition</p>
+        {!readOnly && <p className="text-center text-xs text-[rgba(29,43,46,0.40)] mt-2">Click a tooth to view details and update its condition</p>}
       </div>
     </div>
   );

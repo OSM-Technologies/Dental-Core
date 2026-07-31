@@ -8,6 +8,7 @@ import { ArrowLeft, Plus } from 'lucide-react';
 import { CardListSkeleton } from '@/components/shared/CardListSkeleton';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { ErrorAlert } from '@/components/shared/ErrorAlert';
+import { hasPermission } from '@/lib/auth';
 
 const STATUS: Record<string, string> = { PROPOSED: 'bg-gray-100 text-gray-600', APPROVED: 'bg-blue-100 text-blue-700', IN_PROGRESS: 'bg-amber-100 text-amber-700', COMPLETED: 'bg-muted text-secondary', CANCELLED: 'bg-red-100 text-red-600' };
 
@@ -15,6 +16,8 @@ export default function TreatmentPlanListPage() {
   const { patientId } = useParams<{ patientId: string }>();
   const [filter, setFilter] = useState<string>('');
   const { plans, loading, error } = useTreatmentPlans(patientId || '', filter ? { status: filter } : undefined);
+  const canCreate = hasPermission('treatment_plan.create');
+  const canReadFinancials = hasPermission('treatment_plan.financial.read');
 
   return (
     <div className="p-4 md:p-6 max-w-4xl mx-auto space-y-4">
@@ -29,9 +32,11 @@ export default function TreatmentPlanListPage() {
           </Link>
           <h1 className="text-xl font-bold font-heading">Treatment Plans</h1>
         </div>
-        <Link to={`/patients/${patientId}/treatment-plans/new`} className={buttonVariants()}>
-          <Plus size={16} className="mr-1" />New Plan
-        </Link>
+        {canCreate && (
+          <Link to={`/patients/${patientId}/treatment-plans/new`} className={buttonVariants()}>
+            <Plus data-icon="inline-start" />New Plan
+          </Link>
+        )}
       </div>
 
       <div className="flex gap-2 flex-wrap">
@@ -58,7 +63,9 @@ export default function TreatmentPlanListPage() {
                   </div>
                   <div className="flex items-center gap-4 text-xs text-gray-500">
                     <span>{p.items?.length || 0} treatments</span>
-                    <span>Total: ${p.finalTotal?.toFixed(2)} MXN</span>
+                    {canReadFinancials && (
+                      <span>Total: ${p.finalTotal?.toFixed(2)} MXN</span>
+                    )}
                     <span>{p.totalCompletedSessions}/{p.totalPlannedSessions} sessions</span>
                     <span>{p.progressPercentage}%</span>
                   </div>

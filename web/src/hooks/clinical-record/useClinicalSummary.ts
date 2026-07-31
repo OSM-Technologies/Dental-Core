@@ -24,7 +24,7 @@ const CREATE_RECORD = gql`mutation CreateRecord($input: CreateClinicalRecordInpu
 }`;
 
 interface SummaryQueryData { patientClinicalSummary: PatientClinicalSummary }
-interface RecordQueryData { clinicalRecordByPatientId: ClinicalRecord }
+interface RecordQueryData { clinicalRecordByPatientId: ClinicalRecord | null }
 
 export function useClinicalSummary(patientId: string) {
   const summary = useQuery<SummaryQueryData>(SUMMARY_QUERY, {
@@ -38,15 +38,19 @@ export function useClinicalSummary(patientId: string) {
 
   const [createRecord] = useMutation(CREATE_RECORD);
 
-  const refetchBoth = () => { summary.refetch(); record.refetch(); };
+  const refetchBoth = async () => {
+    await Promise.all([summary.refetch(), record.refetch()]);
+  };
 
   return {
     summary: summary.data?.patientClinicalSummary ?? null,
     record: record.data?.clinicalRecordByPatientId ?? null,
     loading: summary.loading || record.loading,
     error: summary.error?.message || record.error?.message || null,
-    create: (input: { patientId: string; bloodType?: string; generalNotes?: string }) =>
-      createRecord({ variables: { input } }).then(refetchBoth),
+    create: async (input: { patientId: string; bloodType?: string; generalNotes?: string }) => {
+      await createRecord({ variables: { input } });
+      await refetchBoth();
+    },
     refetch: refetchBoth,
   };
 }

@@ -80,6 +80,7 @@ interface FilterControlsProps {
   toDate: string;
   onChange: (key: string, value?: string) => void;
   onClear: () => void;
+  dateRangeError?: string;
   compact?: boolean;
 }
 
@@ -93,16 +94,18 @@ function FilterControls({
   toDate,
   onChange,
   onClear,
+  dateRangeError,
   compact = false,
 }: FilterControlsProps) {
   return (
-    <div
-      className={
-        compact
-          ? 'flex flex-col gap-3'
-          : 'grid gap-3 lg:grid-cols-[minmax(220px,1.3fr)_minmax(180px,1fr)_repeat(4,minmax(140px,1fr))_auto]'
-      }
-    >
+    <>
+      <div
+        className={
+          compact
+            ? 'flex flex-col gap-3'
+            : 'grid gap-3 lg:grid-cols-[minmax(220px,1.3fr)_minmax(180px,1fr)_repeat(4,minmax(140px,1fr))_auto]'
+        }
+      >
       <div className="relative">
         <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
@@ -157,11 +160,13 @@ function FilterControls({
           onChange={(event) => onChange('toDate', event.target.value)}
         />
       </div>
-      <Button type="button" variant="outline" onClick={onClear}>
-        <RotateCcw className="size-4" />
-        Limpiar
-      </Button>
-    </div>
+        <Button type="button" variant="outline" onClick={onClear}>
+          <RotateCcw className="size-4" />
+          Limpiar
+        </Button>
+      </div>
+      {dateRangeError && <p role="alert" className="mt-2 text-sm text-destructive">{dateRangeError}</p>}
+    </>
   );
 }
 
@@ -412,6 +417,7 @@ export default function AuditLogsPage() {
   const { get, set, clear } = useQueryParams();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectedLogId, setSelectedLogId] = useState<string | null>(null);
+  const [dateRangeError, setDateRangeError] = useState('');
   const page = Number(get('page') || '0');
   const search = get('search') || '';
   const action = get('action') || '';
@@ -420,6 +426,20 @@ export default function AuditLogsPage() {
   const userId = get('userId') || '';
   const fromDate = get('fromDate') || '';
   const toDate = get('toDate') || '';
+  const handleFilterChange = (key: string, value?: string) => {
+    const nextFromDate = key === 'fromDate' ? value || '' : fromDate;
+    const nextToDate = key === 'toDate' ? value || '' : toDate;
+    if (nextFromDate && nextToDate && nextFromDate > nextToDate) {
+      setDateRangeError('La fecha inicial debe ser anterior o igual a la fecha final.');
+      return;
+    }
+    setDateRangeError('');
+    set(key, value);
+  };
+  const clearFilters = () => {
+    setDateRangeError('');
+    clear();
+  };
   const filter = useMemo(
     () => ({
       search: search || undefined,
@@ -510,8 +530,9 @@ export default function AuditLogsPage() {
             userId={userId}
             fromDate={fromDate}
             toDate={toDate}
-            onChange={set}
-            onClear={clear}
+            onChange={handleFilterChange}
+            onClear={clearFilters}
+            dateRangeError={dateRangeError}
           />
         </CardContent>
       </Card>
@@ -534,8 +555,9 @@ export default function AuditLogsPage() {
               userId={userId}
               fromDate={fromDate}
               toDate={toDate}
-              onChange={set}
-              onClear={clear}
+              onChange={handleFilterChange}
+              onClear={clearFilters}
+              dateRangeError={dateRangeError}
               compact
             />
           </div>

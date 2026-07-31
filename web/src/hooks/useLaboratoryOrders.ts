@@ -100,6 +100,8 @@ export interface LaboratoryOrderInput {
   internalNotes?: string;
 }
 
+export type LaboratoryOrderUpdateInput = Omit<LaboratoryOrderInput, 'patientId'>;
+
 export interface LaboratoryOrderFilter {
   search?: string;
   status?: LaboratoryOrderStatus;
@@ -256,7 +258,7 @@ export function useLaboratoryOrder(id: string) {
     order: (data?.laboratoryOrderById || null) as LaboratoryOrder | null,
     loading,
     error: error?.message || null,
-    update: (input: Partial<LaboratoryOrderInput>) => updateMut({ variables: { id, input } }).then(() => refetch()),
+    update: (input: Partial<LaboratoryOrderUpdateInput>) => updateMut({ variables: { id, input } }).then(() => refetch()),
     refetch,
   };
 }
@@ -288,7 +290,7 @@ export function useLaboratoryOrderMutations() {
   const [updateMut] = useMutation<UpdateLaboratoryOrderMutationData>(UPDATE_ORDER);
   return {
     createOrder: (input: LaboratoryOrderInput) => createMut({ variables: { input } }),
-    updateOrder: (id: string, input: Partial<LaboratoryOrderInput>) =>
+    updateOrder: (id: string, input: LaboratoryOrderUpdateInput) =>
       updateMut({ variables: { id, input } }),
   };
 }

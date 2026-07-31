@@ -44,6 +44,21 @@ export interface InventoryMovementInput {
   batchId?: string;
 }
 
+export interface InventoryCategoryInput {
+  name: string;
+  description?: string;
+}
+
+export interface InventoryItemInput {
+  code: string;
+  name: string;
+  categoryId: string;
+  description?: string;
+  unitOfMeasure?: string;
+  minimumStock?: number;
+  unitCost?: number;
+}
+
 interface InventoryFilter {
   search?: string;
 }
@@ -81,6 +96,14 @@ interface MovementMutationResult {
   reason?: string;
 }
 
+interface CreateCategoryMutationData {
+  createInventoryCategory: InventoryCategory;
+}
+
+interface CreateItemMutationData {
+  createInventoryItem: InventoryItem;
+}
+
 const ITEMS_QUERY = gql`query Items($filter: InventoryFilterInput, $skip: Int, $take: Int) {
   inventoryItems(filter: $filter, skip: $skip, take: $take) { items { id code name description categoryId unitOfMeasure itemType currentStock minimumStock unitCost requiresBatchTracking requiresExpirationTracking locationId isActive createdById createdAt updatedAt } total skip take }
 }`;
@@ -92,6 +115,16 @@ const MOVEMENTS_QUERY = gql`query Movements($filter: MovementFilterInput, $skip:
 }`;
 const CATEGORIES_QUERY = gql`query Cats { inventoryCategories { id name isActive } }`;
 
+const CREATE_CATEGORY = gql`mutation CreateInventoryCategory($input: CreateCategoryInput!) {
+  createInventoryCategory(input: $input) { id name isActive }
+}`;
+const CREATE_ITEM = gql`mutation CreateInventoryItem($input: CreateItemInput!) {
+  createInventoryItem(input: $input) {
+    id code name description categoryId unitOfMeasure itemType currentStock minimumStock
+    unitCost requiresBatchTracking requiresExpirationTracking locationId isActive
+    createdById createdAt updatedAt
+  }
+}`;
 const STOCK_IN = gql`mutation StockIn($input: StockMovementInput!) { registerStockEntry(input: $input) { id movementType quantity previousStock resultingStock } }`;
 const CONSUME = gql`mutation Consume($input: StockMovementInput!) { registerConsumption(input: $input) { id movementType quantity previousStock resultingStock } }`;
 const ADJUST = gql`mutation Adjust($input: AdjustmentInput!) { registerAdjustment(input: $input) { id movementType quantity reason previousStock resultingStock } }`;
@@ -104,11 +137,21 @@ export function useInventory(filter?: InventoryFilter) {
   const movements = useQuery<MovementsQueryData>(MOVEMENTS_QUERY, { variables: { filter: {}, skip: 0, take: 10 } });
   const cats = useQuery<CategoriesQueryData>(CATEGORIES_QUERY);
 
+  const [createCategoryMutation] = useMutation<CreateCategoryMutationData>(CREATE_CATEGORY);
+  const [createItemMutation] = useMutation<CreateItemMutationData>(CREATE_ITEM);
   const [stockIn] = useMutation<MovementMutationResult>(STOCK_IN);
   const [consume] = useMutation<MovementMutationResult>(CONSUME);
   const [adjust] = useMutation<MovementMutationResult>(ADJUST);
 
-  const r = () => { refetch(); summary.refetch(); lowStock.refetch(); expiring.refetch(); movements.refetch(); };
+  const refetchInventory = async () => {
+    await Promise.all([
+      refetch(),
+      summary.refetch(),
+      lowStock.refetch(),
+      expiring.refetch(),
+      movements.refetch(),
+    ]);
+  };
 
   return {
     items: data?.inventoryItems?.items ?? [],
@@ -125,9 +168,28 @@ export function useInventory(filter?: InventoryFilter) {
     categories: cats.data?.inventoryCategories ?? [],
     categoriesLoading: cats.loading,
     error: error?.message || summary.error?.message || null,
-    stockIn: (input: InventoryMovementInput) => stockIn({ variables: { input } }).then(r),
-    consume: (input: InventoryMovementInput) => consume({ variables: { input } }).then(r),
-    adjust: (input: InventoryMovementInput & { reason: string }) => adjust({ variables: { input } }).then(r),
-    refetch: r,
+    createCategory: async (input: InventoryCategoryInput) => {
+      const result = await createCategoryMutation({ variables: { input } });
+      await cats.refetch();
+      return result.data?.createInventoryCategory;
+    },
+    createItem: async (input: InventoryItemInput) => {
+      const result = await createItemMutation({ variables: { input } });
+      await refetchInventory();
+      return result.data?.createInventoryItem;
+    },
+    stockIn: async (input: InventoryMovementInput) => {
+      await stockIn({ variables: { input } });
+      await refetchInventory();
+    },
+    consume: async (input: InventoryMovementInput) => {
+      await consume({ variables: { input } });
+      await refetchInventory();
+    },
+    adjust: async (input: InventoryMovementInput & { reason: string }) => {
+      await adjust({ variables: { input } });
+      await refetchInventory();
+    },
+    refetch: refetchInventory,
   };
 }

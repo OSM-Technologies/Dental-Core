@@ -2,8 +2,9 @@ import { gql } from '@apollo/client';
 import { MockedProvider } from '@apollo/client/testing/react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AccessControlPage from '@/pages/AccessControlPage';
+import { clearTestSession, seedTestSession } from '@/test-utils/auth';
 
 const ACCESS_QUERY = gql`
   query AccessControl {
@@ -135,6 +136,22 @@ function queryMocks() {
 }
 
 describe('AccessControlPage destructive confirmations', () => {
+  beforeEach(() => {
+    clearTestSession();
+    seedTestSession({
+      permissions: [
+        'role.read',
+        'permission.read',
+        'user.read',
+        'role.create',
+        'role.update',
+        'permission.assign',
+        'role.assign',
+        'user.update',
+      ],
+    });
+  });
+
   it('confirms before removing a role and gives the icon button an accessible name', async () => {
     const user = userEvent.setup();
     const mutationResult = vi.fn(() => ({
@@ -221,5 +238,25 @@ describe('AccessControlPage destructive confirmations', () => {
 
     await user.click(screen.getByRole('button', { name: 'Quitar permiso' }));
     await waitFor(() => expect(mutationResult).toHaveBeenCalledTimes(1));
+  });
+
+  it('renders access data without mutation controls for a read-only user', async () => {
+    clearTestSession();
+    seedTestSession({
+      permissions: ['role.read', 'permission.read', 'user.read'],
+    });
+
+    render(
+      <MockedProvider mocks={queryMocks()}>
+        <AccessControlPage />
+      </MockedProvider>,
+    );
+
+    expect(await screen.findByText('Control de accesos')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Crear' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Asignar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Guardar' })).toBeNull();
+    expect(screen.getByRole('checkbox', { name: /Editar pacientes/ })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Quitar rol DENTIST' })).toBeNull();
   });
 });

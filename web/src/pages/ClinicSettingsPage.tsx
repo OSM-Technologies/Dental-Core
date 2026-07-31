@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { useClinicSettings } from '@/hooks/useClinicSettings';
-import type { BusinessHour } from '@/hooks/useClinicSettings';
+import type {
+  BusinessHour,
+  ClinicProfileUpdateInput,
+} from '@/hooks/useClinicSettings';
 import {
   AdminProfileCard,
   BusinessHoursCard,
@@ -12,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorAlert } from '@/components/shared/ErrorAlert';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { hasPermission } from '@/lib/auth';
 
 export default function ClinicSettingsPage() {
   const {
@@ -20,36 +24,47 @@ export default function ClinicSettingsPage() {
     error,
     savingClinic: saving,
     savingHours,
+    savingPreferences,
     updateClinic,
     updateBusinessHours,
     updatePreferences,
     deactivate: deactivateClinic,
   } = useClinicSettings();
   const [editingHours, setEditingHours] = useState(false);
-  const [editingProfile, setEditingProfile] = useState(false);
-  const [profile, setProfile] = useState<Record<string, string>>({});
+  const [profile, setProfile] = useState<ClinicProfileUpdateInput | null>(null);
   const [hours, setHours] = useState<BusinessHour[]>([]);
   const [showDeactivateDialog, setShowDeactivateDialog] = useState(false);
   const [actionError, setActionError] = useState('');
 
   const clinic = settings;
   const hasData = !!clinic;
+  const editingProfile = profile !== null;
+  const canUpdateProfile = hasPermission('clinic_settings.update');
+  const canUpdateHours = hasPermission('clinic_settings.business_hours.update');
+  const canUpdatePreferences = hasPermission('clinic_settings.preferences.update');
+  const canDeactivate = hasPermission('clinic_settings.deactivate');
 
   const initProfile = () => {
     if (!clinic) return;
     setProfile({ name: clinic.name, address: clinic.address || '', city: clinic.city || '', state: clinic.state || '', zipCode: clinic.zipCode || '', phone: clinic.phone || '', email: clinic.email || '', website: clinic.website || '' });
-    setEditingProfile(true);
   };
 
-  const handleProfileChange = (field: string, value: string) => setProfile((p) => ({ ...p, [field]: value }));
+  const handleProfileChange = (field: string, value: string) => {
+    setProfile((current) => current ? { ...current, [field]: value } : current);
+  };
   const handleProfileSave = async () => {
+    if (!profile) return;
     setActionError('');
     try {
       await updateClinic(profile);
-      setEditingProfile(false);
+      setProfile(null);
     } catch {
       setActionError('No se pudo guardar el perfil de la clínica.');
     }
+  };
+  const handleProfileCancel = () => {
+    setProfile(null);
+    setActionError('');
   };
 
   const initHours = () => { if (!clinic) return; setHours(clinic.businessHours.map((h) => ({ ...h }))); setEditingHours(true); };
@@ -102,12 +117,14 @@ export default function ClinicSettingsPage() {
             <div className="space-y-4">
               <AdminProfileCard
                 {...clinic}
+                {...(profile || {})}
                 editing={editingProfile}
                 onChange={handleProfileChange}
                 onSave={handleProfileSave}
+                onCancel={handleProfileCancel}
                 loading={saving}
               />
-              {!editingProfile && (
+              {canUpdateProfile && !editingProfile && (
                 <Button variant="link" onClick={initProfile} className="w-full">Edit Profile</Button>
               )}
             </div>
@@ -119,7 +136,7 @@ export default function ClinicSettingsPage() {
                 onSave={handleHoursSave}
                 loading={savingHours}
               />
-              {!editingHours && (
+              {canUpdateHours && !editingHours && (
                 <Button variant="link" onClick={initHours} className="w-full">Modify Schedule</Button>
               )}
               <StaffManagementCard staff={clinic.staffMembers} />
@@ -130,23 +147,27 @@ export default function ClinicSettingsPage() {
                 autoSyncEnabled={clinic.autoSyncEnabled}
                 theme={clinic.theme}
                 onToggle={handlePrefToggle}
+                editable={canUpdatePreferences}
+                loading={savingPreferences}
               />
-              <DeactivateClinicCard onDeactivate={() => setShowDeactivateDialog(true)} />
+              {canDeactivate && <DeactivateClinicCard onDeactivate={() => setShowDeactivateDialog(true)} />}
             </div>
           </div>
         ) : null}
       </div>
 
-      <ConfirmDialog
-        open={showDeactivateDialog}
-        title="Deactivate Clinic"
-        description="Are you sure you want to deactivate the clinic? This will disable all user access."
-        confirmLabel="Deactivate Clinic"
-        errorMessage="No se pudo desactivar la clínica."
-        variant="destructive"
-        onClose={() => setShowDeactivateDialog(false)}
-        onConfirm={handleDeactivate}
-      />
+      {canDeactivate && (
+        <ConfirmDialog
+          open={showDeactivateDialog}
+          title="Deactivate Clinic"
+          description="Are you sure you want to deactivate the clinic? This will disable all user access."
+          confirmLabel="Deactivate Clinic"
+          errorMessage="No se pudo desactivar la clínica."
+          variant="destructive"
+          onClose={() => setShowDeactivateDialog(false)}
+          onConfirm={handleDeactivate}
+        />
+      )}
     </div>
   );
 }

@@ -14,6 +14,7 @@ import { EmptyState } from '@/components/shared/EmptyState';
 import { formatDate } from '@/lib/formatters';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { ActionDialog } from '@/components/shared/ActionDialog';
+import { ErrorAlert } from '@/components/shared/ErrorAlert';
 
 type PendingOrderAction = {
   type: 'sent' | 'deliver' | 'cancel';
@@ -49,6 +50,8 @@ function statusVariant(status: LaboratoryOrderStatus) {
 
 export default function LaboratoryOrdersPage() {
   const [pendingAction, setPendingAction] = useState<PendingOrderAction | null>(null);
+  const [runningAction, setRunningAction] = useState('');
+  const [actionError, setActionError] = useState('');
   const { get, set } = useQueryParams();
   const search = get('search') || '';
   const status = (get('status') || undefined) as LaboratoryOrderStatus | undefined;
@@ -91,11 +94,47 @@ export default function LaboratoryOrdersPage() {
     take,
   );
 
+  const runDirectAction = async (
+    key: string,
+    operation: () => Promise<unknown>,
+    failureMessage: string,
+  ) => {
+    if (runningAction) return;
+    setRunningAction(key);
+    setActionError('');
+    try {
+      await operation();
+    } catch {
+      setActionError(failureMessage);
+    } finally {
+      setRunningAction('');
+    }
+  };
+
   const handleAction = async (action: string, id: string) => {
-    if (action === 'request') await requestOrder(id);
+    if (runningAction) return;
+    if (action === 'request') {
+      await runDirectAction(
+        `request:${id}`,
+        () => requestOrder(id),
+        'No se pudo solicitar la orden.',
+      );
+    }
     if (action === 'sent') setPendingAction({ type: 'sent', orderId: id });
-    if (action === 'progress') await markInProgress(id);
-    if (action === 'ready') await markReady(id);
+    if (action === 'progress') {
+      await runDirectAction(
+        `progress:${id}`,
+        () => markInProgress(id),
+        'No se pudo marcar la orden en proceso.',
+      );
+    }
+    if (action === 'ready') {
+      await runDirectAction(
+        `ready:${id}`,
+        () => markReady(id),
+        'No se pudo marcar la orden como lista.',
+      );
+    }
     if (action === 'deliver') setPendingAction({ type: 'deliver', orderId: id });
     if (action === 'cancel') setPendingAction({ type: 'cancel', orderId: id });
   };
@@ -145,6 +184,8 @@ export default function LaboratoryOrdersPage() {
         </div>
       )}
 
+      {actionError && <ErrorAlert message={actionError} />}
+
       <Card><CardContent className="p-3 space-y-3">
         <div className="flex flex-col md:flex-row gap-2">
           <div className="relative flex-1">
@@ -187,12 +228,12 @@ export default function LaboratoryOrdersPage() {
               <div className="flex flex-wrap gap-2">
                 <Link to={`/lab/${order.id}`} className={buttonVariants({ variant: 'outline', className: 'h-8 text-xs' })}>Detalle</Link>
                 {canUpdate && !['DELIVERED', 'CANCELLED'].includes(order.status) && <Link to={`/lab/${order.id}/edit`} className={buttonVariants({ variant: 'outline', className: 'h-8 text-xs' })}>Editar</Link>}
-                {canRequest && order.status === 'DRAFT' && <Button className="h-8 text-xs" onClick={() => handleAction('request', order.id)}>Solicitar</Button>}
-                {canSend && order.status === 'REQUESTED' && <Button className="h-8 text-xs" onClick={() => handleAction('sent', order.id)}>Enviar</Button>}
-                {canProgress && order.status === 'SENT' && <Button className="h-8 text-xs" onClick={() => handleAction('progress', order.id)}>En proceso</Button>}
-                {canReady && order.status === 'IN_PROGRESS' && <Button className="h-8 text-xs" onClick={() => handleAction('ready', order.id)}>Lista</Button>}
-                {canDeliver && order.status === 'READY' && <Button className="h-8 text-xs" onClick={() => handleAction('deliver', order.id)}>Entregar</Button>}
-                {canCancel && !['DELIVERED', 'CANCELLED'].includes(order.status) && <Button variant="outline" className="h-8 text-xs border-red-200 text-red-500" onClick={() => handleAction('cancel', order.id)}>Cancelar</Button>}
+                {canRequest && order.status === 'DRAFT' && <Button className="h-8 text-xs" disabled={Boolean(runningAction)} onClick={() => handleAction('request', order.id)}>{runningAction === `request:${order.id}` ? 'Solicitando...' : 'Solicitar'}</Button>}
+                {canSend && order.status === 'REQUESTED' && <Button className="h-8 text-xs" disabled={Boolean(runningAction)} onClick={() => handleAction('sent', order.id)}>Enviar</Button>}
+                {canProgress && order.status === 'SENT' && <Button className="h-8 text-xs" disabled={Boolean(runningAction)} onClick={() => handleAction('progress', order.id)}>{runningAction === `progress:${order.id}` ? 'Guardando...' : 'En proceso'}</Button>}
+                {canReady && order.status === 'IN_PROGRESS' && <Button className="h-8 text-xs" disabled={Boolean(runningAction)} onClick={() => handleAction('ready', order.id)}>{runningAction === `ready:${order.id}` ? 'Guardando...' : 'Lista'}</Button>}
+                {canDeliver && order.status === 'READY' && <Button className="h-8 text-xs" disabled={Boolean(runningAction)} onClick={() => handleAction('deliver', order.id)}>Entregar</Button>}
+                {canCancel && !['DELIVERED', 'CANCELLED'].includes(order.status) && <Button variant="outline" className="h-8 text-xs border-red-200 text-red-500" disabled={Boolean(runningAction)} onClick={() => handleAction('cancel', order.id)}>Cancelar</Button>}
               </div>
             </CardContent>
           </Card>

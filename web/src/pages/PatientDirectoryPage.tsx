@@ -32,6 +32,8 @@ import { ErrorAlert } from '@/components/shared/ErrorAlert';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { FilterTabs } from '@/components/shared/FilterTabs';
 import { DatePicker } from '@/components/shared/DatePicker';
+import { isCalendarDateAfter, toLocalDateInputValue } from '@/lib/date';
+import { hasPermission } from '@/lib/auth';
 
 const PHONE_FORMAT_MESSAGE = 'Enter 7 to 15 digits. Country code is optional.';
 
@@ -76,7 +78,27 @@ function buildPatientPayload(form: PatientInput): PatientInput {
   return payload;
 }
 
-function PatientCard({ patient, onEdit, onToggle }: { patient: Patient; onEdit: () => void; onToggle: () => void }) {
+function PatientCard({
+  patient,
+  onEdit,
+  onToggle,
+  canUpdate,
+  canToggle,
+  canReadRecord,
+  canReadPlans,
+  canReadLab,
+  pending,
+}: {
+  patient: Patient;
+  onEdit: () => void;
+  onToggle: () => void;
+  canUpdate: boolean;
+  canToggle: boolean;
+  canReadRecord: boolean;
+  canReadPlans: boolean;
+  canReadLab: boolean;
+  pending: boolean;
+}) {
   const initials = getInitials(`${patient.firstName} ${patient.lastName}`);
   return (
     <Card className="hover:shadow-sm transition-shadow">
@@ -97,13 +119,15 @@ function PatientCard({ patient, onEdit, onToggle }: { patient: Patient; onEdit: 
           </div>
         </div>
         <div className="flex flex-wrap gap-1 sm:ml-auto sm:shrink-0 sm:justify-end">
-          <Link to={`/patients/${patient.id}/records`} className={buttonVariants({ variant: 'secondary', className: 'text-xs h-7 px-2' })}>Expediente</Link>
-          <Link to={`/patients/${patient.id}/treatment-plans`} className={buttonVariants({ variant: 'secondary', className: 'text-xs h-7 px-2' })}>Planes</Link>
-          <Link to={`/lab?patientId=${patient.id}`} className={buttonVariants({ variant: 'secondary', className: 'text-xs h-7 px-2' })}>Lab</Link>
-          <Button variant="secondary" className="text-xs h-7 px-2" onClick={onEdit}>Edit</Button>
-          <Button variant="outline" className="text-xs h-7 px-2 border-red-200 text-red-500 hover:bg-red-50" onClick={onToggle}>
-            {patient.isActive ? 'Deact' : 'Reactivate'}
-          </Button>
+          {canReadRecord && <Link to={`/patients/${patient.id}/records`} className={buttonVariants({ variant: 'secondary', className: 'text-xs h-7 px-2' })}>Expediente</Link>}
+          {canReadPlans && <Link to={`/patients/${patient.id}/treatment-plans`} className={buttonVariants({ variant: 'secondary', className: 'text-xs h-7 px-2' })}>Planes</Link>}
+          {canReadLab && <Link to={`/lab?patientId=${patient.id}`} className={buttonVariants({ variant: 'secondary', size: 'xs' })}>Lab</Link>}
+          {canUpdate && <Button variant="secondary" size="xs" onClick={onEdit} disabled={pending}>Edit</Button>}
+          {canToggle && (
+            <Button variant="outline" size="xs" className="border-red-200 text-red-500 hover:bg-red-50" onClick={onToggle} disabled={pending}>
+              {pending ? 'Procesando...' : patient.isActive ? 'Deact' : 'Reactivate'}
+            </Button>
+          )}
         </div>
       </CardContent>
     </Card>
@@ -141,7 +165,7 @@ function PatientDialog({ open, patient, onClose, onSave }: {
     if (!form.phone.trim()) e.phone = 'Required';
     else if (!isValidPhone(form.phone)) e.phone = PHONE_FORMAT_MESSAGE;
     if (!form.dateOfBirth) e.dateOfBirth = 'Required';
-    if (form.dateOfBirth && new Date(form.dateOfBirth) > new Date()) e.dateOfBirth = 'Cannot be in the future';
+    if (form.dateOfBirth && isCalendarDateAfter(form.dateOfBirth, toLocalDateInputValue())) e.dateOfBirth = 'Cannot be in the future';
     if (form.email?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) e.email = 'Invalid email';
     if (!form.emergencyContactName.trim()) e.emergencyContactName = 'Required';
     if (!form.emergencyContactPhone.trim()) e.emergencyContactPhone = 'Required';
@@ -204,7 +228,7 @@ function PatientDialog({ open, patient, onClose, onSave }: {
           <div className="grid gap-3 md:grid-cols-2">
             <FormField data-invalid={!!errors.dateOfBirth}>
               <Label htmlFor="patient-date-of-birth">Date of Birth *</Label>
-              <DatePicker id="patient-date-of-birth" value={form.dateOfBirth ? new Date(form.dateOfBirth + 'T00:00:00') : null} onChange={(date) => set('dateOfBirth', `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`)} placeholder="Select birth date" locale="en-US" ariaInvalid={!!errors.dateOfBirth} ariaDescribedby={errors.dateOfBirth ? 'patient-date-of-birth-error' : undefined} />
+              <DatePicker id="patient-date-of-birth" value={form.dateOfBirth ? new Date(form.dateOfBirth + 'T00:00:00') : null} onChange={(date) => set('dateOfBirth', `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`)} placeholder="Select birth date" locale="en-US" disableFuture ariaInvalid={!!errors.dateOfBirth} ariaDescribedby={errors.dateOfBirth ? 'patient-date-of-birth-error' : undefined} />
               {errors.dateOfBirth && <FormMessage id="patient-date-of-birth-error">{errors.dateOfBirth}</FormMessage>}
             </FormField>
             <FormField>
@@ -262,8 +286,17 @@ export default function PatientDirectoryPage() {
   const [showDialog, setShowDialog] = useState(false);
   const [editing, setEditing] = useState<Patient | undefined>();
   const [deactivateTarget, setDeactivateTarget] = useState<Patient | null>(null);
+  const [reactivatingId, setReactivatingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState('');
 
   const { patients, total, loading, error, loadMore, create, update, deactivate, reactivate } = usePatients(search || undefined, activeFilter);
+  const canCreate = hasPermission('patient.create');
+  const canUpdate = hasPermission('patient.update');
+  const canDeactivate = hasPermission('patient.deactivate');
+  const canReactivate = hasPermission('patient.reactivate');
+  const canReadRecord = hasPermission('clinical_record.read');
+  const canReadPlans = hasPermission('treatment_plan.read');
+  const canReadLab = hasPermission('laboratory_order.read');
 
   const handleSave = async (data: PatientInput) => {
     if (editing) {
@@ -277,13 +310,26 @@ export default function PatientDirectoryPage() {
 
   const activeTab = activeFilter === undefined ? 'all' : activeFilter ? 'active' : 'inactive';
 
+  const handleReactivate = async (patientId: string) => {
+    if (reactivatingId) return;
+    setReactivatingId(patientId);
+    setActionError('');
+    try {
+      await reactivate(patientId);
+    } catch {
+      setActionError('No se pudo reactivar el paciente.');
+    } finally {
+      setReactivatingId(null);
+    }
+  };
+
   return (
     <div className="min-h-svh bg-background">
       <div className="max-w-3xl mx-auto p-4 md:p-6">
         <PageHeader
           title="Patient Directory"
           count={`${total} patients`}
-          action={<Button onClick={() => setShowDialog(true)}><UserPlus className="size-4" /> New Patient</Button>}
+          action={canCreate ? <Button onClick={() => setShowDialog(true)}><UserPlus data-icon="inline-start" /> New Patient</Button> : undefined}
         />
 
         <div className="mb-4 flex flex-col gap-3 sm:flex-row">
@@ -297,6 +343,7 @@ export default function PatientDirectoryPage() {
 
         {loading && patients.length === 0 && <CardListSkeleton count={3} />}
         {error && <ErrorAlert error={error} />}
+        {actionError && <ErrorAlert message={actionError} />}
 
         <div className="space-y-2">
           {patients.map((p) => (
@@ -304,7 +351,13 @@ export default function PatientDirectoryPage() {
               key={p.id}
               patient={p}
               onEdit={() => setEditing(p)}
-              onToggle={() => p.isActive ? setDeactivateTarget(p) : reactivate(p.id)}
+              onToggle={() => p.isActive ? setDeactivateTarget(p) : handleReactivate(p.id)}
+              canUpdate={canUpdate}
+              canToggle={p.isActive ? canDeactivate : canReactivate}
+              canReadRecord={canReadRecord}
+              canReadPlans={canReadPlans}
+              canReadLab={canReadLab}
+              pending={reactivatingId === p.id}
             />
           ))}
           {!loading && patients.length === 0 && <EmptyState message="No patients found" />}
@@ -317,8 +370,8 @@ export default function PatientDirectoryPage() {
         )}
       </div>
 
-      <PatientDialog open={showDialog} onClose={() => setShowDialog(false)} onSave={handleSave} />
-      <PatientDialog open={!!editing} patient={editing} onClose={() => setEditing(undefined)} onSave={handleSave} />
+      {canCreate && <PatientDialog open={showDialog} onClose={() => setShowDialog(false)} onSave={handleSave} />}
+      {canUpdate && <PatientDialog open={!!editing} patient={editing} onClose={() => setEditing(undefined)} onSave={handleSave} />}
       <ConfirmDialog
         open={!!deactivateTarget}
         title="Deactivate Patient"

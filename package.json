@@ -6,7 +6,7 @@
     "test:e2e": "npm run test:setup && npm run test:e2e:run",
     "test:e2e:run": "playwright test",
     "test:cov": "npm --prefix api run test:cov",
-    "test:all": "npm run test:setup && npm --prefix api run check && npm --prefix api test -- --runInBand && npm --prefix web run lint && npm --prefix web test && npm run test:integration && npm --prefix api run build && npm --prefix web run build && npm run test:e2e:run"
+    "test:all": "npm run test:setup && npm --prefix api run check && npm --prefix api test -- --runInBand && npm --prefix web run lint && npm --prefix web test && npm run test:integration && npm run test:setup && npm --prefix api run build && npm --prefix web run build && npm run test:e2e:run"
   },
   "devDependencies": {
     "@playwright/test": "^1.61.1"

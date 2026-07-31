@@ -8,6 +8,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { ActionDialog } from '@/components/shared/ActionDialog';
+import { ErrorAlert } from '@/components/shared/ErrorAlert';
 
 type PendingOrderAction = 'sent' | 'cancel';
 
@@ -23,6 +24,8 @@ const STATUS_LABELS: Record<LaboratoryOrderStatus, string> = {
 
 export default function LaboratoryOrderDetailPage() {
   const [pendingAction, setPendingAction] = useState<PendingOrderAction | null>(null);
+  const [runningAction, setRunningAction] = useState('');
+  const [actionError, setActionError] = useState('');
   const { orderId } = useParams<{ orderId: string }>();
   const { order, loading, error, refetch } = useLaboratoryOrder(orderId || '');
   const actions = useLaboratoryOrders();
@@ -31,20 +34,29 @@ export default function LaboratoryOrderDetailPage() {
   const canCancel = hasPermission('laboratory_order.cancel');
 
   const runAction = async (action: string) => {
-    if (!order) return;
-    if (action === 'request') await actions.requestOrder(order.id);
+    if (!order || runningAction) return;
     if (action === 'sent') {
       setPendingAction('sent');
       return;
     }
-    if (action === 'progress') await actions.markInProgress(order.id);
-    if (action === 'ready') await actions.markReady(order.id);
-    if (action === 'deliver') await actions.markDelivered(order.id, {});
     if (action === 'cancel') {
       setPendingAction('cancel');
       return;
     }
-    await refetch();
+
+    setRunningAction(action);
+    setActionError('');
+    try {
+      if (action === 'request') await actions.requestOrder(order.id);
+      if (action === 'progress') await actions.markInProgress(order.id);
+      if (action === 'ready') await actions.markReady(order.id);
+      if (action === 'deliver') await actions.markDelivered(order.id, {});
+      await refetch();
+    } catch {
+      setActionError('No se pudo actualizar el estado de la orden.');
+    } finally {
+      setRunningAction('');
+    }
   };
 
   const submitPendingAction = async (value: string) => {
@@ -91,14 +103,16 @@ export default function LaboratoryOrderDetailPage() {
         </Card>
       )}
 
+      {actionError && <ErrorAlert message={actionError} />}
+
       <div className="flex flex-wrap gap-2">
         {canUpdate && !['DELIVERED', 'CANCELLED'].includes(order.status) && <Link to={`/lab/${order.id}/edit`} className={buttonVariants({ variant: 'outline' })}>Editar</Link>}
-        {hasPermission('laboratory_order.request') && order.status === 'DRAFT' && <Button onClick={() => runAction('request')}>Solicitar</Button>}
-        {hasPermission('laboratory_order.send') && order.status === 'REQUESTED' && <Button onClick={() => runAction('sent')}>Enviar</Button>}
-        {hasPermission('laboratory_order.mark_in_progress') && order.status === 'SENT' && <Button onClick={() => runAction('progress')}>Marcar en proceso</Button>}
-        {hasPermission('laboratory_order.mark_ready') && order.status === 'IN_PROGRESS' && <Button onClick={() => runAction('ready')}>Marcar lista</Button>}
-        {hasPermission('laboratory_order.deliver') && order.status === 'READY' && <Button onClick={() => runAction('deliver')}><CheckCircle2 className="size-4" /> Entregar</Button>}
-        {canCancel && !['DELIVERED', 'CANCELLED'].includes(order.status) && <Button variant="outline" className="border-red-200 text-red-500" onClick={() => runAction('cancel')}>Cancelar</Button>}
+        {hasPermission('laboratory_order.request') && order.status === 'DRAFT' && <Button disabled={Boolean(runningAction)} onClick={() => runAction('request')}>{runningAction === 'request' ? 'Solicitando...' : 'Solicitar'}</Button>}
+        {hasPermission('laboratory_order.send') && order.status === 'REQUESTED' && <Button disabled={Boolean(runningAction)} onClick={() => runAction('sent')}>Enviar</Button>}
+        {hasPermission('laboratory_order.mark_in_progress') && order.status === 'SENT' && <Button disabled={Boolean(runningAction)} onClick={() => runAction('progress')}>{runningAction === 'progress' ? 'Guardando...' : 'Marcar en proceso'}</Button>}
+        {hasPermission('laboratory_order.mark_ready') && order.status === 'IN_PROGRESS' && <Button disabled={Boolean(runningAction)} onClick={() => runAction('ready')}>{runningAction === 'ready' ? 'Guardando...' : 'Marcar lista'}</Button>}
+        {hasPermission('laboratory_order.deliver') && order.status === 'READY' && <Button disabled={Boolean(runningAction)} onClick={() => runAction('deliver')}><CheckCircle2 data-icon="inline-start" /> {runningAction === 'deliver' ? 'Entregando...' : 'Entregar'}</Button>}
+        {canCancel && !['DELIVERED', 'CANCELLED'].includes(order.status) && <Button variant="outline" className="border-red-200 text-red-500" disabled={Boolean(runningAction)} onClick={() => runAction('cancel')}>Cancelar</Button>}
       </div>
 
       <div className="grid md:grid-cols-2 gap-3">

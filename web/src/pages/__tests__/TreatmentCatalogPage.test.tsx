@@ -104,6 +104,20 @@ describe('TreatmentCatalogPage', () => {
       await screen.findByText('Prophylaxis Cleaning');
       expect(screen.queryByLabelText('Desactivar tratamiento')).toBeNull();
     });
+
+    it('hides create actions without create permission', async () => {
+      mockPermissions.hasPermission.mockImplementation(
+        (permission: string) => permission !== 'treatment.create',
+      );
+      render(
+        <MockedProvider mocks={[dataMock()]}>
+          <MemoryRouter><TreatmentCatalogPage /></MemoryRouter>
+        </MockedProvider>,
+      );
+
+      await screen.findByText('Prophylaxis Cleaning');
+      expect(screen.queryByText('+ Nuevo Tratamiento')).toBeNull();
+    });
   });
 
   describe('edit dialog', () => {

@@ -10,12 +10,14 @@ export interface DatePickerProps {
   onChange: (date: Date) => void;
   placeholder?: string;
   disablePast?: boolean;
+  disableFuture?: boolean;
   locale?: string;
   className?: string;
   id?: string;
   ariaLabel?: string;
   ariaInvalid?: boolean;
   ariaDescribedby?: string;
+  disabled?: boolean;
 }
 
 export function DatePicker({
@@ -23,12 +25,14 @@ export function DatePicker({
   onChange,
   placeholder = 'Seleccionar fecha',
   disablePast = false,
+  disableFuture = false,
   locale = 'es-MX',
   className,
   id,
   ariaLabel,
   ariaInvalid,
   ariaDescribedby,
+  disabled = false,
 }: DatePickerProps) {
   const [open, setOpen] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -43,7 +47,7 @@ export function DatePicker({
   };
 
   return (
-    <Popover open={open} onOpenChange={(next) => setOpen(next)}>
+    <Popover open={open} onOpenChange={(next) => { if (!disabled) setOpen(next); }}>
       <PopoverTrigger
         id={id}
         type="button"
@@ -57,6 +61,7 @@ export function DatePicker({
         aria-label={ariaLabel}
         aria-invalid={ariaInvalid}
         aria-describedby={ariaDescribedby}
+        disabled={disabled}
       >
         <CalendarIcon className="size-4 shrink-0 text-muted-foreground" />
         <span className="truncate">{display}</span>
@@ -66,7 +71,13 @@ export function DatePicker({
         className="w-auto p-0"
         initialFocus={() => contentRef.current?.querySelector<HTMLElement>('[role="grid"] button[tabindex="0"]') || null}
       >
-        <Calendar selected={value} onSelect={handleSelect} disablePast={disablePast} locale={locale} />
+        <Calendar
+          selected={value}
+          onSelect={handleSelect}
+          disablePast={disablePast}
+          disableFuture={disableFuture}
+          locale={locale}
+        />
       </PopoverContent>
     </Popover>
   );

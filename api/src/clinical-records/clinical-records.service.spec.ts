@@ -97,11 +97,9 @@ describe('ClinicalRecordsService', () => {
       expect(r.id).toBe('cr1');
     });
 
-    it('throws if not found', async () => {
+    it('returns null if the patient does not have a clinical record', async () => {
       mockPrisma.clinicalRecord.findUnique.mockResolvedValue(null);
-      await expect(service.findByPatientId('p1')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(service.findByPatientId('p1')).resolves.toBeNull();
     });
   });
 
@@ -250,6 +248,23 @@ describe('ClinicalRecordsService', () => {
         ),
       ).rejects.toThrow(BadRequestException);
     });
+
+    it('rejects a medication start date in the future', async () => {
+      mockPrisma.clinicalRecord.findUnique.mockResolvedValue({ id: 'cr1' });
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+
+      await expect(
+        service.addMedication(
+          {
+            clinicalRecordId: 'cr1',
+            name: 'Amoxicillin',
+            startedAt: tomorrow,
+          },
+          'u1',
+        ),
+      ).rejects.toThrow('Medication start date cannot be in the future');
+    });
   });
 
   describe('archiveAllergy', () => {
@@ -314,6 +329,23 @@ describe('ClinicalRecordsService', () => {
         'u1',
       );
       expect(r.condition).toBe('Diabetes');
+    });
+
+    it('rejects a diagnosis date in the future', async () => {
+      mockPrisma.clinicalRecord.findUnique.mockResolvedValue({ id: 'cr1' });
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+
+      await expect(
+        service.addHistory(
+          {
+            clinicalRecordId: 'cr1',
+            condition: 'Diabetes',
+            diagnosedAt: tomorrow,
+          },
+          'u1',
+        ),
+      ).rejects.toThrow('Diagnosed date cannot be in the future');
     });
   });
 

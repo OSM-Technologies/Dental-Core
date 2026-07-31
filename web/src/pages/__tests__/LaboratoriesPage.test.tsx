@@ -8,6 +8,8 @@ const laboratoryMocks = vi.hoisted(() => ({
   update: vi.fn(),
   deactivate: vi.fn(),
   reactivate: vi.fn(),
+  hasPermission: vi.fn(() => true),
+  isActive: true,
 }));
 
 vi.mock('@/hooks/useLaboratoryOrders', () => ({
@@ -20,7 +22,7 @@ vi.mock('@/hooks/useLaboratoryOrders', () => ({
       email: 'lab@example.com',
       specialties: ['CROWN'],
       estimatedTurnaroundDays: 5,
-      isActive: true,
+      isActive: laboratoryMocks.isActive,
     }],
     total: 1,
     loading: false,
@@ -30,7 +32,8 @@ vi.mock('@/hooks/useLaboratoryOrders', () => ({
 }));
 
 vi.mock('@/lib/auth', () => ({
-  hasPermission: vi.fn(() => true),
+  hasPermission: (permission: string) =>
+    laboratoryMocks.hasPermission(permission),
 }));
 
 import LaboratoriesPage from '@/pages/LaboratoriesPage';
@@ -50,6 +53,8 @@ describe('LaboratoriesPage mutation safety', () => {
     laboratoryMocks.update.mockResolvedValue(undefined);
     laboratoryMocks.deactivate.mockResolvedValue(undefined);
     laboratoryMocks.reactivate.mockResolvedValue(undefined);
+    laboratoryMocks.hasPermission.mockReturnValue(true);
+    laboratoryMocks.isActive = true;
   });
 
   it('keeps a new laboratory form open when creation fails', async () => {
@@ -91,5 +96,31 @@ describe('LaboratoriesPage mutation safety', () => {
     await user.click(screen.getByRole('button', { name: 'Desactivar' }));
 
     expect(laboratoryMocks.deactivate).toHaveBeenCalledWith('lab-1');
+  });
+
+  it('uses the dedicated reactivate permission', () => {
+    laboratoryMocks.isActive = false;
+    laboratoryMocks.hasPermission.mockImplementation(
+      (permission: string) => permission !== 'laboratory.reactivate',
+    );
+
+    renderPage();
+
+    expect(screen.queryByRole('button', { name: 'Reactivar' })).toBeNull();
+  });
+
+  it('reports a reactivation failure and restores the action', async () => {
+    const user = userEvent.setup();
+    laboratoryMocks.isActive = false;
+    laboratoryMocks.reactivate.mockRejectedValueOnce(new Error('internal detail'));
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: 'Reactivar' }));
+
+    expect(
+      await screen.findByText('No se pudo reactivar el laboratorio.'),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Reactivar' })).toBeEnabled();
+    expect(laboratoryMocks.reactivate).toHaveBeenCalledTimes(1);
   });
 });

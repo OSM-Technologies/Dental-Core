@@ -71,7 +71,7 @@ const TIMELINE_READ = 'clinical_timeline.read';
 export class ClinicalRecordsResolver {
   constructor(private readonly s: ClinicalRecordsService) {}
 
-  @Query(() => ClinicalRecordPayload)
+  @Query(() => ClinicalRecordPayload, { nullable: true })
   @RequirePermissions(RECORD_READ)
   clinicalRecordByPatientId(@Args('patientId') id: string) {
     return this.s.findByPatientId(id);

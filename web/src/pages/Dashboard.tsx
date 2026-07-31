@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Users, UserPlus, CalendarCheck2, CheckCircle2, XCircle, ArrowUpRight, ArrowDownRight, Stethoscope, Clock, type LucideIcon } from 'lucide-react';
 import { Can, hasPermission } from '@/lib/auth';
+import { toLocalDateInputValue } from '@/lib/date';
 
 function fmtStatus(s: string) { return s.charAt(0) + s.slice(1).toLowerCase(); }
 function fmtTime(iso: string) { return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
@@ -73,6 +74,7 @@ export default function DashboardPage() {
   const [rangeLabel, setRangeLabel] = useState<string>('today');
   const [startDate, setStartDate] = useState(() => todayRange()[0]);
   const [endDate, setEndDate] = useState(() => todayRange()[1]);
+  const [rangeError, setRangeError] = useState('');
 
   const { dashboard, loading, error, refetch } = useDashboard(startDate, endDate);
   const canViewRevenue = hasPermission('dashboard.revenue.read');
@@ -86,10 +88,20 @@ export default function DashboardPage() {
       case 'month': [s, e] = monthRange(); break;
       case 'custom':
         setRangeLabel('custom');
+        setRangeError('');
         return;
     }
-    setRangeLabel(label); setStartDate(s); setEndDate(e);
+    setRangeLabel(label); setStartDate(s); setEndDate(e); setRangeError('');
     setTimeout(() => refetch({ input: { startDate: s, endDate: e } }), 0);
+  };
+
+  const applyCustomRange = () => {
+    if (startDate > endDate) {
+      setRangeError('Start date must be before or equal to end date.');
+      return;
+    }
+    setRangeError('');
+    refetch({ input: { startDate, endDate } });
   };
 
   if (loading) {
@@ -151,9 +163,10 @@ export default function DashboardPage() {
           </div>
           {rangeLabel === 'custom' && (
             <div className="mt-3 flex flex-col items-stretch gap-2 sm:flex-row sm:items-end">
-              <Input aria-label="Start date" type="date" className="w-full sm:w-40" value={startDate.slice(0, 10)} onChange={e => { setStartDate(e.target.value + 'T00:00:00Z'); setRangeLabel('custom'); }} />
-              <Input aria-label="End date" type="date" className="w-full sm:w-40" value={endDate.slice(0, 10)} onChange={e => { setEndDate(e.target.value + 'T23:59:59Z'); setRangeLabel('custom'); }} />
-              <Button variant="secondary" size="sm" onClick={() => refetch({ input: { startDate, endDate } })}>Apply</Button>
+              <Input aria-label="Start date" type="date" className="w-full sm:w-40" value={toLocalDateInputValue(new Date(startDate))} onChange={e => { setStartDate(new Date(`${e.target.value}T00:00:00`).toISOString()); setRangeLabel('custom'); setRangeError(''); }} aria-invalid={!!rangeError} aria-describedby={rangeError ? 'dashboard-date-range-error' : undefined} />
+              <Input aria-label="End date" type="date" className="w-full sm:w-40" value={toLocalDateInputValue(new Date(endDate))} onChange={e => { setEndDate(new Date(`${e.target.value}T23:59:59.999`).toISOString()); setRangeLabel('custom'); setRangeError(''); }} aria-invalid={!!rangeError} aria-describedby={rangeError ? 'dashboard-date-range-error' : undefined} />
+              <Button variant="secondary" size="sm" onClick={applyCustomRange}>Apply</Button>
+              {rangeError && <p id="dashboard-date-range-error" role="alert" className="text-sm text-destructive sm:col-span-full">{rangeError}</p>}
             </div>
           )}
         </div>

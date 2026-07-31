@@ -6,6 +6,40 @@ import { CreateCategoryInput, UpdateCategoryInput, CreateItemInput, UpdateItemIn
 export class InventoryService {
   constructor(private readonly prisma: PrismaService) {}
 
+  private async withSerializableTransaction<T>(
+    operation: (tx: any) => Promise<T>,
+  ): Promise<T> {
+    const maxAttempts = 3;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      try {
+        return await this.prisma.$transaction(operation, {
+          isolationLevel: 'Serializable',
+        });
+      } catch (error) {
+        if (!this.isWriteConflict(error)) throw error;
+        if (attempt === maxAttempts) {
+          throw new ConflictException(
+            'Inventory was modified concurrently. Please retry',
+          );
+        }
+      }
+    }
+
+    throw new ConflictException(
+      'Inventory was modified concurrently. Please retry',
+    );
+  }
+
+  private isWriteConflict(error: unknown): boolean {
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === 'P2034'
+    );
+  }
+
   // ═══ Categories ═══
   async listCategories() { return this.prisma.inventoryCategory.findMany({ where: { isActive: true }, orderBy: { name: 'asc' } }); }
   async createCategory(input: CreateCategoryInput) {
@@ -94,7 +128,7 @@ export class InventoryService {
 
   // ═══ Stock Movements ═══
   private async createMovement(itemId: string, type: string, qty: number, userId: string, extra?: any) {
-    return this.prisma.$transaction(async (tx: any) => {
+    return this.withSerializableTransaction(async (tx: any) => {
       const item = await tx.inventoryItem.findUnique({ where: { id: itemId } });
       if (!item) throw new NotFoundException('Item not found');
       const prev = Number(item.currentStock);
@@ -158,20 +192,94 @@ export class InventoryService {
   }
 
   async reverseMovement(input: ReverseMovementInput, userId: string) {
-    if (!input.reason?.trim()) throw new BadRequestException('Reversal reason is required');
-    const mov = await this.prisma.inventoryMovement.findUnique({ where: { id: input.movementId } });
-    if (!mov) throw new NotFoundException('Movement not found');
-    if (mov.reversedAt) throw new BadRequestException('Movement already reversed');
-    const reverseType = ['CONSUMPTION', 'ADJUSTMENT_OUT', 'EXPIRED', 'DAMAGED', 'LOST'].includes(mov.movementType) ? 'RETURN' : 'ADJUSTMENT_OUT';
-    const item = await this.prisma.inventoryItem.findUnique({ where: { id: mov.inventoryItemId } });
-    const prev = Number(item?.currentStock || 0);
-    const res = prev + Number(mov.quantity);
-    await this.prisma.$transaction(async (tx: any) => {
-      await tx.inventoryItem.update({ where: { id: mov.inventoryItemId }, data: { currentStock: res } });
-      await tx.inventoryMovement.create({ data: { inventoryItemId: mov.inventoryItemId, locationId: mov.locationId, batchId: mov.batchId, movementType: reverseType, quantity: mov.quantity, previousStock: prev, resultingStock: res, reason: `Reversal: ${input.reason}`, performedById: userId } });
-      await tx.inventoryMovement.update({ where: { id: input.movementId }, data: { reversedAt: new Date(), reversedById: userId, reversalReason: input.reason } });
+    const reason = input.reason?.trim();
+    if (!reason) throw new BadRequestException('Reversal reason is required');
+
+    return this.withSerializableTransaction(async (tx: any) => {
+      const movement = await tx.inventoryMovement.findUnique({
+        where: { id: input.movementId },
+      });
+      if (!movement) throw new NotFoundException('Movement not found');
+      if (movement.reversedAt)
+        throw new BadRequestException('Movement already reversed');
+
+      const outboundTypes = [
+        'CONSUMPTION',
+        'ADJUSTMENT_OUT',
+        'EXPIRED',
+        'DAMAGED',
+        'LOST',
+      ];
+      const inboundTypes = [
+        'INITIAL_STOCK',
+        'STOCK_IN',
+        'ADJUSTMENT_IN',
+        'RETURN',
+      ];
+      const reversesOutbound = outboundTypes.includes(movement.movementType);
+      const reversesInbound = inboundTypes.includes(movement.movementType);
+      if (!reversesOutbound && !reversesInbound) {
+        throw new BadRequestException(
+          `Movement type ${movement.movementType} cannot be reversed`,
+        );
+      }
+
+      const item = await tx.inventoryItem.findUnique({
+        where: { id: movement.inventoryItemId },
+      });
+      if (!item) throw new NotFoundException('Item not found');
+
+      const previousStock = Number(item.currentStock);
+      const quantity = Number(movement.quantity);
+      const resultingStock = reversesOutbound
+        ? previousStock + quantity
+        : previousStock - quantity;
+      if (resultingStock < 0) {
+        throw new BadRequestException(
+          `Insufficient stock to reverse movement. Available: ${previousStock}, required: ${quantity}`,
+        );
+      }
+
+      const claimed = await tx.inventoryMovement.updateMany({
+        where: { id: input.movementId, reversedAt: null },
+        data: {
+          reversedAt: new Date(),
+          reversedById: userId,
+          reversalReason: reason,
+        },
+      });
+      if (claimed.count !== 1)
+        throw new BadRequestException('Movement already reversed');
+
+      if (reversesOutbound && movement.batchId) {
+        await tx.inventoryBatch.update({
+          where: { id: movement.batchId },
+          data: { currentQuantity: { increment: quantity } },
+        });
+      }
+
+      await tx.inventoryItem.update({
+        where: { id: movement.inventoryItemId },
+        data: { currentStock: resultingStock },
+      });
+      await tx.inventoryMovement.create({
+        data: {
+          inventoryItemId: movement.inventoryItemId,
+          locationId: movement.locationId,
+          batchId: movement.batchId,
+          movementType: reversesOutbound ? 'RETURN' : 'ADJUSTMENT_OUT',
+          quantity,
+          previousStock,
+          resultingStock,
+          reason: `Reversal: ${reason}`,
+          performedById: userId,
+        },
+      });
+
+      return tx.inventoryMovement.findUnique({
+        where: { id: input.movementId },
+      });
     });
-    return this.prisma.inventoryMovement.findUnique({ where: { id: input.movementId } });
   }
 
   // ═══ Movements ═══

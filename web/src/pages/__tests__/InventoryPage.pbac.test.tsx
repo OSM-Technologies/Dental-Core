@@ -16,6 +16,7 @@ import InventoryPage from '@/pages/InventoryPage';
 
 const emptyInventory = {
   items: [] as Array<Record<string, unknown>>,
+  categories: [] as Array<Record<string, unknown>>,
   summary: {
     totalItems: 0,
     lowStockCount: 0,
@@ -35,6 +36,8 @@ const emptyInventory = {
   stockIn: vi.fn(),
   consume: vi.fn(),
   adjust: vi.fn(),
+  createCategory: vi.fn(),
+  createItem: vi.fn(),
 };
 
 describe('InventoryPage PBAC rendering', () => {
@@ -68,13 +71,45 @@ describe('InventoryPage PBAC rendering', () => {
     expect(screen.getByRole('button', { name: /consume/i })).toBeDefined();
     expect(screen.getByRole('button', { name: /adjust/i })).toBeDefined();
   });
+
+  it('hides catalog creation without category and item permissions', () => {
+    seedTestSession({
+      permissions: ['inventory.read', 'inventory.movement.create'],
+    });
+
+    render(<InventoryPage />);
+
+    expect(screen.queryByRole('button', { name: 'Nueva categoría' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Nuevo artículo' })).toBeNull();
+  });
+
+  it('shows catalog creation with category and item permissions', () => {
+    seedTestSession({
+      permissions: [
+        'inventory.read',
+        'inventory.category.create',
+        'inventory.item.create',
+      ],
+    });
+
+    render(<InventoryPage />);
+
+    expect(screen.getByRole('button', { name: 'Nueva categoría' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Nuevo artículo' })).toBeDefined();
+  });
 });
 
 describe('InventoryPage behavior', () => {
   beforeEach(() => {
     clearTestSession();
     seedTestSession({
-      permissions: ['inventory.read', 'inventory.movement.create', 'inventory.movement.adjust'],
+      permissions: [
+        'inventory.read',
+        'inventory.category.create',
+        'inventory.item.create',
+        'inventory.movement.create',
+        'inventory.movement.adjust',
+      ],
     });
   });
 
@@ -209,7 +244,82 @@ describe('InventoryPage behavior', () => {
 
     await user.click(screen.getByRole('button', { name: /stock in/i }));
 
-    expect(screen.getByLabelText('Item ID *')).toHaveAttribute('id', 'inventory-item-id');
+    expect(screen.getByLabelText('Artículo *')).toHaveAttribute('id', 'inventory-item-id');
     expect(screen.getByLabelText('Quantity *')).toHaveAttribute('id', 'inventory-quantity');
+    expect(screen.queryByPlaceholderText('UUID')).toBeNull();
+    expect(screen.getByRole('option', { name: 'COD-001 · Resina Compuesta' })).toBeDefined();
+  });
+
+  it('creates a category and keeps the dialog open on failure', async () => {
+    const user = userEvent.setup();
+    const createCategory = vi.fn()
+      .mockRejectedValueOnce(new Error('internal details'))
+      .mockResolvedValueOnce(undefined);
+    useInventoryMock.mockReturnValue({
+      ...emptyInventory,
+      createCategory,
+    });
+    render(<InventoryPage />);
+
+    await user.click(screen.getByRole('button', { name: 'Nueva categoría' }));
+    await user.type(screen.getByLabelText('Nombre de categoría *'), 'Materiales');
+    await user.click(screen.getByRole('button', { name: 'Crear categoría' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No se pudo crear la categoría.',
+    );
+    expect(screen.getByRole('dialog')).toBeDefined();
+
+    await user.click(screen.getByRole('button', { name: 'Crear categoría' }));
+    expect(createCategory).toHaveBeenLastCalledWith({ name: 'Materiales' });
+  });
+
+  it('creates an inventory item from a visible category', async () => {
+    const user = userEvent.setup();
+    const createItem = vi.fn().mockResolvedValue(undefined);
+    useInventoryMock.mockReturnValue({
+      ...emptyInventory,
+      categories: [{ id: 'cat-1', name: 'Materiales', isActive: true }],
+      createItem,
+    });
+    render(<InventoryPage />);
+
+    await user.click(screen.getByRole('button', { name: 'Nuevo artículo' }));
+    await user.type(screen.getByLabelText('Código *'), 'res-001');
+    await user.type(screen.getByLabelText('Nombre *'), 'Resina compuesta');
+    await user.selectOptions(screen.getByLabelText('Categoría *'), 'cat-1');
+    await user.clear(screen.getByLabelText('Stock mínimo'));
+    await user.type(screen.getByLabelText('Stock mínimo'), '5');
+    await user.click(screen.getByRole('button', { name: 'Crear artículo' }));
+
+    expect(createItem).toHaveBeenCalledWith({
+      categoryId: 'cat-1',
+      code: 'RES-001',
+      minimumStock: 5,
+      name: 'Resina compuesta',
+      unitOfMeasure: 'UNIT',
+    });
+  });
+
+  it('registers stock using the selected inventory item id', async () => {
+    const user = userEvent.setup();
+    const stockIn = vi.fn().mockResolvedValue(undefined);
+    useInventoryMock.mockReturnValue({
+      ...emptyInventory,
+      items: mockItems,
+      stockIn,
+    });
+    render(<InventoryPage />);
+
+    await user.click(screen.getByRole('button', { name: /stock in/i }));
+    await user.selectOptions(screen.getByLabelText('Artículo *'), 'item-1');
+    await user.clear(screen.getByLabelText('Quantity *'));
+    await user.type(screen.getByLabelText('Quantity *'), '3');
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    expect(stockIn).toHaveBeenCalledWith({
+      inventoryItemId: 'item-1',
+      quantity: 3,
+    });
   });
 });

@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { ErrorAlert } from '@/components/shared/ErrorAlert';
+import { hasAllPermissions, hasPermission } from '@/lib/auth';
 
 interface Permission {
   id: string;
@@ -212,11 +214,26 @@ export default function AccessControlPage() {
   const [permissionToAssign, setPermissionToAssign] = useState('');
   const [directAllowed, setDirectAllowed] = useState(true);
   const [removal, setRemoval] = useState<AccessRemoval | null>(null);
+  const [pendingAction, setPendingAction] = useState('');
+  const [actionError, setActionError] = useState('');
   const selectedRoleCodeValue = selectedRoleCode || roles[0]?.code || '';
   const selectedUserIdValue = selectedUserId || users[0]?.id || '';
   const roleToAssignValue = roleToAssign || roles[0]?.code || '';
   const permissionToAssignValue =
     permissionToAssign || permissions[0]?.code || '';
+  const canCreateRole = hasPermission('role.create');
+  const canManageRolePermissions = hasAllPermissions([
+    'role.update',
+    'permission.assign',
+  ]);
+  const canManageUserRoles = hasAllPermissions([
+    'role.assign',
+    'user.update',
+  ]);
+  const canManageUserPermissions = hasAllPermissions([
+    'permission.assign',
+    'user.update',
+  ]);
 
   const effectiveQuery = useQuery<{ effectivePermissions: EffectivePermissions }>(
     EFFECTIVE_QUERY,
@@ -246,19 +263,46 @@ export default function AccessControlPage() {
     await Promise.all([refetch(), effectiveQuery.refetch()]);
   }
 
+  async function runAccessAction(
+    action: string,
+    operation: () => Promise<unknown>,
+    failureMessage: string,
+  ) {
+    if (pendingAction) return;
+    setPendingAction(action);
+    setActionError('');
+    try {
+      await operation();
+    } catch {
+      setActionError(failureMessage);
+    } finally {
+      setPendingAction('');
+    }
+  }
+
   async function handleCreateRole() {
-    if (!newRoleCode.trim() || !newRoleName.trim()) return;
-    await createRole({
-      variables: { input: { code: newRoleCode, name: newRoleName } },
-    });
-    setSelectedRoleCode(newRoleCode.trim().toUpperCase().replace(/\s+/g, '_'));
-    setNewRoleCode('');
-    setNewRoleName('');
-    await refetch();
+    if (
+      !canCreateRole ||
+      !newRoleCode.trim() ||
+      !newRoleName.trim()
+    ) return;
+    await runAccessAction(
+      'create-role',
+      async () => {
+        await createRole({
+          variables: { input: { code: newRoleCode, name: newRoleName } },
+        });
+        setSelectedRoleCode(newRoleCode.trim().toUpperCase().replace(/\s+/g, '_'));
+        setNewRoleCode('');
+        setNewRoleName('');
+        await refetch();
+      },
+      'No se pudo crear el rol. Intenta nuevamente.',
+    );
   }
 
   async function toggleRolePermission(permissionCode: string, checked: boolean) {
-    if (!selectedRole) return;
+    if (!canManageRolePermissions || !selectedRole) return;
     if (!checked) {
       const permission = permissions.find((item) => item.code === permissionCode);
       setRemoval({
@@ -270,26 +314,42 @@ export default function AccessControlPage() {
       return;
     }
 
-    await assignPermissionToRole({
-      variables: {
-        input: { roleCode: selectedRole.code, permissionCode },
+    await runAccessAction(
+      `role-permission:${permissionCode}`,
+      async () => {
+        await assignPermissionToRole({
+          variables: {
+            input: { roleCode: selectedRole.code, permissionCode },
+          },
+        });
+        await refetchAccess();
       },
-    });
-    await refetchAccess();
+      'No se pudo asignar el permiso al rol. Intenta nuevamente.',
+    );
   }
 
   async function handleAssignRoleToUser() {
-    if (!selectedUserIdValue || !roleToAssignValue) return;
-    await assignRoleToUser({
-      variables: {
-        input: { userId: selectedUserIdValue, roleCode: roleToAssignValue },
+    if (
+      !canManageUserRoles ||
+      !selectedUserIdValue ||
+      !roleToAssignValue
+    ) return;
+    await runAccessAction(
+      'assign-user-role',
+      async () => {
+        await assignRoleToUser({
+          variables: {
+            input: { userId: selectedUserIdValue, roleCode: roleToAssignValue },
+          },
+        });
+        await refetchAccess();
       },
-    });
-    await refetchAccess();
+      'No se pudo asignar el rol. Intenta nuevamente.',
+    );
   }
 
   function handleRemoveRoleFromUser(roleCode: string) {
-    if (!selectedUserIdValue) return;
+    if (!canManageUserRoles || !selectedUserIdValue) return;
     setRemoval({
       type: 'user-role',
       userId: selectedUserIdValue,
@@ -298,21 +358,31 @@ export default function AccessControlPage() {
   }
 
   async function handleAssignUserPermission() {
-    if (!selectedUserIdValue || !permissionToAssignValue) return;
-    await assignUserPermission({
-      variables: {
-        input: {
-          userId: selectedUserIdValue,
-          permissionCode: permissionToAssignValue,
-          allowed: directAllowed,
-        },
+    if (
+      !canManageUserPermissions ||
+      !selectedUserIdValue ||
+      !permissionToAssignValue
+    ) return;
+    await runAccessAction(
+      'assign-user-permission',
+      async () => {
+        await assignUserPermission({
+          variables: {
+            input: {
+              userId: selectedUserIdValue,
+              permissionCode: permissionToAssignValue,
+              allowed: directAllowed,
+            },
+          },
+        });
+        await refetchAccess();
       },
-    });
-    await refetchAccess();
+      'No se pudo guardar el permiso directo. Intenta nuevamente.',
+    );
   }
 
   function handleRemoveDirectPermission(permissionCode: string) {
-    if (!selectedUserIdValue) return;
+    if (!canManageUserPermissions || !selectedUserIdValue) return;
     setRemoval({
       type: 'direct-permission',
       userId: selectedUserIdValue,
@@ -323,7 +393,10 @@ export default function AccessControlPage() {
   async function confirmRemoval() {
     if (!removal) return;
 
-    if (removal.type === 'role-permission') {
+    if (
+      removal.type === 'role-permission' &&
+      canManageRolePermissions
+    ) {
       await removePermissionFromRole({
         variables: {
           input: {
@@ -333,14 +406,17 @@ export default function AccessControlPage() {
         },
       });
     }
-    if (removal.type === 'user-role') {
+    if (removal.type === 'user-role' && canManageUserRoles) {
       await removeRoleFromUser({
         variables: {
           input: { userId: removal.userId, roleCode: removal.roleCode },
         },
       });
     }
-    if (removal.type === 'direct-permission') {
+    if (
+      removal.type === 'direct-permission' &&
+      canManageUserPermissions
+    ) {
       await removeUserPermission({
         variables: {
           userId: removal.userId,
@@ -368,6 +444,8 @@ export default function AccessControlPage() {
         <ShieldCheck className="size-6 text-secondary" />
       </div>
 
+      {actionError && <ErrorAlert message={actionError} />}
+
       <section className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
         <div className="min-w-0 rounded-lg border border-border bg-card p-4">
           <div className="mb-4 flex flex-wrap items-end gap-3">
@@ -385,23 +463,31 @@ export default function AccessControlPage() {
                 ))}
               </NativeSelect>
             </label>
-            <div className="grid w-full min-w-0 flex-1 basis-full grid-cols-1 gap-2 sm:min-w-72 sm:basis-auto sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-              <Input
-                aria-label="Código del nuevo rol"
-                placeholder="Codigo"
-                value={newRoleCode}
-                onChange={(event) => setNewRoleCode(event.target.value)}
-              />
-              <Input
-                aria-label="Nombre del nuevo rol"
-                placeholder="Nombre"
-                value={newRoleName}
-                onChange={(event) => setNewRoleName(event.target.value)}
-              />
-              <Button type="button" onClick={handleCreateRole}>
-                Crear
-              </Button>
-            </div>
+            {canCreateRole && (
+              <div className="grid w-full min-w-0 flex-1 basis-full grid-cols-1 gap-2 sm:min-w-72 sm:basis-auto sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+                <Input
+                  aria-label="Código del nuevo rol"
+                  placeholder="Codigo"
+                  value={newRoleCode}
+                  onChange={(event) => setNewRoleCode(event.target.value)}
+                  disabled={Boolean(pendingAction)}
+                />
+                <Input
+                  aria-label="Nombre del nuevo rol"
+                  placeholder="Nombre"
+                  value={newRoleName}
+                  onChange={(event) => setNewRoleName(event.target.value)}
+                  disabled={Boolean(pendingAction)}
+                />
+                <Button
+                  type="button"
+                  onClick={handleCreateRole}
+                  disabled={Boolean(pendingAction)}
+                >
+                  {pendingAction === 'create-role' ? 'Creando...' : 'Crear'}
+                </Button>
+              </div>
+            )}
           </div>
 
           {selectedRole && (
@@ -431,6 +517,10 @@ export default function AccessControlPage() {
                       <input
                         type="checkbox"
                         checked={selectedRolePermissions.has(permission.code)}
+                        disabled={
+                          !canManageRolePermissions ||
+                          Boolean(pendingAction)
+                        }
                         onChange={(event) =>
                           toggleRolePermission(
                             permission.code,
@@ -481,36 +571,47 @@ export default function AccessControlPage() {
             <h2 className="mb-3 text-sm font-semibold text-foreground">
               Roles del usuario
             </h2>
-            <div className="mb-3 flex min-w-0 flex-col gap-2 sm:flex-row">
-              <NativeSelect
-                aria-label="Rol para asignar"
-                value={roleToAssignValue}
-                onChange={(event) => setRoleToAssign(event.target.value)}
-              >
-                {roles.map((role) => (
-                  <option key={role.code} value={role.code}>
-                    {role.name}
-                  </option>
-                ))}
-              </NativeSelect>
-              <Button type="button" onClick={handleAssignRoleToUser}>
-                Asignar
-              </Button>
-            </div>
+            {canManageUserRoles && (
+              <div className="mb-3 flex min-w-0 flex-col gap-2 sm:flex-row">
+                <NativeSelect
+                  aria-label="Rol para asignar"
+                  value={roleToAssignValue}
+                  onChange={(event) => setRoleToAssign(event.target.value)}
+                  disabled={Boolean(pendingAction)}
+                >
+                  {roles.map((role) => (
+                    <option key={role.code} value={role.code}>
+                      {role.name}
+                    </option>
+                  ))}
+                </NativeSelect>
+                <Button
+                  type="button"
+                  onClick={handleAssignRoleToUser}
+                  disabled={Boolean(pendingAction)}
+                >
+                  {pendingAction === 'assign-user-role'
+                    ? 'Asignando...'
+                    : 'Asignar'}
+                </Button>
+              </div>
+            )}
             <div className="flex flex-wrap gap-2">
               {(effective?.roles ?? selectedUser?.roles ?? []).map((roleCode) => (
                 <Badge key={roleCode} variant="outline">
                   {roleCode}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    className="ml-1 text-muted-foreground hover:text-destructive"
-                    aria-label={`Quitar rol ${roleCode}`}
-                    onClick={() => handleRemoveRoleFromUser(roleCode)}
-                  >
-                    <X />
-                  </Button>
+                  {canManageUserRoles && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      className="ml-1 text-muted-foreground hover:text-destructive"
+                      aria-label={`Quitar rol ${roleCode}`}
+                      onClick={() => handleRemoveRoleFromUser(roleCode)}
+                    >
+                      <X data-icon="inline-end" />
+                    </Button>
+                  )}
                 </Badge>
               ))}
             </div>
@@ -520,30 +621,40 @@ export default function AccessControlPage() {
             <h2 className="mb-3 text-sm font-semibold text-foreground">
               Permisos directos
             </h2>
-            <div className="mb-3 grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
-              <NativeSelect
-                aria-label="Permiso directo"
-                value={permissionToAssignValue}
-                onChange={(event) => setPermissionToAssign(event.target.value)}
-              >
-                {permissions.map((permission) => (
-                  <option key={permission.code} value={permission.code}>
-                    {permission.code}
-                  </option>
-                ))}
-              </NativeSelect>
-              <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                <input
-                  type="checkbox"
-                  checked={directAllowed}
-                  onChange={(event) => setDirectAllowed(event.target.checked)}
-                />
-                Permitir
-              </label>
-              <Button type="button" onClick={handleAssignUserPermission}>
-                Guardar
-              </Button>
-            </div>
+            {canManageUserPermissions && (
+              <div className="mb-3 grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+                <NativeSelect
+                  aria-label="Permiso directo"
+                  value={permissionToAssignValue}
+                  onChange={(event) => setPermissionToAssign(event.target.value)}
+                  disabled={Boolean(pendingAction)}
+                >
+                  {permissions.map((permission) => (
+                    <option key={permission.code} value={permission.code}>
+                      {permission.code}
+                    </option>
+                  ))}
+                </NativeSelect>
+                <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <input
+                    type="checkbox"
+                    checked={directAllowed}
+                    onChange={(event) => setDirectAllowed(event.target.checked)}
+                    disabled={Boolean(pendingAction)}
+                  />
+                  Permitir
+                </label>
+                <Button
+                  type="button"
+                  onClick={handleAssignUserPermission}
+                  disabled={Boolean(pendingAction)}
+                >
+                  {pendingAction === 'assign-user-permission'
+                    ? 'Guardando...'
+                    : 'Guardar'}
+                </Button>
+              </div>
+            )}
             <div className="flex flex-wrap gap-2">
               {(effective?.directPermissions ?? []).map((permission) => (
                 <Badge
@@ -551,16 +662,18 @@ export default function AccessControlPage() {
                   variant={permission.allowed ? 'secondary' : 'destructive'}
                 >
                   {permission.allowed ? '+' : '-'} {permission.code}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    className="ml-1 text-muted-foreground hover:text-foreground"
-                    aria-label={`Quitar permiso ${permission.code}`}
-                    onClick={() => handleRemoveDirectPermission(permission.code)}
-                  >
-                    <X />
-                  </Button>
+                  {canManageUserPermissions && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      className="ml-1 text-muted-foreground hover:text-foreground"
+                      aria-label={`Quitar permiso ${permission.code}`}
+                      onClick={() => handleRemoveDirectPermission(permission.code)}
+                    >
+                      <X data-icon="inline-end" />
+                    </Button>
+                  )}
                 </Badge>
               ))}
             </div>

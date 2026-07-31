@@ -190,6 +190,7 @@ export default function TreatmentCatalogPage() {
   const [editing, setEditing] = useState<Treatment | undefined>();
   const [deletingTarget, setDeletingTarget] = useState<Treatment | null>(null);
 
+  const canCreate = hasPermission('treatment.create');
   const canUpdate = hasPermission('treatment.update');
   const canDeactivate = hasPermission('treatment.deactivate');
 
@@ -236,7 +237,11 @@ export default function TreatmentCatalogPage() {
         {!loading && !error && treatments.length === 0 && (
           <EmptyState
             message="No se encontraron tratamientos"
-            action={<Button onClick={() => setShowDialog(true)}>+ Nuevo Tratamiento</Button>}
+            action={
+              canCreate
+                ? <Button onClick={() => setShowDialog(true)}>+ Nuevo Tratamiento</Button>
+                : undefined
+            }
           />
         )}
 
@@ -251,19 +256,23 @@ export default function TreatmentCatalogPage() {
           ))}
         </div>
 
-        <div className="mt-4">
-          <Button className="w-full" onClick={() => setShowDialog(true)}>
-            + Nuevo Tratamiento
-          </Button>
-        </div>
+        {canCreate && (
+          <div className="mt-4">
+            <Button className="w-full" onClick={() => setShowDialog(true)}>
+              + Nuevo Tratamiento
+            </Button>
+          </div>
+        )}
       </div>
 
-      <TreatmentDialog
-        open={showDialog}
-        onClose={() => setShowDialog(false)}
-        onSave={handleSave}
-        canDelete={false}
-      />
+      {canCreate && (
+        <TreatmentDialog
+          open={showDialog}
+          onClose={() => setShowDialog(false)}
+          onSave={handleSave}
+          canDelete={false}
+        />
+      )}
       <TreatmentDialog
         key={editing?.id || 'create'}
         open={!!editing}

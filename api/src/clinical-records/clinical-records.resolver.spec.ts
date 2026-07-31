@@ -84,6 +84,14 @@ describe('ClinicalRecordsResolver', () => {
     expect(r.id).toBe('cr1');
   });
 
+  it('returns null when the patient does not have a clinical record', async () => {
+    s.findByPatientId.mockResolvedValue(null);
+
+    await expect(
+      resolver.clinicalRecordByPatientId('p1'),
+    ).resolves.toBeNull();
+  });
+
   it('patientClinicalSummary delegates', async () => {
     s.getPatientSummary.mockResolvedValue({
       patientId: 'p1',

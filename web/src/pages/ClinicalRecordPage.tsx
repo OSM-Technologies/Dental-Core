@@ -11,6 +11,9 @@ import { Label } from '@/components/ui/label';
 import { FormField, FormMessage } from '@/components/ui/form-field';
 import { NativeSelect } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { ErrorAlert } from '@/components/shared/ErrorAlert';
+import { hasPermission } from '@/lib/auth';
+import { toLocalDateInputValue } from '@/lib/date';
 import { AlertTriangle, Phone, Mail, Calendar, Clock, ArrowLeft, FileText, Plus, ChevronDown, ChevronRight } from 'lucide-react';
 
 type ArchiveTarget = {
@@ -22,80 +25,117 @@ type ArchiveTarget = {
 // ── Helpers ──
 
 function severityColor(s: string) { return s === 'SEVERE' ? 'text-red-600' : s === 'MODERATE' ? 'text-amber-600' : 'text-gray-500'; }
-function SectionHeader({ title, count, open, onToggle, onAdd }: { title: string; count: number; open: boolean; onToggle: () => void; onAdd: () => void }) {
+function SectionHeader({ title, count, open, onToggle, onAdd, canAdd }: { title: string; count: number; open: boolean; onToggle: () => void; onAdd: () => void; canAdd: boolean }) {
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      onClick={onToggle}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle(); } }}
-      className="flex items-center justify-between w-full p-3 text-left hover:bg-gray-50 rounded transition-colors cursor-pointer"
-    >
-      <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2 p-3">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="flex min-w-0 flex-1 items-center gap-2 rounded text-left outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      >
         {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
         <span className="font-semibold text-sm">{title}</span>
         <span className="text-xs text-muted-foreground/60">({count})</span>
-      </div>
-      <Button variant="secondary" type="button" className="text-xs h-7 px-2" onClick={(e) => { e.stopPropagation(); onAdd(); }}><Plus size={12} className="mr-1" />Add</Button>
+      </button>
+      {canAdd && <Button variant="secondary" type="button" className="text-xs h-7 px-2" onClick={(e) => { e.stopPropagation(); onAdd(); }}><Plus data-icon="inline-start" />Add</Button>}
     </div>
   );
 }
 
 // ── Inline Forms ──
 
-function HistoryForm({ recordId, onSave, onCancel }: { recordId: string; onSave: (d: any) => void; onCancel: () => void }) {
+function useInlineMutation(onSave: (data: any) => Promise<unknown>) {
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+
+  const submit = async (
+    event: React.FormEvent,
+    payload: Record<string, unknown> | null,
+  ) => {
+    event.preventDefault();
+    if (!payload || saving) return;
+    setSaving(true);
+    setSaveError('');
+    try {
+      await onSave(payload);
+    } catch {
+      setSaveError('No se pudo guardar la información clínica.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return { saving, saveError, submit };
+}
+
+function HistoryForm({ recordId, onSave, onCancel }: { recordId: string; onSave: (d: any) => Promise<unknown>; onCancel: () => void }) {
   const [c, setC] = useState(''); const [d, setD] = useState(''); const [dt, setDt] = useState('');
+  const { saving, saveError, submit } = useInlineMutation(onSave);
   return (
-    <form onSubmit={(e) => { e.preventDefault(); if (!c.trim()) return; onSave({ clinicalRecordId: recordId, condition: c, description: d || undefined, diagnosedAt: dt || undefined }); }} className="space-y-2 p-3 border rounded mb-2">
-      <FormField><Label htmlFor="clinical-history-condition" className="text-xs">Condition *</Label><Input id="clinical-history-condition" value={c} onChange={(e) => setC(e.target.value)} placeholder="e.g. Hypertension" /></FormField>
-      <FormField><Label htmlFor="clinical-history-description" className="text-xs">Description</Label><Input id="clinical-history-description" value={d} onChange={(e) => setD(e.target.value)} placeholder="Details" /></FormField>
-      <FormField><Label htmlFor="clinical-history-diagnosed-at" className="text-xs">Diagnosed at</Label><Input id="clinical-history-diagnosed-at" type="date" value={dt} onChange={(e) => setDt(e.target.value)} /></FormField>
-      <div className="flex gap-2"><Button type="submit" className="text-xs h-7">Save</Button><Button type="button" variant="outline" className="text-xs h-7" onClick={onCancel}>Cancel</Button></div>
+    <form onSubmit={(e) => submit(e, c.trim() ? { clinicalRecordId: recordId, condition: c, description: d || undefined, diagnosedAt: dt || undefined } : null)} className="space-y-2 p-3 border rounded mb-2" aria-busy={saving}>
+      <fieldset disabled={saving} className="contents">
+        <FormField><Label htmlFor="clinical-history-condition" className="text-xs">Condition *</Label><Input id="clinical-history-condition" value={c} onChange={(e) => setC(e.target.value)} placeholder="e.g. Hypertension" /></FormField>
+        <FormField><Label htmlFor="clinical-history-description" className="text-xs">Description</Label><Input id="clinical-history-description" value={d} onChange={(e) => setD(e.target.value)} placeholder="Details" /></FormField>
+        <FormField><Label htmlFor="clinical-history-diagnosed-at" className="text-xs">Diagnosed at</Label><Input id="clinical-history-diagnosed-at" type="date" max={toLocalDateInputValue()} value={dt} onChange={(e) => setDt(e.target.value)} /></FormField>
+        <div className="flex gap-2"><Button type="submit" className="text-xs h-7">{saving ? 'Saving...' : 'Save'}</Button><Button type="button" variant="outline" className="text-xs h-7" onClick={onCancel}>Cancel</Button></div>
+      </fieldset>
+      {saveError && <FormMessage role="alert">{saveError}</FormMessage>}
     </form>
   );
 }
 
-function AllergyForm({ recordId, onSave, onCancel }: { recordId: string; onSave: (d: any) => void; onCancel: () => void }) {
+function AllergyForm({ recordId, onSave, onCancel }: { recordId: string; onSave: (d: any) => Promise<unknown>; onCancel: () => void }) {
   const [a, setA] = useState(''); const [r, setR] = useState(''); const [s, setS] = useState('UNKNOWN'); const [n, setN] = useState('');
+  const { saving, saveError, submit } = useInlineMutation(onSave);
   return (
-    <form onSubmit={(e) => { e.preventDefault(); if (!a.trim()) return; onSave({ clinicalRecordId: recordId, allergen: a, reaction: r || undefined, severity: s, notes: n || undefined }); }} className="space-y-2 p-3 border rounded mb-2">
-      <FormField><Label htmlFor="clinical-allergy-allergen" className="text-xs">Allergen *</Label><Input id="clinical-allergy-allergen" value={a} onChange={(e) => setA(e.target.value)} placeholder="e.g. Penicillin" /></FormField>
-      <FormField><Label htmlFor="clinical-allergy-reaction" className="text-xs">Reaction</Label><Input id="clinical-allergy-reaction" value={r} onChange={(e) => setR(e.target.value)} placeholder="e.g. Rash" /></FormField>
-      <FormField>
-        <Label htmlFor="clinical-allergy-severity" className="text-xs">Severity</Label>
-        <NativeSelect id="clinical-allergy-severity" value={s} onChange={(e) => setS(e.target.value)}>
-          <option value="UNKNOWN">Unknown</option><option value="MILD">Mild</option><option value="MODERATE">Moderate</option><option value="SEVERE">Severe</option>
-        </NativeSelect>
-      </FormField>
-      <FormField><Label htmlFor="clinical-allergy-notes" className="text-xs">Notes</Label><Input id="clinical-allergy-notes" value={n} onChange={(e) => setN(e.target.value)} /></FormField>
-      <div className="flex gap-2"><Button type="submit" className="text-xs h-7">Save</Button><Button type="button" variant="outline" className="text-xs h-7" onClick={onCancel}>Cancel</Button></div>
+    <form onSubmit={(e) => submit(e, a.trim() ? { clinicalRecordId: recordId, allergen: a, reaction: r || undefined, severity: s, notes: n || undefined } : null)} className="space-y-2 p-3 border rounded mb-2" aria-busy={saving}>
+      <fieldset disabled={saving} className="contents">
+        <FormField><Label htmlFor="clinical-allergy-allergen" className="text-xs">Allergen *</Label><Input id="clinical-allergy-allergen" value={a} onChange={(e) => setA(e.target.value)} placeholder="e.g. Penicillin" /></FormField>
+        <FormField><Label htmlFor="clinical-allergy-reaction" className="text-xs">Reaction</Label><Input id="clinical-allergy-reaction" value={r} onChange={(e) => setR(e.target.value)} placeholder="e.g. Rash" /></FormField>
+        <FormField>
+          <Label htmlFor="clinical-allergy-severity" className="text-xs">Severity</Label>
+          <NativeSelect id="clinical-allergy-severity" value={s} onChange={(e) => setS(e.target.value)}>
+            <option value="UNKNOWN">Unknown</option><option value="MILD">Mild</option><option value="MODERATE">Moderate</option><option value="SEVERE">Severe</option>
+          </NativeSelect>
+        </FormField>
+        <FormField><Label htmlFor="clinical-allergy-notes" className="text-xs">Notes</Label><Input id="clinical-allergy-notes" value={n} onChange={(e) => setN(e.target.value)} /></FormField>
+        <div className="flex gap-2"><Button type="submit" className="text-xs h-7">{saving ? 'Saving...' : 'Save'}</Button><Button type="button" variant="outline" className="text-xs h-7" onClick={onCancel}>Cancel</Button></div>
+      </fieldset>
+      {saveError && <FormMessage role="alert">{saveError}</FormMessage>}
     </form>
   );
 }
 
-function MedicationForm({ recordId, onSave, onCancel }: { recordId: string; onSave: (d: any) => void; onCancel: () => void }) {
+function MedicationForm({ recordId, onSave, onCancel }: { recordId: string; onSave: (d: any) => Promise<unknown>; onCancel: () => void }) {
   const [nm, setNm] = useState(''); const [dos, setDos] = useState(''); const [freq, setFreq] = useState(''); const [rt, setRt] = useState(''); const [st, setSt] = useState(''); const [nt, setNt] = useState('');
+  const { saving, saveError, submit } = useInlineMutation(onSave);
   return (
-    <form onSubmit={(e) => { e.preventDefault(); if (!nm.trim()) return; onSave({ clinicalRecordId: recordId, name: nm, dosage: dos || undefined, frequency: freq || undefined, route: rt || undefined, startedAt: st || undefined, notes: nt || undefined }); }} className="space-y-2 p-3 border rounded mb-2">
+    <form onSubmit={(e) => submit(e, nm.trim() ? { clinicalRecordId: recordId, name: nm, dosage: dos || undefined, frequency: freq || undefined, route: rt || undefined, startedAt: st || undefined, notes: nt || undefined } : null)} className="space-y-2 p-3 border rounded mb-2" aria-busy={saving}>
+      <fieldset disabled={saving} className="contents">
       <FormField><Label htmlFor="clinical-medication-name" className="text-xs">Name *</Label><Input id="clinical-medication-name" value={nm} onChange={(e) => setNm(e.target.value)} placeholder="e.g. Amoxicillin" /></FormField>
       <div className="grid gap-2 md:grid-cols-2">
         <FormField><Label htmlFor="clinical-medication-dosage" className="text-xs">Dosage</Label><Input id="clinical-medication-dosage" value={dos} onChange={(e) => setDos(e.target.value)} placeholder="500mg" /></FormField>
         <FormField><Label htmlFor="clinical-medication-frequency" className="text-xs">Frequency</Label><Input id="clinical-medication-frequency" value={freq} onChange={(e) => setFreq(e.target.value)} placeholder="TID" /></FormField>
       </div>
       <FormField><Label htmlFor="clinical-medication-route" className="text-xs">Route</Label><Input id="clinical-medication-route" value={rt} onChange={(e) => setRt(e.target.value)} placeholder="Oral" /></FormField>
-      <FormField><Label htmlFor="clinical-medication-started-at" className="text-xs">Started at</Label><Input id="clinical-medication-started-at" type="date" value={st} onChange={(e) => setSt(e.target.value)} /></FormField>
+      <FormField><Label htmlFor="clinical-medication-started-at" className="text-xs">Started at</Label><Input id="clinical-medication-started-at" type="date" max={toLocalDateInputValue()} value={st} onChange={(e) => setSt(e.target.value)} /></FormField>
       <FormField><Label htmlFor="clinical-medication-notes" className="text-xs">Notes</Label><Input id="clinical-medication-notes" value={nt} onChange={(e) => setNt(e.target.value)} /></FormField>
-      <div className="flex gap-2"><Button type="submit" className="text-xs h-7">Save</Button><Button type="button" variant="outline" className="text-xs h-7" onClick={onCancel}>Cancel</Button></div>
+      <div className="flex gap-2"><Button type="submit" className="text-xs h-7">{saving ? 'Saving...' : 'Save'}</Button><Button type="button" variant="outline" className="text-xs h-7" onClick={onCancel}>Cancel</Button></div>
+      </fieldset>
+      {saveError && <FormMessage role="alert">{saveError}</FormMessage>}
     </form>
   );
 }
 
 // ── Note Form ──
 
-function NoteForm({ recordId, onSave, onCancel }: { recordId: string; onSave: (d: any) => void; onCancel: () => void }) {
+function NoteForm({ recordId, onSave, onCancel }: { recordId: string; onSave: (d: any) => Promise<unknown>; onCancel: () => void }) {
   const [nt, setNt] = useState('GENERAL'); const [s, setS] = useState(''); const [o, setO] = useState(''); const [a, setA] = useState(''); const [p, setP] = useState(''); const [gn, setGn] = useState('');
+  const { saving, saveError, submit } = useInlineMutation(onSave);
   return (
-    <form onSubmit={(e) => { e.preventDefault(); onSave({ clinicalRecordId: recordId, noteType: nt, subjective: s || undefined, objective: o || undefined, assessment: a || undefined, plan: p || undefined, generalNote: gn || undefined }); }} className="space-y-2 p-3 border rounded mb-2">
+    <form onSubmit={(e) => submit(e, { clinicalRecordId: recordId, noteType: nt, subjective: s || undefined, objective: o || undefined, assessment: a || undefined, plan: p || undefined, generalNote: gn || undefined })} className="space-y-2 p-3 border rounded mb-2" aria-busy={saving}>
+      <fieldset disabled={saving} className="contents">
       <FormField>
         <Label htmlFor="clinical-note-type" className="text-xs">Type</Label>
         <NativeSelect id="clinical-note-type" value={nt} onChange={(e) => setNt(e.target.value)}>
@@ -107,21 +147,27 @@ function NoteForm({ recordId, onSave, onCancel }: { recordId: string; onSave: (d
       <FormField><Label htmlFor="clinical-note-assessment" className="text-xs">Assessment</Label><Input id="clinical-note-assessment" value={a} onChange={(e) => setA(e.target.value)} placeholder="Diagnosis..." /></FormField>
       <FormField><Label htmlFor="clinical-note-plan" className="text-xs">Plan</Label><Input id="clinical-note-plan" value={p} onChange={(e) => setP(e.target.value)} placeholder="Treatment plan..." /></FormField>
       <FormField><Label htmlFor="clinical-note-general" className="text-xs">General Note</Label><Input id="clinical-note-general" value={gn} onChange={(e) => setGn(e.target.value)} placeholder="Additional notes..." /></FormField>
-      <div className="flex gap-2"><Button type="submit" className="text-xs h-7">Save</Button><Button type="button" variant="outline" className="text-xs h-7" onClick={onCancel}>Cancel</Button></div>
+      <div className="flex gap-2"><Button type="submit" className="text-xs h-7">{saving ? 'Saving...' : 'Save'}</Button><Button type="button" variant="outline" className="text-xs h-7" onClick={onCancel}>Cancel</Button></div>
+      </fieldset>
+      {saveError && <FormMessage role="alert">{saveError}</FormMessage>}
     </form>
   );
 }
 
 // ── Diagnosis Form ──
 
-function DiagnosisForm({ recordId, onSave, onCancel }: { recordId: string; onSave: (d: any) => void; onCancel: () => void }) {
+function DiagnosisForm({ recordId, onSave, onCancel }: { recordId: string; onSave: (d: any) => Promise<unknown>; onCancel: () => void }) {
   const [title, setTitle] = useState(''); const [desc, setDesc] = useState(''); const [toothNum, setToothNum] = useState('');
+  const { saving, saveError, submit } = useInlineMutation(onSave);
   return (
-    <form onSubmit={(e) => { e.preventDefault(); if (!title.trim()) return; onSave({ clinicalRecordId: recordId, title, description: desc || undefined, toothNumber: toothNum ? parseInt(toothNum) : undefined }); }} className="space-y-2 p-3 border rounded mb-2">
-      <FormField><Label htmlFor="clinical-diagnosis-title" className="text-xs">Title *</Label><Input id="clinical-diagnosis-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Initial Caries" /></FormField>
-      <FormField><Label htmlFor="clinical-diagnosis-description" className="text-xs">Description</Label><Input id="clinical-diagnosis-description" value={desc} onChange={(e) => setDesc(e.target.value)} /></FormField>
-      <FormField><Label htmlFor="clinical-diagnosis-tooth" className="text-xs">Tooth # (optional)</Label><Input id="clinical-diagnosis-tooth" type="number" value={toothNum} onChange={(e) => setToothNum(e.target.value)} /></FormField>
-      <div className="flex gap-2"><Button type="submit" className="text-xs h-7">Save</Button><Button type="button" variant="outline" className="text-xs h-7" onClick={onCancel}>Cancel</Button></div>
+    <form onSubmit={(e) => submit(e, title.trim() ? { clinicalRecordId: recordId, title, description: desc || undefined, toothNumber: toothNum ? parseInt(toothNum) : undefined } : null)} className="space-y-2 p-3 border rounded mb-2" aria-busy={saving}>
+      <fieldset disabled={saving} className="contents">
+        <FormField><Label htmlFor="clinical-diagnosis-title" className="text-xs">Title *</Label><Input id="clinical-diagnosis-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Initial Caries" /></FormField>
+        <FormField><Label htmlFor="clinical-diagnosis-description" className="text-xs">Description</Label><Input id="clinical-diagnosis-description" value={desc} onChange={(e) => setDesc(e.target.value)} /></FormField>
+        <FormField><Label htmlFor="clinical-diagnosis-tooth" className="text-xs">Tooth # (optional)</Label><Input id="clinical-diagnosis-tooth" type="number" value={toothNum} onChange={(e) => setToothNum(e.target.value)} /></FormField>
+        <div className="flex gap-2"><Button type="submit" className="text-xs h-7">{saving ? 'Saving...' : 'Save'}</Button><Button type="button" variant="outline" className="text-xs h-7" onClick={onCancel}>Cancel</Button></div>
+      </fieldset>
+      {saveError && <FormMessage role="alert">{saveError}</FormMessage>}
     </form>
   );
 }
@@ -137,8 +183,27 @@ export default function ClinicalRecordPage() {
   const [toothNotes, setToothNotes] = useState('');
   const [savingTooth, setSavingTooth] = useState(false);
   const [toothError, setToothError] = useState('');
+  const [creatingRecord, setCreatingRecord] = useState(false);
+  const [createRecordError, setCreateRecordError] = useState('');
   const [showForm, setShowForm] = useState<string | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<ArchiveTarget | null>(null);
+  const [pendingAction, setPendingAction] = useState('');
+  const [actionError, setActionError] = useState('');
+  const canCreateRecord = hasPermission('clinical_record.create');
+  const canCreateHistory = hasPermission('medical_history.create');
+  const canArchiveHistory = hasPermission('medical_history.archive');
+  const canCreateAllergy = hasPermission('patient_allergy.create');
+  const canArchiveAllergy = hasPermission('patient_allergy.archive');
+  const canCreateMedication = hasPermission('patient_medication.create');
+  const canEndMedication = hasPermission('patient_medication.end');
+  const canArchiveMedication = hasPermission('patient_medication.archive');
+  const canUpdateOdontogram = hasPermission('odontogram.update');
+  const canCreateDiagnosis = hasPermission('diagnosis.create');
+  const canArchiveDiagnosis = hasPermission('diagnosis.archive');
+  const canCreateNote = hasPermission('clinical_note.create');
+  const canFinalizeNote = hasPermission('clinical_note.finalize');
+  const canArchiveNote = hasPermission('clinical_note.archive');
+  const canReadLab = hasPermission('laboratory_order.read');
 
   const toggle = (s: string) => setOpenSections((p) => ({ ...p, [s]: !p[s] }));
   const confirmArchive = async () => {
@@ -164,6 +229,34 @@ export default function ClinicalRecordPage() {
       setToothError('No se pudo guardar el diente.');
     } finally {
       setSavingTooth(false);
+    }
+  };
+  const createRecord = async () => {
+    if (!patientId || creatingRecord) return;
+    setCreatingRecord(true);
+    setCreateRecordError('');
+    try {
+      await data.create({ patientId });
+    } catch {
+      setCreateRecordError('No se pudo crear el expediente clínico.');
+    } finally {
+      setCreatingRecord(false);
+    }
+  };
+  const runAction = async (
+    key: string,
+    action: () => Promise<unknown>,
+    failureMessage: string,
+  ) => {
+    if (pendingAction) return;
+    setPendingAction(key);
+    setActionError('');
+    try {
+      await action();
+    } catch {
+      setActionError(failureMessage);
+    } finally {
+      setPendingAction('');
     }
   };
 
@@ -194,15 +287,48 @@ export default function ClinicalRecordPage() {
         ) : summary ? (
           <div><h1 className="text-xl font-bold font-heading text-foreground">{summary.patientName}</h1><p className="text-xs text-muted-foreground">ID: #{patientId.slice(0, 8).toUpperCase()}</p></div>
         ) : null}
-        <Link
-          to={`/lab?patientId=${patientId}`}
-          className={buttonVariants({ variant: 'secondary', className: 'ml-auto h-8 text-xs' })}
-        >
-          Órdenes lab
-        </Link>
+        {canReadLab && (
+          <Link
+            to={`/lab?patientId=${patientId}`}
+            className={buttonVariants({ variant: 'secondary', className: 'ml-auto h-8 text-xs' })}
+          >
+            Órdenes lab
+          </Link>
+        )}
       </div>
 
-      {summary && (<>
+      {actionError && <ErrorAlert message={actionError} />}
+
+      {summary && !record ? (
+        <Card>
+          <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
+            <FileText className="h-12 w-12 text-muted-foreground/30" aria-hidden="true" />
+            <div className="space-y-1">
+              <h2 className="text-base font-semibold">Expediente clínico no creado</h2>
+              <p className="text-sm text-muted-foreground">
+                Este paciente todavía no tiene un expediente clínico.
+              </p>
+            </div>
+            {createRecordError && (
+              <FormMessage role="alert">{createRecordError}</FormMessage>
+            )}
+            {canCreateRecord ? (
+              <Button
+                type="button"
+                onClick={createRecord}
+                disabled={creatingRecord}
+              >
+                <Plus aria-hidden="true" />
+                {creatingRecord ? 'Creando expediente...' : 'Crear expediente clínico'}
+              </Button>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                No tienes permiso para crear este expediente.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      ) : summary ? (<>
 
         {/* Allergy Alert */}
       {allergyItems.filter((a: AllergyItem) => a.severity === 'SEVERE' && a.isActive).length > 0 && (
@@ -246,7 +372,7 @@ export default function ClinicalRecordPage() {
       {/* Medical History Section */}
       {recordId && (
         <Card>
-          <SectionHeader title="Medical History" count={historyItems.filter((h: MedicalHistoryItem) => h.isActive).length} open={openSections.history} onToggle={() => toggle('history')} onAdd={() => setShowForm(showForm === 'history' ? null : 'history')} />
+          <SectionHeader title="Medical History" count={historyItems.filter((h: MedicalHistoryItem) => h.isActive).length} open={openSections.history} onToggle={() => toggle('history')} onAdd={() => setShowForm(showForm === 'history' ? null : 'history')} canAdd={canCreateHistory} />
           {showForm === 'history' && <HistoryForm recordId={recordId} onSave={(d) => data.addHistoryItem(d).then(() => setShowForm(null))} onCancel={() => setShowForm(null)} />}
           {openSections.history && (
             <div className="px-3 pb-3 space-y-2">
@@ -258,7 +384,7 @@ export default function ClinicalRecordPage() {
                     {h.description && <p className="text-xs text-muted-foreground">{h.description}</p>}
                     {h.diagnosedAt && <p className="text-xs text-muted-foreground/60">Diagnosed: {new Date(h.diagnosedAt).toLocaleDateString()}</p>}
                   </div>
-                  {h.isActive && <Button variant="destructive" size="xs" onClick={() => setArchiveTarget({ type: 'history', id: h.id, label: h.condition })}>Archive</Button>}
+                  {canArchiveHistory && h.isActive && <Button variant="destructive" size="xs" onClick={() => setArchiveTarget({ type: 'history', id: h.id, label: h.condition })}>Archive</Button>}
                 </div>
               ))}
             </div>
@@ -269,7 +395,7 @@ export default function ClinicalRecordPage() {
       {/* Allergies Section */}
       {recordId && (
         <Card>
-          <SectionHeader title="Allergies" count={allergyItems.filter((a: AllergyItem) => a.isActive).length} open={openSections.allergies} onToggle={() => toggle('allergies')} onAdd={() => setShowForm(showForm === 'allergies' ? null : 'allergies')} />
+          <SectionHeader title="Allergies" count={allergyItems.filter((a: AllergyItem) => a.isActive).length} open={openSections.allergies} onToggle={() => toggle('allergies')} onAdd={() => setShowForm(showForm === 'allergies' ? null : 'allergies')} canAdd={canCreateAllergy} />
           {showForm === 'allergies' && <AllergyForm recordId={recordId} onSave={(d) => data.addAllergyItem(d).then(() => setShowForm(null))} onCancel={() => setShowForm(null)} />}
           {openSections.allergies && (
             <div className="px-3 pb-3 space-y-2">
@@ -281,7 +407,7 @@ export default function ClinicalRecordPage() {
                     <span className="text-xs px-1.5 py-0.5 rounded-full bg-gray-100">{a.severity}</span>
                     {a.reaction && <span className="text-xs text-muted-foreground">— {a.reaction}</span>}
                   </div>
-                  {a.isActive && <Button variant="destructive" size="xs" onClick={() => setArchiveTarget({ type: 'allergy', id: a.id, label: a.allergen })}>Archive</Button>}
+                  {canArchiveAllergy && a.isActive && <Button variant="destructive" size="xs" onClick={() => setArchiveTarget({ type: 'allergy', id: a.id, label: a.allergen })}>Archive</Button>}
                 </div>
               ))}
             </div>
@@ -292,7 +418,7 @@ export default function ClinicalRecordPage() {
       {/* Medications Section */}
       {recordId && (
         <Card>
-          <SectionHeader title="Medications" count={medicationItems.filter((m: MedicationItem) => m.isActive).length} open={openSections.medications} onToggle={() => toggle('medications')} onAdd={() => setShowForm(showForm === 'medications' ? null : 'medications')} />
+          <SectionHeader title="Medications" count={medicationItems.filter((m: MedicationItem) => m.isActive).length} open={openSections.medications} onToggle={() => toggle('medications')} onAdd={() => setShowForm(showForm === 'medications' ? null : 'medications')} canAdd={canCreateMedication} />
           {showForm === 'medications' && <MedicationForm recordId={recordId} onSave={(d) => data.addMedicationItem(d).then(() => setShowForm(null))} onCancel={() => setShowForm(null)} />}
           {openSections.medications && (
             <div className="px-3 pb-3 space-y-2">
@@ -309,8 +435,8 @@ export default function ClinicalRecordPage() {
                     {m.notes && <p className="text-xs text-muted-foreground/60">{m.notes}</p>}
                   </div>
                   <div className="flex gap-1">
-                    {m.isActive && !m.endedAt && <Button variant="outline" className="text-xs h-6 px-2" onClick={() => data.endMedicationItem(m.id)}>End</Button>}
-                    {m.isActive && <Button variant="destructive" size="xs" onClick={() => setArchiveTarget({ type: 'medication', id: m.id, label: m.name })}>Archive</Button>}
+                    {canEndMedication && m.isActive && !m.endedAt && <Button variant="outline" className="text-xs h-6 px-2" onClick={() => runAction(`medication-${m.id}`, () => data.endMedicationItem(m.id), 'No se pudo finalizar el medicamento.')} disabled={!!pendingAction}>End</Button>}
+                    {canArchiveMedication && m.isActive && <Button variant="destructive" size="xs" onClick={() => setArchiveTarget({ type: 'medication', id: m.id, label: m.name })}>Archive</Button>}
                   </div>
                 </div>
               ))}
@@ -330,7 +456,7 @@ export default function ClinicalRecordPage() {
           </button>
           {openSections.odontogram && (
             <div className="px-3 pb-3">
-              <Odontogram teeth={toothData as ToothData[]} selectedTooth={selectedTooth} onSelect={(n) => { setSelectedTooth(n); setToothError(''); const t = (toothData as ToothData[]).find((x: ToothData) => x.toothNumber === n); setToothCondition(t?.condition || 'HEALTHY'); setToothNotes(t?.notes || ''); }} />
+              <Odontogram teeth={toothData as ToothData[]} selectedTooth={selectedTooth} readOnly={!canUpdateOdontogram} onSelect={(n) => { setSelectedTooth(n); setToothError(''); const t = (toothData as ToothData[]).find((x: ToothData) => x.toothNumber === n); setToothCondition(t?.condition || 'HEALTHY'); setToothNotes(t?.notes || ''); }} />
               {selectedTooth && (
                 <div className="mt-3 p-3 border rounded space-y-2">
                   <p className="font-semibold text-sm">Tooth #{selectedTooth}</p>
@@ -359,7 +485,7 @@ export default function ClinicalRecordPage() {
       {/* Diagnoses Section */}
       {recordId && (
         <Card>
-          <SectionHeader title="Diagnoses" count={diagnosisItems.filter((d: any) => d.isActive).length} open={openSections.diagnoses} onToggle={() => toggle('diagnoses')} onAdd={() => setShowForm(showForm === 'diagnosis' ? null : 'diagnosis')} />
+          <SectionHeader title="Diagnoses" count={diagnosisItems.filter((d: any) => d.isActive).length} open={openSections.diagnoses} onToggle={() => toggle('diagnoses')} onAdd={() => setShowForm(showForm === 'diagnosis' ? null : 'diagnosis')} canAdd={canCreateDiagnosis} />
           {showForm === 'diagnosis' && (
             <DiagnosisForm recordId={recordId} onSave={(d: any) => data.addDiagnosis(d).then(() => setShowForm(null))} onCancel={() => setShowForm(null)} />
           )}
@@ -372,7 +498,7 @@ export default function ClinicalRecordPage() {
                     <p className="font-medium">{d.title}{d.toothNumber ? ` (#${d.toothNumber})` : ''}</p>
                     {d.description && <p className="text-xs text-muted-foreground">{d.description}</p>}
                   </div>
-                  {d.isActive && <Button variant="destructive" size="xs" onClick={() => setArchiveTarget({ type: 'diagnosis', id: d.id, label: d.title })}>Archive</Button>}
+                  {canArchiveDiagnosis && d.isActive && <Button variant="destructive" size="xs" onClick={() => setArchiveTarget({ type: 'diagnosis', id: d.id, label: d.title })}>Archive</Button>}
                 </div>
               ))}
             </div>
@@ -417,7 +543,7 @@ export default function ClinicalRecordPage() {
       {/* Clinical Notes Section */}
       {recordId && (
         <Card>
-          <SectionHeader title="Clinical Notes" count={noteItems.length} open={openSections.notes || false} onToggle={() => toggle('notes')} onAdd={() => setShowForm(showForm === 'notes' ? null : 'notes')} />
+          <SectionHeader title="Clinical Notes" count={noteItems.length} open={openSections.notes || false} onToggle={() => toggle('notes')} onAdd={() => setShowForm(showForm === 'notes' ? null : 'notes')} canAdd={canCreateNote} />
           {showForm === 'notes' && (
             <NoteForm recordId={recordId} onSave={(d: any) => data.addNote(d).then(() => setShowForm(null))} onCancel={() => setShowForm(null)} />
           )}
@@ -430,8 +556,8 @@ export default function ClinicalRecordPage() {
                     <span className="font-medium text-xs">{n.noteType}{n.appointmentId ? ' · Appointment' : ''}</span>
                     <div className="flex items-center gap-1">
                       <span className={`text-xs px-1.5 py-0.5 rounded-full ${n.status === 'DRAFT' ? 'bg-amber-100 text-amber-700' : n.status === 'FINAL' ? 'bg-green-100 text-green-700' : n.status === 'AMENDED' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-500'}`}>{n.status}</span>
-                      {n.status === 'DRAFT' && <Button className="text-xs h-6 px-2" onClick={() => data.finalizeNoteItem(n.id)}>Finalize</Button>}
-                      {n.status !== 'ARCHIVED' && <Button variant="destructive" size="xs" onClick={() => setArchiveTarget({ type: 'note', id: n.id, label: n.noteType })}>Archive</Button>}
+                      {canFinalizeNote && n.status === 'DRAFT' && <Button className="text-xs h-6 px-2" onClick={() => runAction(`note-${n.id}`, () => data.finalizeNoteItem(n.id), 'No se pudo finalizar la nota clínica.')} disabled={!!pendingAction}>Finalize</Button>}
+                      {canArchiveNote && n.status !== 'ARCHIVED' && <Button variant="destructive" size="xs" onClick={() => setArchiveTarget({ type: 'note', id: n.id, label: n.noteType })}>Archive</Button>}
                     </div>
                   </div>
                   {(n.subjective || n.objective || n.assessment || n.plan || n.generalNote) && (
@@ -456,7 +582,7 @@ export default function ClinicalRecordPage() {
         <Card><CardContent className="p-4"><h3 className="font-semibold text-muted-foreground text-xs uppercase tracking-wide mb-2">Clinical Notes</h3><p className="text-sm whitespace-pre-wrap">{record.generalNotes}</p></CardContent></Card>
       )}
 
-      </>)}
+      </>) : null}
 
       {archiveTarget && (
         <ConfirmDialog
