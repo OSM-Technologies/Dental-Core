@@ -40,12 +40,14 @@
     "bcrypt": "^6.0.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
+    "dotenv": "^16.4.7",
     "graphql": "^16.14.2",
     "graphql-depth-limit": "^1.1.0",
     "graphql-type-json": "^0.3.2",
     "helmet": "^8.3.0",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.1"
+    "rxjs": "^7.8.1",
+    "tsx": "^4.19.0"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.4",
@@ -67,7 +69,6 @@
     "ts-loader": "^9.5.2",
     "ts-node": "^10.9.2",
     "tsconfig-paths": "^4.2.0",
-    "tsx": "^4.19.0",
     "typescript": "^5.7.3"
   },
   "prisma": {
