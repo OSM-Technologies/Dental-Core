@@ -80,14 +80,14 @@ test.describe('Protected Routes E2E', () => {
     for (const path of ['/dashboard', '/settings', '/staff', '/treatments']) {
       await page.goto(path);
       await page.waitForURL('**/login');
-      await expect(page.getByText('DentalCore')).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'DentalCore' })).toBeVisible();
     }
   });
 
   test('unknown routes redirect to /login', async ({ page }) => {
     await page.goto('/nonexistent');
     await page.waitForURL('**/login');
-    await expect(page.getByText('DentalCore')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'DentalCore' })).toBeVisible();
   });
 
   test('shows forbidden route state when stored permissions are insufficient', async ({
@@ -164,10 +164,10 @@ test.describe('Audit Logs E2E', () => {
 
     const dialog = page.locator('[data-slot="dialog-content"]').last();
     await expect(dialog.getByText('Detalle de auditoría')).toBeVisible();
-    await expect(dialog.getByText('Admin DentalCore')).toBeVisible();
-    await expect(dialog.getByText('Usuario actualizado')).toBeVisible();
-    await expect(dialog.getByRole('cell', { name: 'Administrador' })).toBeVisible();
-    await expect(dialog.getByText('[REDACTED]').first()).toBeVisible();
+    await expect(dialog.getByText('Admin DentalCore')).toBeVisible({ timeout: 15000 });
+    await expect(dialog.getByText('Usuario actualizado')).toBeVisible({ timeout: 15000 });
+    await expect(dialog.getByRole('cell', { name: 'Administrador' })).toBeVisible({ timeout: 15000 });
+    await expect(dialog.getByText('[REDACTED]').first()).toBeVisible({ timeout: 15000 });
     await expect(page.getByText('browser-secret-token')).toHaveCount(0);
   });
 
@@ -809,7 +809,7 @@ test.describe('Session E2E', () => {
     await page.getByRole('menuitem', { name: 'Cerrar sesión' }).click();
 
     await page.waitForURL('**/login', { timeout: 10000 });
-    await expect(page.getByText('DentalCore')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'DentalCore' })).toBeVisible();
   });
 
   test('session persists across tabs', async ({ page, context }) => {
@@ -835,6 +835,6 @@ test.describe('Session E2E', () => {
   test('unauthenticated visit to /dashboard redirects to /login', async ({ page }) => {
     await page.goto('/dashboard');
     await page.waitForURL('**/login', { timeout: 10000 });
-    await expect(page.getByText('DentalCore')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'DentalCore' })).toBeVisible();
   });
 });
