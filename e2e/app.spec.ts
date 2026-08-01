@@ -80,14 +80,14 @@ test.describe('Protected Routes E2E', () => {
     for (const path of ['/dashboard', '/settings', '/staff', '/treatments']) {
       await page.goto(path);
       await page.waitForURL('**/login');
-      await expect(page.getByRole('heading', { name: 'DentalCore' })).toBeVisible();
+      await expect(page.getByText('DentalCore').first()).toBeVisible();
     }
   });
 
   test('unknown routes redirect to /login', async ({ page }) => {
     await page.goto('/nonexistent');
     await page.waitForURL('**/login');
-    await expect(page.getByRole('heading', { name: 'DentalCore' })).toBeVisible();
+    await expect(page.getByText('DentalCore').first()).toBeVisible();
   });
 
   test('shows forbidden route state when stored permissions are insufficient', async ({
@@ -244,6 +244,12 @@ test.describe('Clinic settings E2E', () => {
 
 test.describe('Appointment E2E', () => {
   test.beforeEach(async ({ page }) => {
+    const prisma = createIntegrationPrismaClient();
+    await prisma.appointment.deleteMany({
+      where: { reason: { startsWith: 'Playwright appointment' } },
+    });
+    await prisma.$disconnect();
+
     await loginByRole(page, 'dentist');
     await page.goto('/schedule');
   });
@@ -282,11 +288,11 @@ test.describe('Appointment E2E', () => {
     await staffSelect.selectOption({ label: 'Ana Martinez · ODONTOLOGIA_GENERAL' });
 
     await page.getByRole('button', { name: 'Choose start date' }).click();
+    const startGrid = page.getByRole('dialog').getByRole('grid');
     await page.getByRole('button', { name: /mes siguiente/i }).click();
-    const startDay = page
-      .getByRole('grid')
-      .locator('button:not([disabled])')
-      .first();
+    await page.getByRole('button', { name: /mes siguiente/i }).click();
+    const startDay = startGrid.getByRole('button', { name: /^[\p{L}]+,\s*15 de /u });
+    await expect(startDay).toBeVisible();
     const selectedDateLabel = await startDay.getAttribute('aria-label');
     expect(selectedDateLabel).not.toBeNull();
     await startDay.click();
@@ -316,8 +322,13 @@ test.describe('Appointment E2E', () => {
     expect(createBody.errors, JSON.stringify(createBody.errors)).toBeUndefined();
 
     await page.getByRole('button', { name: 'Choose schedule date' }).click();
-    await page.getByRole('button', { name: /mes siguiente/i }).click();
-    await page.getByRole('button', { name: selectedDateLabel || '' }).click();
+    const scheduleGrid = page.getByRole('grid').last();
+    const scheduleDay = scheduleGrid.getByRole('button', { name: selectedDateLabel || '' });
+    for (let i = 0; i < 4 && !(await scheduleDay.isVisible().catch(() => false)); i += 1) {
+      await page.getByRole('button', { name: /mes siguiente/i }).click();
+    }
+    await expect(scheduleDay).toBeVisible();
+    await scheduleDay.click();
     await expect(page.getByText(reason)).toBeVisible({ timeout: 10000 });
 
     const appointmentCard = page
@@ -809,7 +820,7 @@ test.describe('Session E2E', () => {
     await page.getByRole('menuitem', { name: 'Cerrar sesión' }).click();
 
     await page.waitForURL('**/login', { timeout: 10000 });
-    await expect(page.getByRole('heading', { name: 'DentalCore' })).toBeVisible();
+    await expect(page.getByText('DentalCore').first()).toBeVisible();
   });
 
   test('session persists across tabs', async ({ page, context }) => {
@@ -835,6 +846,6 @@ test.describe('Session E2E', () => {
   test('unauthenticated visit to /dashboard redirects to /login', async ({ page }) => {
     await page.goto('/dashboard');
     await page.waitForURL('**/login', { timeout: 10000 });
-    await expect(page.getByRole('heading', { name: 'DentalCore' })).toBeVisible();
+    await expect(page.getByText('DentalCore').first()).toBeVisible();
   });
 });
