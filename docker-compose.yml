@@ -1,15 +1,4 @@
 services:
-  api:
-    build:
-      context: ./api
-      target: builder
-    ports:
-      - "3000:3000"
-    volumes:
-      - ./api/src:/app/src
-    command: >
-      sh -c "npm run start:dev"
-
   web:
     build:
       context: ./web
@@ -17,6 +6,55 @@ services:
     ports:
       - "5173:5173"
     volumes:
-      - ./web/src:/app/src
+      - ./web:/app
+      - /app/node_modules
     command: >
-      sh -c "npm run dev -- --host 0.0.0.0"
+      sh -c "npm install && npm run dev -- --host 0.0.0.0"
+    depends_on:
+      - api
+
+  api:
+    build:
+      context: ./api
+      target: builder
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      POSTGRES_HOST: postgres_database
+      POSTGRES_PORT: 5432
+      POSTGRES_USERNAME: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DATABASE: dental-core
+      JWT_ACCESS_SECRET: dev-access-secret-change-me
+      JWT_REFRESH_SECRET: dev-refresh-secret-change-me
+      JWT_ACCESS_EXPIRES: 15m
+      JWT_REFRESH_EXPIRES: 7d
+    volumes:
+      - ./api:/app
+      - /app/node_modules
+    command: >
+      sh -c "npm install && npx prisma generate && npx prisma migrate deploy && npx prisma db seed && npm run start:dev"
+    depends_on:
+      postgres_database:
+        condition: service_healthy
+
+  postgres_database:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: dental-core
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:

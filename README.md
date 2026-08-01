@@ -1,82 +1,113 @@
 # 🦷 DentalCore
 
-DentalCore es una plataforma modular para la gestión odontológica. El proyecto está estructurado como un monorepo que contiene:
-- 🚀 **Backend (API):** Construido con [NestJS](file:///home/lobilux/Programming/ISC08A/Dental-Core/api) y TypeScript.
-- 💻 **Frontend (Web):** Una aplicación moderna e interactiva construida con [React + TypeScript + Vite](file:///home/lobilux/Programming/ISC08A/Dental-Core/web).
+DentalCore es una plataforma modular para la gestión odontológica estructurada como un monorepo que contiene:
+- 🚀 **Backend (API):** NestJS, TypeScript, Prisma ORM y Biome.
+- 💻 **Frontend (Web):** React, TypeScript y Vite.
+- 🗄️ **Base de Datos:** PostgreSQL 16.
 
 ---
 
 ## 🛠️ Requisitos Previos
 
-Asegúrate de tener instalados los siguientes componentes en tu sistema:
-- **Docker** (versión 20.10 o superior)
-- **Docker Compose** (versión 2.0 o superior)
+Asegúrate de tener instalados los siguientes componentes:
+- **Docker** (v20.10 o superior) y **Docker Compose** (v2.0 o superior)
+- **Node.js** (v26 o superior) _(opcional, solo para desarrollo local fuera de Docker)_
+
+### ⚙️ Configuración Inicial
+Copia el archivo de variables de entorno de ejemplo en la raíz del proyecto y ajusta los valores necesarios:
+```bash
+cp .env.example .env
+```
 
 ---
 
 ## 📂 Estructura de Contenedores
 
-El proyecto cuenta con dos entornos definidos mediante archivos de Docker Compose:
+El proyecto define dos entornos mediante archivos de Docker Compose:
 
-1. **Entorno de Desarrollo:** [`docker-compose.yml`](file:///home/lobilux/Programming/ISC08A/Dental-Core/docker-compose.yml)
-   - Monta los volúmenes del código fuente (`src`) para permitir **Hot Reload** (recarga en vivo).
-   - Utiliza la etapa `builder` de las imágenes de Docker.
-   - **Puertos expuestos:**
-     - API (NestJS): `http://localhost:3000`
-     - Web (Vite + React): `http://localhost:5173`
+### 1. Entorno de Desarrollo ([`docker-compose.yml`](file:///home/lobilux/Programming/ISC08A/Dental-Core/docker-compose.yml))
+- Monta los directorios locales para habilitar **Hot Reload** y reflejar cambios de configuración al instante.
+- Levanta automáticamente una base de datos PostgreSQL.
+- Aplica migraciones con `npx prisma migrate deploy` y ejecuta el seed principal al iniciar.
+- **Puertos expuestos:**
+  - Frontend (Vite): `http://localhost:5173`
+  - Backend (NestJS): `http://localhost:3000`
+  - Base de Datos (PostgreSQL): `localhost:5432`
 
-2. **Entorno de Producción:** [`docker-compose.prod.yml`](file:///home/lobilux/Programming/ISC08A/Dental-Core/docker-compose.prod.yml)
-   - Construye las imágenes de producción optimizadas.
-   - La API corre en Node.js en modo producción sin dependencias de desarrollo.
-   - El Frontend se compila a archivos estáticos y es servido de forma ultra rápida usando **Nginx**.
-   - **Puertos expuestos:**
-     - API: `http://localhost:3000`
-     - Web (Nginx): `http://localhost`
+### 2. Entorno de Producción ([`docker-compose.prod.yml`](file:///home/lobilux/Programming/ISC08A/Dental-Core/docker-compose.prod.yml))
+- Construye imágenes de producción optimizadas en múltiples etapas.
+- El Frontend se compila a archivos estáticos y se sirve mediante **Nginx**.
+- La base de datos PostgreSQL expone su puerto **únicamente a localhost** (`127.0.0.1:5432`) por seguridad.
+- **Puertos expuestos:**
+  - Frontend (Nginx): `http://localhost`
+  - Backend (Node.js Prod): `http://localhost:3000`
 
 ---
 
 ## 🚀 Cómo Levantar el Proyecto
 
 ### 🧑‍💻 1. Modo Desarrollo (Local / Dev)
-
-Para levantar el proyecto en modo desarrollo con recarga en tiempo real, ejecuta el siguiente comando en la raíz del proyecto:
-
+Para compilar y levantar todos los servicios en modo desarrollo:
 ```bash
 docker compose up --build
 ```
-
 > [!TIP]
-> Si no necesitas reconstruir las imágenes (por ejemplo, si no has modificado archivos como `package.json` o los `Dockerfile`), puedes levantarlo directamente con:
+> Si no has cambiado archivos de configuración o dependencias, puedes iniciarlo directamente con:
 > ```bash
 > docker compose up
 > ```
 
-Una vez levantados los contenedores, puedes acceder a:
-- 💻 **Frontend:** [http://localhost:5173](http://localhost:5173)
-- 🚀 **Backend:** [http://localhost:3000](http://localhost:3000)
-
----
-
 ### 📦 2. Modo Producción (Prod)
-
-Para simular o desplegar el entorno de producción, ejecuta el comando indicando el archivo de producción correspondiente:
-
+Para simular el entorno de producción en segundo plano:
 ```bash
 docker compose -f docker-compose.prod.yml up --build -d
 ```
 
-> [!NOTE]
-> El flag `-d` (detached mode) ejecutará los contenedores en segundo plano.
+---
 
-Una vez levantados los contenedores en producción, puedes acceder a:
-- 💻 **Frontend (Nginx):** [http://localhost](http://localhost)
-- 🚀 **Backend (Node.js Prod):** [http://localhost:3000](http://localhost:3000)
+## 🗄️ Base de Datos y Prisma ORM
+
+El backend utiliza **Prisma** como ORM para interactuar con la base de datos PostgreSQL. El esquema se encuentra en [`api/prisma/schema.prisma`](file:///home/lobilux/Programming/ISC08A/Dental-Core/api/prisma/schema.prisma).
+
+### Comandos de Base de Datos útiles (dentro del contenedor API):
+Si necesitas ejecutar comandos de Prisma de forma manual, puedes hacerlo entrando al contenedor de la API o prefijándolos con docker compose:
+
+- **Generar cliente de Prisma:**
+  ```bash
+  docker compose exec api npx prisma generate
+  ```
+- **Aplicar migraciones pendientes:**
+  ```bash
+  docker compose exec api npx prisma migrate deploy
+  ```
+- **Crear una migración de base de datos:**
+  ```bash
+  docker compose exec api npx prisma migrate dev --name <nombre_migracion>
+  ```
+- **Ejecutar seed principal:**
+  ```bash
+  docker compose exec api npx prisma db seed
+  ```
+- **Ejecutar Prisma Studio (visor GUI de BD):**
+  ```bash
+  docker compose exec api npx prisma studio
+  ```
 
 ---
 
-## 📋 Comandos Útiles de Docker
+## 🎨 Calidad de Código y Formato (Biome)
 
-A continuación, una lista de comandos frecuentes para administrar los contenedores:
+El backend ha migrado de ESLint/Prettier a **Biome** para un formateo y análisis estático ultrarrápido.
+
+### Comandos de Biome y Formateo (dentro del directorio `api`):
+- **Verificar, formatear y corregir automáticamente el código (Biome + Prisma):**
+  ```bash
+  npm run check
+  ```
+
+---
+
+## 📋 Tabla de Comandos de Docker
 
 | Acción | Comando Desarrollo | Comando Producción |
 | :--- | :--- | :--- |

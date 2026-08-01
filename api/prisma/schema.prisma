@@ -1,0 +1,1176 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ═══════════════════════════════════════════
+// ENUMS
+// ═══════════════════════════════════════════
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  DISABLED
+}
+
+enum SessionStatus {
+  ACTIVE
+  REVOKED
+  EXPIRED
+}
+
+enum TokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+  ACCOUNT_ACTIVATION
+}
+
+enum AuditAction {
+  LOGIN_SUCCESS
+  LOGIN_FAILED
+  LOGOUT
+  SESSION_REFRESH
+  PASSWORD_CHANGED
+  PASSWORD_RESET_REQUESTED
+  PASSWORD_RESET_COMPLETED
+  USER_CREATED
+  USER_UPDATED
+  USER_DISABLED
+  ROLE_ASSIGNED
+  ROLE_REMOVED
+  PERMISSION_ASSIGNED
+  PERMISSION_REMOVED
+  ROLE_CREATED
+  ROLE_UPDATED
+  ROLE_PERMISSION_ASSIGNED
+  ROLE_PERMISSION_REMOVED
+  USER_ROLE_ASSIGNED
+  USER_ROLE_REMOVED
+  USER_PERMISSION_ASSIGNED
+  USER_PERMISSION_REMOVED
+  PBAC_ESCALATION_BLOCKED
+  CLINICAL_RECORD_CREATED
+  CLINICAL_RECORD_UPDATED
+  CLINICAL_INFO_ARCHIVED
+  CLINICAL_NOTE_CREATED
+  CLINICAL_NOTE_FINALIZED
+  CLINICAL_NOTE_AMENDED
+  TREATMENT_PLAN_CREATED
+  TREATMENT_PLAN_UPDATED
+  TREATMENT_PLAN_ITEM_ADDED
+  TREATMENT_PLAN_APPROVED
+  TREATMENT_PLAN_STARTED
+  TREATMENT_PLAN_COMPLETED
+  TREATMENT_PLAN_CANCELLED
+  LABORATORY_CREATED
+  LABORATORY_UPDATED
+  LABORATORY_DEACTIVATED
+  LABORATORY_REACTIVATED
+  LABORATORY_ORDER_CREATED
+  LABORATORY_ORDER_UPDATED
+  LABORATORY_ORDER_REQUESTED
+  LABORATORY_ORDER_SENT
+  LABORATORY_ORDER_IN_PROGRESS
+  LABORATORY_ORDER_READY
+  LABORATORY_ORDER_DELIVERED
+  LABORATORY_ORDER_CANCELLED
+  LABORATORY_ORDER_COST_CHANGED
+  LABORATORY_ORDER_LABORATORY_CHANGED
+  LABORATORY_ORDER_EXPECTED_DELIVERY_CHANGED
+}
+
+// ═══════════════════════════════════════════
+// AUTH — Usuarios, roles, permisos
+// ═══════════════════════════════════════════
+
+model User {
+  id        String     @id @default(uuid()) @db.Uuid
+  firstName String
+  lastName  String
+  email     String     @unique
+  phone     String?
+  status    UserStatus @default(PENDING)
+
+  emailVerifiedAt  DateTime?
+  lastLoginAt      DateTime?
+  failedLoginCount Int       @default(0)
+  lockedUntil      DateTime?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  credential          Credential?
+  sessions            Session[]
+  userRoles           UserRole[]
+  directPermissions   UserPermission[]
+  verificationTokens  VerificationToken[]
+  passwordResetTokens PasswordResetToken[]
+  auditLogs           AuditLog[]
+
+  createdById String? @db.Uuid
+  createdBy   User?   @relation("UserCreatedBy", fields: [createdById], references: [id])
+  createdUsers User[] @relation("UserCreatedBy")
+
+  assignedUserRoles      UserRole[]       @relation("UserRoleAssignedBy")
+  assignedUserPermissions UserPermission[] @relation("UserPermissionAssignedBy")
+
+  staffMembers StaffMember[]
+  createdClinicalRecords ClinicalRecord[] @relation("ClinicalRecordCreatedBy")
+  updatedClinicalRecords ClinicalRecord[] @relation("ClinicalRecordUpdatedBy")
+  medicalHistoryCreated  MedicalHistoryEntry[] @relation("MedicalHistoryCreatedBy")
+  medicalHistoryUpdated  MedicalHistoryEntry[] @relation("MedicalHistoryUpdatedBy")
+  allergiesCreated       PatientAllergy[] @relation("AllergyCreatedBy")
+  allergiesUpdated       PatientAllergy[] @relation("AllergyUpdatedBy")
+  medicationsCreated     PatientMedication[] @relation("MedicationCreatedBy")
+  medicationsUpdated     PatientMedication[] @relation("MedicationUpdatedBy")
+  plansCreated           TreatmentPlan[] @relation("PlanCreatedBy")
+  plansUpdated           TreatmentPlan[] @relation("PlanUpdatedBy")
+  plansApproved          TreatmentPlan[] @relation("PlanApprovedBy")
+  plansCancelled         TreatmentPlan[] @relation("PlanCancelledBy")
+  planItemsCreated       TreatmentPlanItem[] @relation("PlanItemCreatedBy")
+  planItemsUpdated       TreatmentPlanItem[] @relation("PlanItemUpdatedBy")
+  sessionsPerformed      TreatmentPlanSession[] @relation("SessionPerformedBy")
+  inventoryItemsCreated  InventoryItem[] @relation("InventoryItemCreatedBy")
+  inventoryItemsUpdated  InventoryItem[] @relation("InventoryItemUpdatedBy")
+  movementsPerformed     InventoryMovement[] @relation("MovementPerformedBy")
+  movementsReversed      InventoryMovement[] @relation("MovementReversedBy")
+  laboratoriesCreated     Laboratory[] @relation("LaboratoryCreatedBy")
+  laboratoriesUpdated     Laboratory[] @relation("LaboratoryUpdatedBy")
+  laboratoryOrdersCreated LaboratoryOrder[] @relation("LaboratoryOrderCreatedBy")
+  laboratoryOrdersUpdated LaboratoryOrder[] @relation("LaboratoryOrderUpdatedBy")
+  laboratoryOrderHistory  LaboratoryOrderHistory[] @relation("LaboratoryOrderHistoryChangedBy")
+  odontogramCreated      Odontogram[] @relation("OdontogramCreatedBy")
+  toothRecordsCreated    ToothRecord[] @relation("ToothRecordCreatedBy")
+  diagnosesCreated       Diagnosis[] @relation("DiagnosisCreatedBy")
+  diagnosesUpdated       Diagnosis[] @relation("DiagnosisUpdatedBy")
+  clinicalNotesAuthor    ClinicalNote[] @relation("ClinicalNoteAuthor")
+  clinicalNotesCreated   ClinicalNote[] @relation("ClinicalNoteCreatedBy")
+  clinicalNotesUpdated   ClinicalNote[] @relation("ClinicalNoteUpdatedBy")
+  appointmentsCreated    Appointment[] @relation("AppointmentCreatedBy")
+  appointmentsUpdated    Appointment[] @relation("AppointmentUpdatedBy")
+
+  @@index([status])
+  @@index([deletedAt])
+  @@map("users")
+}
+
+model Credential {
+  id           String @id @default(uuid()) @db.Uuid
+  userId       String @unique @db.Uuid
+  passwordHash String
+
+  passwordChangedAt DateTime @default(now())
+  mustChangePassword Boolean  @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("credentials")
+}
+
+model Session {
+  id String @id @default(uuid()) @db.Uuid
+
+  userId           String        @db.Uuid
+  refreshTokenHash String        @unique
+  status           SessionStatus @default(ACTIVE)
+
+  ipAddress  String?
+  userAgent  String?
+  deviceName String?
+
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  lastUsedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model Role {
+  id          String  @id @default(uuid()) @db.Uuid
+  name        String  @unique
+  code        String  @unique
+  description String?
+  isSystem    Boolean @default(false)
+  isActive    Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userRoles       UserRole[]
+  rolePermissions RolePermission[]
+
+  @@index([isActive])
+  @@map("roles")
+}
+
+model Permission {
+  id          String  @id @default(uuid()) @db.Uuid
+  name        String
+  code        String  @unique
+  description String?
+  module      String
+  action      String
+  isActive    Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  rolePermissions RolePermission[]
+  userPermissions UserPermission[]
+
+  @@index([module])
+  @@index([module, action])
+  @@map("permissions")
+}
+
+model UserRole {
+  id String @id @default(uuid()) @db.Uuid
+
+  userId String @db.Uuid
+  roleId String @db.Uuid
+
+  assignedAt   DateTime @default(now())
+  assignedById String?  @db.Uuid
+  expiresAt    DateTime?
+
+  user       User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role       Role  @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  assignedBy User? @relation("UserRoleAssignedBy", fields: [assignedById], references: [id])
+
+  @@unique([userId, roleId])
+  @@index([roleId])
+  @@index([expiresAt])
+  @@map("user_roles")
+}
+
+model RolePermission {
+  id String @id @default(uuid()) @db.Uuid
+
+  roleId       String @db.Uuid
+  permissionId String @db.Uuid
+
+  createdAt DateTime @default(now())
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@index([permissionId])
+  @@map("role_permissions")
+}
+
+model UserPermission {
+  id String @id @default(uuid()) @db.Uuid
+
+  userId       String @db.Uuid
+  permissionId String @db.Uuid
+
+  allowed Boolean @default(true)
+
+  assignedAt   DateTime @default(now())
+  assignedById String?  @db.Uuid
+  expiresAt    DateTime?
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  assignedBy User?      @relation("UserPermissionAssignedBy", fields: [assignedById], references: [id])
+
+  @@unique([userId, permissionId])
+  @@index([permissionId])
+  @@index([expiresAt])
+  @@map("user_permissions")
+}
+
+model VerificationToken {
+  id String @id @default(uuid()) @db.Uuid
+
+  userId String @db.Uuid
+
+  tokenHash String    @unique
+  type      TokenType
+
+  expiresAt DateTime
+  usedAt    DateTime?
+
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@index([expiresAt])
+  @@map("verification_tokens")
+}
+
+model PasswordResetToken {
+  id String @id @default(uuid()) @db.Uuid
+
+  userId String @db.Uuid
+
+  tokenHash String @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("password_reset_tokens")
+}
+
+model AuditLog {
+  id String @id @default(uuid()) @db.Uuid
+
+  userId String?    @db.Uuid
+  action AuditAction
+
+  resourceType String?
+  resourceId   String?
+
+  ipAddress String?
+  userAgent String?
+
+  metadata Json?
+
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+  @@index([resourceType, resourceId])
+  @@map("audit_logs")
+}
+
+// ═══════════════════════════════════════════
+// CLINICAL RECORDS
+// ═══════════════════════════════════════════
+
+enum ClinicalRecordStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum AllergySeverity {
+  MILD
+  MODERATE
+  SEVERE
+  UNKNOWN
+}
+
+model ClinicalRecord {
+  id           String               @id @default(uuid()) @db.Uuid
+  patientId    String               @unique @db.Uuid
+  patient      Patient              @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  status       ClinicalRecordStatus @default(ACTIVE)
+  bloodType    String?
+  generalNotes String?
+
+  createdById String @db.Uuid
+  createdBy   User   @relation("ClinicalRecordCreatedBy", fields: [createdById], references: [id])
+  updatedById String? @db.Uuid
+  updatedBy   User?  @relation("ClinicalRecordUpdatedBy", fields: [updatedById], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  medicalHistory MedicalHistoryEntry[]
+  allergies      PatientAllergy[]
+  medications    PatientMedication[]
+  odontogram     Odontogram?
+  diagnoses      Diagnosis[]
+  notes          ClinicalNote[]
+  treatmentPlans TreatmentPlan[]
+
+  @@map("clinical_records")
+}
+
+model MedicalHistoryEntry {
+  id               String   @id @default(uuid()) @db.Uuid
+  clinicalRecordId String   @db.Uuid
+  clinicalRecord   ClinicalRecord @relation(fields: [clinicalRecordId], references: [id], onDelete: Cascade)
+  condition        String
+  description      String?
+  diagnosedAt      DateTime?
+  isActive         Boolean  @default(true)
+
+  createdById String @db.Uuid
+  createdBy   User   @relation("MedicalHistoryCreatedBy", fields: [createdById], references: [id])
+  updatedById String? @db.Uuid
+  updatedBy   User?  @relation("MedicalHistoryUpdatedBy", fields: [updatedById], references: [id])
+
+  archivedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("medical_history_entries")
+}
+
+model PatientAllergy {
+  id               String          @id @default(uuid()) @db.Uuid
+  clinicalRecordId String          @db.Uuid
+  clinicalRecord   ClinicalRecord @relation(fields: [clinicalRecordId], references: [id], onDelete: Cascade)
+  allergen         String
+  reaction         String?
+  severity         AllergySeverity @default(UNKNOWN)
+  notes            String?
+  isActive         Boolean         @default(true)
+
+  createdById String @db.Uuid
+  createdBy   User   @relation("AllergyCreatedBy", fields: [createdById], references: [id])
+  updatedById String? @db.Uuid
+  updatedBy   User?  @relation("AllergyUpdatedBy", fields: [updatedById], references: [id])
+
+  archivedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("patient_allergies")
+}
+
+model PatientMedication {
+  id               String   @id @default(uuid()) @db.Uuid
+  clinicalRecordId String   @db.Uuid
+  clinicalRecord   ClinicalRecord @relation(fields: [clinicalRecordId], references: [id], onDelete: Cascade)
+  name             String
+  dosage           String?
+  frequency        String?
+  route            String?
+  startedAt        DateTime?
+  endedAt          DateTime?
+  prescribedBy     String?
+  notes            String?
+  isActive         Boolean  @default(true)
+
+  createdById String @db.Uuid
+  createdBy   User   @relation("MedicationCreatedBy", fields: [createdById], references: [id])
+  updatedById String? @db.Uuid
+  updatedBy   User?  @relation("MedicationUpdatedBy", fields: [updatedById], references: [id])
+
+  archivedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("patient_medications")
+}
+
+// ═══════════════════════════════════════════
+// ODONTOGRAM & DIAGNOSIS
+// ═══════════════════════════════════════════
+
+enum OdontogramType {
+  PERMANENT
+  PRIMARY
+}
+
+enum ToothCondition {
+  HEALTHY
+  CARIES
+  FILLED
+  CROWN
+  MISSING
+  EXTRACTION_INDICATED
+  IMPLANT
+  ROOT_CANAL
+  FRACTURED
+  OBSERVATION
+  OTHER
+}
+
+model Odontogram {
+  id               String         @id @default(uuid()) @db.Uuid
+  clinicalRecordId String         @unique @db.Uuid
+  clinicalRecord   ClinicalRecord @relation(fields: [clinicalRecordId], references: [id], onDelete: Cascade)
+  type             OdontogramType @default(PERMANENT)
+
+  createdById String @db.Uuid
+  createdBy   User   @relation("OdontogramCreatedBy", fields: [createdById], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  teeth ToothRecord[]
+
+  @@map("odontograms")
+}
+
+model ToothRecord {
+  id            String        @id @default(uuid()) @db.Uuid
+  odontogramId  String        @db.Uuid
+  odontogram    Odontogram    @relation(fields: [odontogramId], references: [id], onDelete: Cascade)
+  toothNumber   Int
+  condition     ToothCondition @default(HEALTHY)
+  notes         String?
+  isCurrent     Boolean       @default(true)
+
+  createdById String @db.Uuid
+  createdBy   User   @relation("ToothRecordCreatedBy", fields: [createdById], references: [id])
+
+  supersededAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@unique([odontogramId, toothNumber, isCurrent])
+  @@map("tooth_records")
+}
+
+model Diagnosis {
+  id               String   @id @default(uuid()) @db.Uuid
+  clinicalRecordId String   @db.Uuid
+  clinicalRecord   ClinicalRecord @relation(fields: [clinicalRecordId], references: [id], onDelete: Cascade)
+  title            String
+  description      String?
+  toothNumber      Int?
+  isActive         Boolean  @default(true)
+
+  createdById String @db.Uuid
+  createdBy   User   @relation("DiagnosisCreatedBy", fields: [createdById], references: [id])
+  updatedById String? @db.Uuid
+  updatedBy   User?  @relation("DiagnosisUpdatedBy", fields: [updatedById], references: [id])
+
+  resolvedAt DateTime?
+  archivedAt DateTime?
+  treatmentPlanItems TreatmentPlanItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("diagnoses")
+}
+
+// ═══════════════════════════════════════════
+// CLINICAL NOTES
+// ═══════════════════════════════════════════
+
+enum ClinicalNoteType {
+  INITIAL
+  FOLLOW_UP
+  EVOLUTION
+  EMERGENCY
+  GENERAL
+}
+
+enum ClinicalNoteStatus {
+  DRAFT
+  FINAL
+  AMENDED
+  ARCHIVED
+}
+
+model ClinicalNote {
+  id               String             @id @default(uuid()) @db.Uuid
+  clinicalRecordId String             @db.Uuid
+  clinicalRecord   ClinicalRecord @relation(fields: [clinicalRecordId], references: [id], onDelete: Cascade)
+  appointmentId    String?            @db.Uuid
+  appointment      Appointment?       @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  authorId         String             @db.Uuid
+  author           User               @relation("ClinicalNoteAuthor", fields: [authorId], references: [id])
+  noteType         ClinicalNoteType   @default(GENERAL)
+  subjective       String?
+  objective        String?
+  assessment       String?
+  plan             String?
+  generalNote      String?
+  status           ClinicalNoteStatus @default(DRAFT)
+
+  amendedAt       DateTime?
+  amendmentReason String?
+  archivedAt      DateTime?
+
+  createdById String @db.Uuid
+  createdBy   User   @relation("ClinicalNoteCreatedBy", fields: [createdById], references: [id])
+  updatedById String? @db.Uuid
+  updatedBy   User?  @relation("ClinicalNoteUpdatedBy", fields: [updatedById], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([clinicalRecordId, createdAt])
+  @@index([appointmentId])
+  @@index([authorId])
+  @@map("clinical_notes")
+}
+
+// ═══════════════════════════════════════════
+// TREATMENT PLANS
+// ═══════════════════════════════════════════
+
+enum TreatmentPlanStatus {
+  PROPOSED
+  APPROVED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model TreatmentPlan {
+  id               String               @id @default(uuid()) @db.Uuid
+  patientId        String               @db.Uuid
+  patient          Patient              @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  clinicalRecordId String?              @db.Uuid
+  clinicalRecord   ClinicalRecord?      @relation(fields: [clinicalRecordId], references: [id], onDelete: SetNull)
+  title            String
+  description      String?
+  status           TreatmentPlanStatus  @default(PROPOSED)
+
+  discountAmount   Decimal?             @default(0) @db.Decimal(10, 2)
+
+  proposedAt       DateTime             @default(now())
+  approvedAt       DateTime?
+  startedAt        DateTime?
+  completedAt      DateTime?
+  cancelledAt      DateTime?
+  cancellationReason String?
+
+  createdById      String               @db.Uuid
+  createdBy        User                 @relation("PlanCreatedBy", fields: [createdById], references: [id])
+  updatedById      String?              @db.Uuid
+  updatedBy        User?                @relation("PlanUpdatedBy", fields: [updatedById], references: [id])
+  approvedById     String?              @db.Uuid
+  approvedBy       User?                @relation("PlanApprovedBy", fields: [approvedById], references: [id])
+  cancelledById    String?              @db.Uuid
+  cancelledBy      User?                @relation("PlanCancelledBy", fields: [cancelledById], references: [id])
+
+  archivedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items    TreatmentPlanItem[]
+  sessions TreatmentPlanSession[]
+  inventoryMovements InventoryMovement[]
+  laboratoryOrders LaboratoryOrder[]
+
+  @@index([patientId, status])
+  @@index([status])
+  @@index([createdById])
+  @@map("treatment_plans")
+}
+
+model TreatmentPlanItem {
+  id              String           @id @default(uuid()) @db.Uuid
+  treatmentPlanId String           @db.Uuid
+  treatmentPlan   TreatmentPlan    @relation(fields: [treatmentPlanId], references: [id], onDelete: Cascade)
+
+  treatmentId     String           @db.Uuid
+  treatment       Treatment        @relation(fields: [treatmentId], references: [id], onDelete: Restrict)
+  diagnosisId     String?          @db.Uuid
+  diagnosis       Diagnosis?       @relation(fields: [diagnosisId], references: [id], onDelete: SetNull)
+  toothNumber     Int?
+
+  quantity        Int              @default(1)
+  unitPrice       Decimal          @db.Decimal(10, 2)
+  subtotal        Decimal          @db.Decimal(10, 2)
+  estimatedDurationMinutes Int     @default(0)
+
+  plannedSessions   Int            @default(1)
+  completedSessions Int            @default(0)
+
+  treatmentSnapshot Json
+  notes             String?
+  displayOrder      Int            @default(0)
+
+  createdById String @db.Uuid
+  createdBy   User   @relation("PlanItemCreatedBy", fields: [createdById], references: [id])
+  updatedById String? @db.Uuid
+  updatedBy   User?  @relation("PlanItemUpdatedBy", fields: [updatedById], references: [id])
+
+  archivedAt DateTime?
+  sessions TreatmentPlanSession[]
+  inventoryMovements InventoryMovement[]
+  laboratoryOrders LaboratoryOrder[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([treatmentPlanId, displayOrder])
+  @@map("treatment_plan_items")
+}
+
+model TreatmentPlanSession {
+  id                String   @id @default(uuid()) @db.Uuid
+  treatmentPlanId   String   @db.Uuid
+  treatmentPlan   TreatmentPlan    @relation(fields: [treatmentPlanId], references: [id], onDelete: Cascade)
+  treatmentPlanItemId String? @db.Uuid
+  treatmentPlanItem TreatmentPlanItem? @relation(fields: [treatmentPlanItemId], references: [id], onDelete: SetNull)
+  appointmentId     String?  @db.Uuid
+  appointment      Appointment?       @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+
+  sessionNumber Int
+  scheduledAt   DateTime?
+  completedAt   DateTime?
+  status        String   @default("PLANNED")
+  notes         String?
+
+  performedById String? @db.Uuid
+  performedBy   User?   @relation("SessionPerformedBy", fields: [performedById], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([treatmentPlanId, sessionNumber])
+  @@index([treatmentPlanId])
+  @@map("treatment_plan_sessions")
+}
+
+// ═══════════════════════════════════════════
+// LABORATORY ORDERS
+// ═══════════════════════════════════════════
+
+enum LaboratoryOrderStatus {
+  DRAFT
+  REQUESTED
+  SENT
+  IN_PROGRESS
+  READY
+  DELIVERED
+  CANCELLED
+}
+
+model Laboratory {
+  id        String  @id @default(uuid()) @db.Uuid
+  name      String  @unique
+  contactName String?
+  phone     String?
+  email     String?
+  address   String?
+  specialties String[] @default([])
+  estimatedTurnaroundDays Int?
+  notes     String?
+  isActive Boolean @default(true)
+
+  createdById String @db.Uuid
+  createdBy   User   @relation("LaboratoryCreatedBy", fields: [createdById], references: [id])
+  updatedById String? @db.Uuid
+  updatedBy   User?  @relation("LaboratoryUpdatedBy", fields: [updatedById], references: [id])
+
+  deactivatedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orders LaboratoryOrder[]
+
+  @@index([isActive])
+  @@index([name])
+  @@map("laboratories")
+}
+
+model LaboratoryOrder {
+  id              String @id @default(uuid()) @db.Uuid
+  patientId       String @db.Uuid
+  patient         Patient @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  staffId         String @db.Uuid
+  staff           StaffMember @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  laboratoryId    String @db.Uuid
+  laboratory      Laboratory @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
+  treatmentId        String? @db.Uuid
+  treatment       Treatment?       @relation(fields: [treatmentId], references: [id], onDelete: SetNull)
+  treatmentPlanId    String? @db.Uuid
+  treatmentPlan      TreatmentPlan? @relation(fields: [treatmentPlanId], references: [id], onDelete: SetNull)
+  treatmentPlanItemId String? @db.Uuid
+  treatmentPlanItem TreatmentPlanItem? @relation(fields: [treatmentPlanItemId], references: [id], onDelete: SetNull)
+  appointmentId      String? @db.Uuid
+  appointment      Appointment?       @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+
+  orderNumber String @unique
+  workType    String
+  toothNumbers Int[]
+  description String
+  material    String?
+  shade       String?
+  status      LaboratoryOrderStatus @default(DRAFT)
+
+  requestedAt DateTime?
+  sentAt DateTime?
+  expectedDeliveryAt DateTime?
+  readyAt DateTime?
+  receivedAt DateTime?
+  deliveredAt DateTime?
+  cancelledAt DateTime?
+  cancellationReason String?
+
+  estimatedCost Decimal? @db.Decimal(10, 2)
+  finalCost     Decimal? @db.Decimal(10, 2)
+
+  clinicalNotes String?
+  internalNotes String?
+
+  createdById String @db.Uuid
+  createdBy   User   @relation("LaboratoryOrderCreatedBy", fields: [createdById], references: [id])
+  updatedById String? @db.Uuid
+  updatedBy   User?  @relation("LaboratoryOrderUpdatedBy", fields: [updatedById], references: [id])
+
+  archivedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  history LaboratoryOrderHistory[]
+
+  @@index([patientId, status])
+  @@index([staffId, status])
+  @@index([laboratoryId, status])
+  @@index([treatmentId])
+  @@index([treatmentPlanId])
+  @@index([treatmentPlanItemId])
+  @@index([appointmentId])
+  @@index([status, expectedDeliveryAt])
+  @@index([orderNumber])
+  @@index([createdAt])
+  @@map("laboratory_orders")
+}
+
+model LaboratoryOrderHistory {
+  id        String @id @default(uuid()) @db.Uuid
+  orderId   String @db.Uuid
+  order     LaboratoryOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  action    String
+  fromStatus LaboratoryOrderStatus?
+  toStatus   LaboratoryOrderStatus?
+  notes     String?
+  changedById String @db.Uuid
+  changedBy   User @relation("LaboratoryOrderHistoryChangedBy", fields: [changedById], references: [id])
+  createdAt DateTime @default(now())
+
+  @@index([orderId, createdAt])
+  @@index([changedById])
+  @@map("laboratory_order_history")
+}
+
+// ═══════════════════════════════════════════
+// INVENTORY MANAGEMENT
+// ═══════════════════════════════════════════
+
+enum InventoryMovementType {
+  INITIAL_STOCK
+  STOCK_IN
+  CONSUMPTION
+  ADJUSTMENT_IN
+  ADJUSTMENT_OUT
+  RETURN
+  EXPIRED
+  DAMAGED
+  LOST
+}
+
+enum InventoryItemType {
+  CONSUMABLE
+  MEDICATION
+  MATERIAL
+  DISPOSABLE_INSTRUMENT
+  OTHER
+}
+
+model InventoryCategory {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  items InventoryItem[]
+
+  @@map("inventory_categories")
+}
+
+model InventoryItem {
+  id                        String             @id @default(uuid()) @db.Uuid
+  code                      String             @unique
+  name                      String
+  description               String?
+  categoryId                String             @db.Uuid
+  category                  InventoryCategory  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  unitOfMeasure             String             @default("UNIT")
+  itemType                  InventoryItemType  @default(CONSUMABLE)
+  currentStock              Decimal            @default(0) @db.Decimal(10, 2)
+  minimumStock              Decimal            @default(0) @db.Decimal(10, 2)
+  unitCost                  Decimal?           @db.Decimal(10, 2)
+  requiresBatchTracking     Boolean            @default(false)
+  requiresExpirationTracking Boolean           @default(false)
+  locationId                String?            @db.Uuid
+  location                  InventoryLocation? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  isActive                  Boolean            @default(true)
+
+  createdById String  @db.Uuid
+  createdBy   User    @relation("InventoryItemCreatedBy", fields: [createdById], references: [id])
+  updatedById String? @db.Uuid
+  updatedBy   User?   @relation("InventoryItemUpdatedBy", fields: [updatedById], references: [id])
+
+  deactivatedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  movements InventoryMovement[]
+  batches   InventoryBatch[]
+
+  @@index([categoryId])
+  @@index([isActive])
+  @@index([name])
+  @@map("inventory_items")
+}
+
+model InventoryLocation {
+  id          String   @id @default(uuid()) @db.Uuid
+  clinicId    String   @db.Uuid
+  clinic      Clinic   @relation(fields: [clinicId], references: [id], onDelete: Restrict)
+  name        String
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  items     InventoryItem[]
+  movements InventoryMovement[]
+  batches   InventoryBatch[]
+
+  @@map("inventory_locations")
+}
+
+model InventoryMovement {
+  id                  String                  @id @default(uuid()) @db.Uuid
+  inventoryItemId     String                  @db.Uuid
+  inventoryItem       InventoryItem           @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  locationId          String?                 @db.Uuid
+  location                  InventoryLocation? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  batchId             String?                 @db.Uuid
+  batch               InventoryBatch?         @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  movementType        InventoryMovementType
+  quantity            Decimal                 @db.Decimal(10, 2)
+  unitCost            Decimal?                @db.Decimal(10, 2)
+  previousStock       Decimal                 @db.Decimal(10, 2)
+  resultingStock      Decimal                 @db.Decimal(10, 2)
+  reason              String?
+  referenceType       String?
+  referenceId         String?
+  appointmentId       String?                 @db.Uuid
+  appointment      Appointment?       @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  treatmentPlanId     String?                 @db.Uuid
+  treatmentPlan      TreatmentPlan? @relation(fields: [treatmentPlanId], references: [id], onDelete: SetNull)
+  treatmentPlanItemId String?                 @db.Uuid
+  treatmentPlanItem TreatmentPlanItem? @relation(fields: [treatmentPlanItemId], references: [id], onDelete: SetNull)
+
+  performedById String @db.Uuid
+  performedBy   User   @relation("MovementPerformedBy", fields: [performedById], references: [id])
+
+  reversedAt   DateTime?
+  reversedById String?  @db.Uuid
+  reversedBy   User?    @relation("MovementReversedBy", fields: [reversedById], references: [id])
+  reversalReason String?
+
+  createdAt DateTime @default(now())
+
+  @@index([inventoryItemId, createdAt])
+  @@index([movementType])
+  @@index([performedById])
+  @@index([createdAt])
+  @@index([appointmentId])
+  @@index([treatmentPlanId])
+  @@map("inventory_movements")
+}
+
+model InventoryBatch {
+  id              String           @id @default(uuid()) @db.Uuid
+  inventoryItemId String           @db.Uuid
+  inventoryItem       InventoryItem           @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  locationId      String?          @db.Uuid
+  location                  InventoryLocation? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  batchNumber     String
+  expirationDate  DateTime?
+  receivedAt      DateTime         @default(now())
+  initialQuantity Decimal          @db.Decimal(10, 2)
+  currentQuantity Decimal          @db.Decimal(10, 2)
+  unitCost        Decimal?         @db.Decimal(10, 2)
+  isActive        Boolean          @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  movements InventoryMovement[]
+
+  @@unique([inventoryItemId, batchNumber])
+  @@index([inventoryItemId])
+  @@index([expirationDate])
+  @@map("inventory_batches")
+}
+
+// ═══════════════════════════════════════════
+// CLINIC SETTINGS
+// ═══════════════════════════════════════════
+
+model Clinic {
+  id      String @id @default(uuid()) @db.Uuid
+  name    String
+  address String?
+  city    String?
+  state   String?
+  zipCode String?
+  phone   String?
+  email   String?
+  website String?
+  logoUrl String?
+
+  timezone String @default("America/Mexico_City")
+
+  smsEnabled      Boolean @default(false)
+  autoSyncEnabled Boolean @default(false)
+  theme           String  @default("light")
+  isActive        Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  businessHours BusinessHours[]
+  staffMembers  StaffMember[]
+  locations     InventoryLocation[]
+
+  @@map("clinics")
+}
+
+model BusinessHours {
+  id        String  @id @default(uuid()) @db.Uuid
+  clinicId  String  @db.Uuid
+  dayOfWeek Int
+  openTime  String
+  closeTime String
+  isClosed  Boolean @default(false)
+
+  clinic Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  @@unique([clinicId, dayOfWeek])
+  @@map("business_hours")
+}
+
+model StaffMember {
+  id        String  @id @default(uuid()) @db.Uuid
+  clinicId  String  @db.Uuid
+  userId    String  @unique @db.Uuid
+  role      String
+  specialty String?
+  status    String  @default("ACTIVE")
+  isActive  Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  clinic Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  appointments Appointment[]
+  laboratoryOrders LaboratoryOrder[]
+
+  @@map("staff_members")
+}
+
+model Treatment {
+  id                String   @id @default(uuid()) @db.Uuid
+  name              String   @unique
+  description       String
+  price             Decimal  @db.Decimal(10, 2)
+  estimatedDuration Int
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  appointments Appointment[]
+  treatmentPlanItems TreatmentPlanItem[]
+  laboratoryOrders LaboratoryOrder[]
+
+  @@map("treatments")
+}
+
+model Patient {
+  id                          String    @id @default(uuid()) @db.Uuid
+  firstName                   String
+  lastName                    String
+  email                       String?   @unique
+  phone                       String    @unique
+  dateOfBirth                 DateTime
+  gender                      String?
+  address                     String?
+  allergies                   String?
+  emergencyContactName        String
+  emergencyContactPhone       String
+  emergencyContactRelationship String?
+  isActive                    Boolean   @default(true)
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
+  deletedAt                   DateTime?
+
+  appointments Appointment[]
+  clinicalRecord ClinicalRecord?
+  treatmentPlans TreatmentPlan[]
+  laboratoryOrders LaboratoryOrder[]
+
+  @@index([firstName, lastName])
+  @@index([phone])
+  @@index([email])
+  @@index([isActive])
+  @@index([deletedAt])
+  @@map("patients")
+}
+
+model Appointment {
+  id                String    @id @default(uuid()) @db.Uuid
+  patientId         String    @db.Uuid
+  staffId           String    @db.Uuid
+  treatmentId       String?   @db.Uuid
+  startAt           DateTime
+  endAt             DateTime
+  durationMinutes   Int
+  status            String    @default("SCHEDULED")
+  reason            String?
+  notes             String?
+  cancellationReason String?
+  createdById String @db.Uuid
+  updatedById String? @db.Uuid
+
+  createdBy User  @relation("AppointmentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy User? @relation("AppointmentUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  cancelledAt       DateTime?
+  completedAt       DateTime?
+
+  patient    Patient     @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  staff      StaffMember @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  treatment       Treatment?       @relation(fields: [treatmentId], references: [id], onDelete: SetNull)
+  clinicalNotes ClinicalNote[]
+  treatmentPlanSessions TreatmentPlanSession[]
+  inventoryMovements InventoryMovement[]
+  laboratoryOrders LaboratoryOrder[]
+
+  @@index([startAt])
+  @@index([staffId, startAt])
+  @@index([patientId])
+  @@index([status])
+  @@index([staffId, status, startAt])
+  @@map("appointments")
+}

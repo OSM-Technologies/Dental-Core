@@ -1,122 +1,64 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
-import './App.css'
+import { ApolloProvider } from '@apollo/client/react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { apolloClient } from './lib/apollo';
+import Login from './pages/Login';
+import DashboardPage from './pages/Dashboard';
+import PatientDirectoryPage from './pages/PatientDirectoryPage';
+import ClinicSettingsPage from './pages/ClinicSettingsPage';
+import StaffManagementPage from './pages/StaffManagementPage';
+import TreatmentCatalogPage from './pages/TreatmentCatalogPage';
+import AppointmentCalendarPage from './pages/AppointmentCalendarPage';
+import ClinicalRecordPage from './pages/ClinicalRecordPage';
+import TreatmentPlanListPage from './pages/TreatmentPlanListPage';
+import TreatmentPlanFormPage from './pages/TreatmentPlanFormPage';
+import TreatmentPlanDetailPage from './pages/TreatmentPlanDetailPage';
+import InventoryPage from './pages/InventoryPage';
+import LaboratoryOrdersPage from './pages/LaboratoryOrdersPage';
+import LaboratoryOrderFormPage from './pages/LaboratoryOrderFormPage';
+import LaboratoryOrderDetailPage from './pages/LaboratoryOrderDetailPage';
+import LaboratoriesPage from './pages/LaboratoriesPage';
+import AccessControlPage from './pages/AccessControlPage';
+import AuditLogsPage from './pages/AuditLogsPage';
+import { PermissionRoute, ProtectedRoute } from './components/ProtectedRoute';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { AppShell } from './components/navigation/AppShell';
+import { TooltipProvider } from '@/components/ui/tooltip';
 
 function App() {
-  const [count, setCount] = useState(0)
-
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+    <ErrorBoundary>
+      <ApolloProvider client={apolloClient}>
+        <TooltipProvider>
+          <BrowserRouter>
+            <Routes>
+              <Route path="/login" element={<Login />} />
+              <Route element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
+                <Route path="/dashboard" element={<PermissionRoute permission="dashboard.read"><DashboardPage /></PermissionRoute>} />
+                <Route path="/patients" element={<PermissionRoute permission="patient.read"><PatientDirectoryPage /></PermissionRoute>} />
+                <Route path="/schedule" element={<PermissionRoute permission="appointment.read"><AppointmentCalendarPage /></PermissionRoute>} />
+                <Route path="/staff" element={<PermissionRoute permission="staff.read"><StaffManagementPage /></PermissionRoute>} />
+                <Route path="/treatments" element={<PermissionRoute permission="treatment.read"><TreatmentCatalogPage /></PermissionRoute>} />
+                <Route path="/settings" element={<PermissionRoute permission="clinic_settings.read"><ClinicSettingsPage /></PermissionRoute>} />
+                <Route path="/access" element={<PermissionRoute allPermissions={['role.read', 'permission.read', 'user.read']}><AccessControlPage /></PermissionRoute>} />
+                <Route path="/access/audit-logs" element={<PermissionRoute permission="audit_log.read"><AuditLogsPage /></PermissionRoute>} />
+                <Route path="/patients/:patientId/records" element={<PermissionRoute permission="clinical_record.read"><ClinicalRecordPage /></PermissionRoute>} />
+                <Route path="/patients/:patientId/treatment-plans" element={<PermissionRoute permission="treatment_plan.read"><TreatmentPlanListPage /></PermissionRoute>} />
+                <Route path="/patients/:patientId/treatment-plans/new" element={<PermissionRoute permission="treatment_plan.create"><TreatmentPlanFormPage /></PermissionRoute>} />
+                <Route path="/patients/:patientId/treatment-plans/:planId" element={<PermissionRoute permission="treatment_plan.read"><TreatmentPlanDetailPage /></PermissionRoute>} />
+                <Route path="/inventory" element={<PermissionRoute permission="inventory.read"><InventoryPage /></PermissionRoute>} />
+                <Route path="/lab" element={<PermissionRoute permission="laboratory_order.read"><LaboratoryOrdersPage /></PermissionRoute>} />
+                <Route path="/lab/new" element={<PermissionRoute permission="laboratory_order.create"><LaboratoryOrderFormPage /></PermissionRoute>} />
+                <Route path="/lab/laboratories" element={<PermissionRoute permission="laboratory.read"><LaboratoriesPage /></PermissionRoute>} />
+                <Route path="/lab/:orderId" element={<PermissionRoute permission="laboratory_order.read"><LaboratoryOrderDetailPage /></PermissionRoute>} />
+                <Route path="/lab/:orderId/edit" element={<PermissionRoute permission="laboratory_order.update"><LaboratoryOrderFormPage /></PermissionRoute>} />
+                </Route>
+              <Route path="*" element={<Navigate to="/login" replace />} />
+            </Routes>
+          </BrowserRouter>
+        </TooltipProvider>
+      </ApolloProvider>
+    </ErrorBoundary>
+  );
 }
 
-export default App
+export default App;
