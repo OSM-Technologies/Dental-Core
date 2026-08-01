@@ -5,6 +5,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../infrastructure/database/prisma/prisma.service';
+import { AppLogger } from '../shared/logger.service';
 import {
   CreateClinicalRecordInput,
   UpdateClinicalRecordInput,
@@ -30,16 +31,17 @@ type MED = any;
 
 @Injectable()
 export class ClinicalRecordsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly logger: AppLogger) {}
 
   // ═══ Clinical Record ═══
 
-  async findByPatientId(patientId: string): Promise<ClinicalRecordPayload> {
+  async findByPatientId(
+    patientId: string,
+  ): Promise<ClinicalRecordPayload | null> {
     const r = await this.prisma.clinicalRecord.findUnique({
       where: { patientId },
     });
-    if (!r) throw new NotFoundException('Clinical record not found');
-    return this.mapRecord(r);
+    return r ? this.mapRecord(r) : null;
   }
 
   async create(
@@ -143,6 +145,7 @@ export class ClinicalRecordsService {
     userId: string,
   ): Promise<MedicalHistoryPayload> {
     await this.findRecordOrFail(input.clinicalRecordId);
+    this.validateNotFuture(input.diagnosedAt, 'Diagnosed date');
     const h = await this.prisma.medicalHistoryEntry.create({
       data: {
         ...this.clean({
@@ -171,7 +174,10 @@ export class ClinicalRecordsService {
     if (input.condition !== undefined) data.condition = input.condition.trim();
     if (input.description !== undefined)
       data.description = input.description?.trim() || null;
-    if (input.diagnosedAt !== undefined) data.diagnosedAt = input.diagnosedAt;
+    if (input.diagnosedAt !== undefined) {
+      this.validateNotFuture(input.diagnosedAt, 'Diagnosed date');
+      data.diagnosedAt = input.diagnosedAt;
+    }
     return this.mapHistory(
       await this.prisma.medicalHistoryEntry.update({ where: { id }, data }),
     );
@@ -280,6 +286,7 @@ export class ClinicalRecordsService {
     userId: string,
   ): Promise<MedicationPayload> {
     await this.findRecordOrFail(input.clinicalRecordId);
+    this.validateNotFuture(input.startedAt, 'Medication start date');
     if (
       input.endedAt &&
       input.startedAt &&
@@ -330,7 +337,10 @@ export class ClinicalRecordsService {
     if (input.frequency !== undefined)
       data.frequency = input.frequency?.trim() || null;
     if (input.route !== undefined) data.route = input.route?.trim() || null;
-    if (input.startedAt !== undefined) data.startedAt = input.startedAt;
+    if (input.startedAt !== undefined) {
+      this.validateNotFuture(input.startedAt, 'Medication start date');
+      data.startedAt = input.startedAt;
+    }
     if (input.endedAt !== undefined) {
       data.endedAt = input.endedAt;
       const start = data.startedAt || m.startedAt;
@@ -670,7 +680,8 @@ export class ClinicalRecordsService {
           metadata: meta || undefined,
         },
       });
-    } catch {
+    } catch (err) {
+      this.logger.error('Audit log write failed', String(err));
       /* audit failure must not break the operation */
     }
   }
@@ -963,6 +974,18 @@ export class ClinicalRecordsService {
         out[k] = typeof v === 'string' ? v.trim() : v;
     }
     return out;
+  }
+
+  private validateNotFuture(
+    value: Date | string | null | undefined,
+    fieldName: string,
+  ): void {
+    if (!value) return;
+    const date = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(date.getTime()))
+      throw new BadRequestException(`${fieldName} is invalid`);
+    if (date.toISOString().slice(0, 10) > new Date().toISOString().slice(0, 10))
+      throw new BadRequestException(`${fieldName} cannot be in the future`);
   }
 
   private calcAge(dob: Date): number {

@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ConflictException } from '@nestjs/common';
 import { StaffService } from './staff.service';
 import { PrismaService } from '../infrastructure/database/prisma/prisma.service';
+import { StaffStatus } from './dto/staff.input';
 
 jest.mock('../infrastructure/database/prisma/prisma.service', () => ({
   PrismaService: jest.fn(),
@@ -109,7 +110,7 @@ describe('StaffService', () => {
       mockPrisma.staffMember.update.mockResolvedValue(updated);
       const result = await service.update('s1', {
         role: 'HYGIENIST',
-        status: 'ON_LEAVE',
+        status: StaffStatus.ON_LEAVE,
       });
       expect(result.role).toBe('HYGIENIST');
       expect(result.status).toBe('ON_LEAVE');
@@ -200,7 +201,7 @@ describe('StaffService', () => {
         isActive: false,
       });
       mockPrisma.staffMember.update.mockResolvedValue(memberMarcus);
-      const result = await service.update('s1', { status: 'ACTIVE' });
+      const result = await service.update('s1', { status: StaffStatus.ACTIVE });
       expect(result.isActive).toBe(true);
     });
   });

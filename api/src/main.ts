@@ -13,7 +13,10 @@ async function bootstrap() {
   app.use(helmet());
 
   const config = app.get(ConfigService);
-  app.enableCors();
+  app.enableCors({
+    origin: config.get('app.corsOrigin'),
+    credentials: true,
+  });
 
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }),

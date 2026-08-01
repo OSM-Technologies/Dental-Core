@@ -10,7 +10,7 @@ export async function seedClinicalRecords(
 ): Promise<{ recordCount: number; noteCount: number }> {
   const { patientIds } = data;
   const today = startOfToday();
-  const dentistId = USER_IDS.dentistA;
+  const dentistId = data.activeDentistUserIds[0] ?? USER_IDS.dentistA;
   let noteCount = 0;
   let recordCount = 0;
 
@@ -36,7 +36,7 @@ export async function seedClinicalRecords(
           .findFirst({
             where: { clinicalRecordId: record.id, allergen: 'Penicilina' },
           })
-          .then((r) => r?.id ?? '00000000-0000-0000-0000-000000000010'),
+          .then((r) => r?.id ?? '00000000-0000-4000-8000-000000000010'),
       },
       update: {},
       create: {
@@ -59,7 +59,7 @@ export async function seedClinicalRecords(
               condition: 'Hipertension arterial',
             },
           })
-          .then((r) => r?.id ?? '00000000-0000-0000-0000-000000000020'),
+          .then((r) => r?.id ?? '00000000-0000-4000-8000-000000000020'),
       },
       update: {},
       create: {
@@ -78,7 +78,7 @@ export async function seedClinicalRecords(
           .findFirst({
             where: { clinicalRecordId: record.id, name: 'Losartan 50mg' },
           })
-          .then((r) => r?.id ?? '00000000-0000-0000-0000-000000000030'),
+          .then((r) => r?.id ?? '00000000-0000-4000-8000-000000000030'),
       },
       update: {},
       create: {
@@ -164,7 +164,7 @@ export async function seedClinicalRecords(
               title: 'Caries dental en 26',
             },
           })
-          .then((r) => r?.id ?? '00000000-0000-0000-0000-000000000040'),
+          .then((r) => r?.id ?? '00000000-0000-4000-8000-000000000040'),
       },
       update: {},
       create: {

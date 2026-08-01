@@ -1,42 +1,46 @@
 import { useState } from 'react';
-import { useQuery, useMutation } from '@apollo/client/react';
-import { STAFF_QUERY, CREATE_STAFF_MUTATION, UPDATE_STAFF_MUTATION } from '@/hooks/useStaff';
+import { useStaff } from '@/hooks/useStaff';
+import type { StaffMember } from '@/hooks/useStaff';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { FormField, FormMessage } from '@/components/ui/form-field';
 import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog';
 import { useNavigate } from 'react-router-dom';
 import { UserCog } from 'lucide-react';
+import { getAvatarColor, getInitials } from '@/lib/avatar';
+import { CardListSkeleton } from '@/components/shared/CardListSkeleton';
+import { EmptyState } from '@/components/shared/EmptyState';
+import { PageHeader } from '@/components/shared/PageHeader';
+import { SearchInput } from '@/components/shared/SearchInput';
+import { ErrorAlert } from '@/components/shared/ErrorAlert';
+import { FilterTabs } from '@/components/shared/FilterTabs';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { hasPermission } from '@/lib/auth';
 
-interface StaffMember {
-  id: string; userId: string; userName: string; userEmail: string;
-  role: string; specialty?: string; status: string; isActive: boolean;
-}
-
-interface StaffQueryResult {
-  staff: StaffMember[];
-}
-
-const AVATAR_COLORS = ['#4FC3F7', '#4DB6AC', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899'];
-
-function getAvatarColor(name: string) {
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
-  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
-}
-
-function StaffCard({ member, onEdit, onDeactivate }: { member: StaffMember; onEdit: () => void; onDeactivate: () => void }) {
+function StaffCard({
+  member,
+  onEdit,
+  onDeactivate,
+  canUpdate,
+  canDeactivate,
+  pending,
+}: {
+  member: StaffMember;
+  onEdit: () => void;
+  onDeactivate: () => void;
+  canUpdate: boolean;
+  canDeactivate: boolean;
+  pending: boolean;
+}) {
   const statusVariant =
     member.status === 'ACTIVE' ? 'secondary' :
     member.status === 'ON_LEAVE' ? 'outline' :
@@ -44,70 +48,136 @@ function StaffCard({ member, onEdit, onDeactivate }: { member: StaffMember; onEd
 
   return (
     <Card className="hover:shadow-sm transition-shadow">
-      <CardContent className="flex items-center gap-4 py-4">
-        <div
-          className="h-12 w-12 rounded-full flex items-center justify-center text-white font-bold font-heading text-lg shrink-0"
-          style={{ backgroundColor: getAvatarColor(member.userName) }}
-        >
-          {member?.userName?.split(' ').map((n) => n[0]).join('').slice(0, 2)}
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="font-semibold text-sm">{member.userName}</div>
-          <div className="text-xs text-muted-foreground">
-            {member.role}{member.specialty ? ` / ${member.specialty}` : ''}
+      <CardContent className="flex flex-col items-stretch gap-3 py-4 sm:flex-row sm:items-center sm:gap-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <div
+            className="h-12 w-12 rounded-full flex items-center justify-center text-white font-bold font-heading text-lg shrink-0"
+            style={{ backgroundColor: getAvatarColor(member.userName) }}
+          >
+            {getInitials(member.userName)}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="font-semibold text-sm">{member.userName}</div>
+            <div className="break-words text-xs text-muted-foreground">
+              {member.role}{member.specialty ? ` / ${member.specialty}` : ''}
+            </div>
           </div>
         </div>
-        <Badge variant={statusVariant} className="shrink-0">
-          {member.status.replace('_', ' ')}
-        </Badge>
-        <div className="flex gap-1 shrink-0">
-          <Button variant="secondary" size="xs" onClick={onEdit}>Edit</Button>
-          <Button variant="outline" size="xs" className="border-destructive/30 text-destructive hover:bg-destructive/10" onClick={onDeactivate}>
-            {member.status === 'ACTIVE' ? 'Deact' : 'Reactivate'}
-          </Button>
+        <div className="flex flex-wrap items-center gap-1 sm:ml-auto sm:shrink-0 sm:justify-end">
+          <Badge variant={statusVariant}>
+            {member.status.replace('_', ' ')}
+          </Badge>
+          {canUpdate && <Button variant="secondary" size="xs" onClick={onEdit} disabled={pending}>Edit</Button>}
+          {canDeactivate && (
+            <Button variant="outline" size="xs" className="border-destructive/30 text-destructive hover:bg-destructive/10" onClick={onDeactivate} disabled={pending}>
+              {pending ? 'Procesando...' : member.status === 'ACTIVE' ? 'Deact' : 'Reactivate'}
+            </Button>
+          )}
         </div>
       </CardContent>
     </Card>
   );
 }
 
-function AddEditDialog({ open, member, onClose, onSave }: {
+interface AddEditDialogProps {
   open: boolean;
   member?: StaffMember;
   onClose: () => void;
-  onSave: (data: { userId?: string; role: string; specialty: string; status?: string }) => void;
-}) {
+  onSave: (data: { userId?: string; role: string; specialty: string; status?: string }) => Promise<unknown> | unknown;
+}
+
+function AddEditDialog(props: AddEditDialogProps) {
+  if (!props.open) return null;
+  return <AddEditDialogContent {...props} />;
+}
+
+function AddEditDialogContent({ member, onClose, onSave }: AddEditDialogProps) {
   const isEdit = !!member;
   const [userId, setUserId] = useState('');
   const [role, setRole] = useState(member?.role || '');
   const [specialty, setSpecialty] = useState(member?.specialty || '');
+  const [errors, setErrors] = useState<{ userId?: string; role?: string }>({});
+  const [saveError, setSaveError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const handleClose = () => {
+    if (!saving) onClose();
+  };
+
+  const handleSave = async () => {
+    const nextErrors: { userId?: string; role?: string } = {};
+    if (!isEdit && !userId.trim()) nextErrors.userId = 'El ID de usuario es obligatorio.';
+    if (!role.trim()) nextErrors.role = 'El rol es obligatorio.';
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0 || saving) return;
+
+    setSaving(true);
+    setSaveError('');
+    try {
+      await onSave({
+        userId: isEdit ? member?.userId : userId.trim(),
+        role: role.trim(),
+        specialty: specialty.trim(),
+      });
+      onClose();
+    } catch {
+      setSaveError('No se pudo guardar el miembro del personal.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
+    <Dialog open onOpenChange={(nextOpen) => { if (!nextOpen) handleClose(); }}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{isEdit ? 'Edit Staff' : 'Add Staff Member'}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           {!isEdit && (
-            <div>
-              <Label>User ID</Label>
-              <Input value={userId} onChange={(e) => setUserId(e.target.value)} placeholder="UUID del usuario" />
-            </div>
+            <FormField data-invalid={!!errors.userId}>
+              <Label htmlFor="staff-user-id">User ID</Label>
+              <Input
+                id="staff-user-id"
+                value={userId}
+                onChange={(event) => setUserId(event.target.value)}
+                placeholder="UUID del usuario"
+                aria-invalid={!!errors.userId}
+                aria-describedby={errors.userId ? 'staff-user-id-error' : undefined}
+                disabled={saving}
+              />
+              {errors.userId && <FormMessage id="staff-user-id-error">{errors.userId}</FormMessage>}
+            </FormField>
           )}
-          <div>
-            <Label>Role</Label>
-            <Input value={role} onChange={(e) => setRole(e.target.value)} placeholder="SENIOR_DENTIST, HYGIENIST..." />
-          </div>
-          <div>
-            <Label>Specialty</Label>
-            <Input value={specialty} onChange={(e) => setSpecialty(e.target.value)} placeholder="ORTHODONTIST, ENDODONTIST..." />
-          </div>
+          <FormField data-invalid={!!errors.role}>
+            <Label htmlFor="staff-role">Role</Label>
+            <Input
+              id="staff-role"
+              value={role}
+              onChange={(event) => setRole(event.target.value)}
+              placeholder="SENIOR_DENTIST, HYGIENIST..."
+              aria-invalid={!!errors.role}
+              aria-describedby={errors.role ? 'staff-role-error' : undefined}
+              disabled={saving}
+            />
+            {errors.role && <FormMessage id="staff-role-error">{errors.role}</FormMessage>}
+          </FormField>
+          <FormField>
+            <Label htmlFor="staff-specialty">Specialty</Label>
+            <Input
+              id="staff-specialty"
+              value={specialty}
+              onChange={(event) => setSpecialty(event.target.value)}
+              placeholder="ORTHODONTIST, ENDODONTIST..."
+              disabled={saving}
+            />
+          </FormField>
+          {saveError && <FormMessage role="alert">{saveError}</FormMessage>}
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={() => { onSave({ userId, role, specialty }); onClose(); }}>
-            {isEdit ? 'Save' : 'Add'}
+          <Button type="button" variant="outline" onClick={handleClose} disabled={saving}>Cancel</Button>
+          <Button type="button" onClick={handleSave} disabled={saving}>
+            {saving ? 'Saving...' : isEdit ? 'Save' : 'Add'}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -115,28 +185,12 @@ function AddEditDialog({ open, member, onClose, onSave }: {
   );
 }
 
-function DeactivateDialog({ open, memberName, onClose, onConfirm }: {
-  open: boolean; memberName: string; onClose: () => void; onConfirm: () => void;
-}) {
-  return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Deactivate Staff Member</DialogTitle>
-          <DialogDescription>
-            Are you sure you want to deactivate {memberName}? This member will lose access to the system.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button variant="destructive" onClick={() => { onConfirm(); onClose(); }}>Deactivate</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-const FILTERS = ['ALL', 'ACTIVE', 'INACTIVE', 'ON_LEAVE'] as const;
+const STAFF_FILTER_OPTIONS = [
+  { value: 'ALL', label: 'All' },
+  { value: 'ACTIVE', label: 'Active' },
+  { value: 'INACTIVE', label: 'Inactive' },
+  { value: 'ON_LEAVE', label: 'On Leave' },
+];
 
 export default function StaffManagementPage() {
   const navigate = useNavigate();
@@ -145,36 +199,46 @@ export default function StaffManagementPage() {
   const [editingMember, setEditingMember] = useState<StaffMember | undefined>();
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [deactivateTarget, setDeactivateTarget] = useState<StaffMember | null>(null);
+  const [reactivatingId, setReactivatingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState('');
 
-  const { data, loading, error, refetch } = useQuery<StaffQueryResult>(STAFF_QUERY, {
-    variables: { status: statusFilter, role: undefined, search: search || undefined },
+  const { staff, loading, error, create, update, deactivate } = useStaff({
+    status: statusFilter,
+    search: search || undefined,
   });
+  const canCreate = hasPermission('staff.create');
+  const canUpdate = hasPermission('staff.update');
+  const canDeactivate = hasPermission('staff.deactivate');
 
-  const [createStaff] = useMutation(CREATE_STAFF_MUTATION, { onCompleted: () => refetch() });
-  const [updateStaff] = useMutation(UPDATE_STAFF_MUTATION, { onCompleted: () => refetch() });
-
-  const handleAdd = (data: { userId?: string; role: string; specialty: string }) => {
-    createStaff({ variables: { input: { userId: data.userId || '', role: data.role, specialty: data.specialty || undefined } } });
-  };
+  const handleAdd = (data: { userId?: string; role: string; specialty: string }) =>
+    create({ userId: data.userId || '', role: data.role, specialty: data.specialty || undefined });
 
   const handleUpdate = (data: { role: string; specialty: string }) => {
     if (!editingMember) return;
-    updateStaff({ variables: { id: editingMember.id, input: { role: data.role, specialty: data.specialty || undefined } } });
+    return update(editingMember.id, { role: data.role, specialty: data.specialty || undefined });
   };
 
-  const handleDeactivateClick = (member: StaffMember) => {
+  const handleDeactivateClick = async (member: StaffMember) => {
     if (member.status === 'ACTIVE') {
       setDeactivateTarget(member);
-    } else {
-      updateStaff({ variables: { id: member.id, input: { status: 'ACTIVE' } } });
+      return;
+    }
+    if (!canUpdate || reactivatingId) return;
+
+    setReactivatingId(member.id);
+    setActionError('');
+    try {
+      await update(member.id, { status: 'ACTIVE' });
+    } catch {
+      setActionError('No se pudo reactivar el miembro del personal.');
+    } finally {
+      setReactivatingId(null);
     }
   };
 
   const handleDeactivateConfirm = () => {
-    if (deactivateTarget) {
-      updateStaff({ variables: { id: deactivateTarget.id, input: { status: 'INACTIVE' } } });
-      setDeactivateTarget(null);
-    }
+    if (!deactivateTarget) return;
+    return deactivate(deactivateTarget.id);
   };
 
   const activeTab = !statusFilter ? 'ALL' : statusFilter;
@@ -182,66 +246,55 @@ export default function StaffManagementPage() {
   return (
     <div className="min-h-svh bg-background">
       <div className="max-w-3xl mx-auto p-4 md:p-6">
-        <Button variant="link" onClick={() => navigate(-1)} className="mb-4 inline-block px-0">← Back</Button>
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h1 className="text-2xl font-heading font-bold text-foreground">Staff Management</h1>
-            <p className="text-sm text-muted-foreground">Manage your clinic team</p>
-          </div>
-          <Button onClick={() => setShowAddDialog(true)}><UserCog className="size-4" /> Add Member</Button>
-        </div>
+        <Button variant="link" onClick={() => { if (window.history.length > 1) navigate(-1); else navigate('/dashboard'); }} className="mb-4 inline-block px-0">← Back</Button>
+        <PageHeader
+          title="Staff Management"
+          description="Manage your clinic team"
+          action={canCreate ? <Button onClick={() => setShowAddDialog(true)}><UserCog data-icon="inline-start" /> Add Member</Button> : undefined}
+        />
 
-        <div className="flex gap-3 mb-4">
-          <Input
-            className="flex-1"
-            placeholder="Search staff..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row">
+          <SearchInput containerClassName="flex-1" placeholder="Search staff..." value={search} onChange={(e) => setSearch(e.target.value)} />
+          <FilterTabs
+            options={STAFF_FILTER_OPTIONS}
+            value={activeTab}
+            onChange={(v) => setStatusFilter(v === 'ALL' ? undefined : v)}
           />
-          <Tabs value={activeTab} onValueChange={(v) => setStatusFilter(v === 'ALL' ? undefined : v)}>
-            <TabsList>
-              {FILTERS.map(f => (
-                <TabsTrigger key={f} value={f}>{f === 'ALL' ? 'All' : f.replace('_', ' ')}</TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
         </div>
 
-        {loading && (
-          <div className="space-y-2">
-            {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}
-          </div>
-        )}
-        {error && <p className="text-center py-8 text-destructive">Error loading staff</p>}
+        {loading && staff.length === 0 && <CardListSkeleton count={3} />}
+        {error && <ErrorAlert message="Error loading staff" />}
+        {actionError && <ErrorAlert message={actionError} />}
 
         <div className="space-y-2">
-          {!loading && !error && (
+          {!error && (
             <>
-              {(data?.staff || []).map((m) => (
+              {staff.map((m) => (
                 <StaffCard
                   key={m.id}
                   member={m}
                   onEdit={() => setEditingMember(m)}
                   onDeactivate={() => handleDeactivateClick(m)}
+                  canUpdate={canUpdate}
+                  canDeactivate={m.status === 'ACTIVE' ? canDeactivate : canUpdate}
+                  pending={reactivatingId === m.id}
                 />
               ))}
-              {(!data?.staff || data.staff.length === 0) && (
-                <Card>
-                  <CardContent className="text-center py-12 text-muted-foreground">
-                    No staff members found
-                  </CardContent>
-                </Card>
-              )}
+              {!loading && staff.length === 0 && <EmptyState message="No staff members found" />}
             </>
           )}
         </div>
       </div>
 
-      <AddEditDialog open={showAddDialog} onClose={() => setShowAddDialog(false)} onSave={handleAdd} />
-      <AddEditDialog open={!!editingMember} member={editingMember} onClose={() => setEditingMember(undefined)} onSave={handleUpdate} />
-      <DeactivateDialog
+      {canCreate && <AddEditDialog open={showAddDialog} onClose={() => setShowAddDialog(false)} onSave={handleAdd} />}
+      {canUpdate && <AddEditDialog open={!!editingMember} member={editingMember} onClose={() => setEditingMember(undefined)} onSave={handleUpdate} />}
+      <ConfirmDialog
         open={!!deactivateTarget}
-        memberName={deactivateTarget?.userName || ''}
+        title="Deactivate Staff Member"
+        description={`Are you sure you want to deactivate ${deactivateTarget?.userName || ''}? This member will lose access to the system.`}
+        confirmLabel="Deactivate"
+        errorMessage="No se pudo desactivar el miembro del personal."
+        variant="destructive"
         onClose={() => setDeactivateTarget(null)}
         onConfirm={handleDeactivateConfirm}
       />

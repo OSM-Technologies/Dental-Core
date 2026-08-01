@@ -15,6 +15,7 @@ build/
 /api/build/
 /web/dist/
 /web/dist-ssr/
+*.tsbuildinfo
 
 # Prisma Client Generado (NestJS Backend)
 /api/src/generated/prisma/
@@ -38,6 +39,8 @@ lerna-debug.log*
 # Cobertura y pruebas (Tests & Coverage)
 coverage/
 /api/coverage/
+playwright-report/
+test-results/
 .nyc_output/
 /api/.nyc_output/
 

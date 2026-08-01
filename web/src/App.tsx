@@ -13,7 +13,13 @@ import TreatmentPlanListPage from './pages/TreatmentPlanListPage';
 import TreatmentPlanFormPage from './pages/TreatmentPlanFormPage';
 import TreatmentPlanDetailPage from './pages/TreatmentPlanDetailPage';
 import InventoryPage from './pages/InventoryPage';
-import { ProtectedRoute } from './components/ProtectedRoute';
+import LaboratoryOrdersPage from './pages/LaboratoryOrdersPage';
+import LaboratoryOrderFormPage from './pages/LaboratoryOrderFormPage';
+import LaboratoryOrderDetailPage from './pages/LaboratoryOrderDetailPage';
+import LaboratoriesPage from './pages/LaboratoriesPage';
+import AccessControlPage from './pages/AccessControlPage';
+import AuditLogsPage from './pages/AuditLogsPage';
+import { PermissionRoute, ProtectedRoute } from './components/ProtectedRoute';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AppShell } from './components/navigation/AppShell';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -27,17 +33,24 @@ function App() {
             <Routes>
               <Route path="/login" element={<Login />} />
               <Route element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
-                <Route path="/dashboard" element={<DashboardPage />} />
-                <Route path="/patients" element={<PatientDirectoryPage />} />
-                <Route path="/schedule" element={<AppointmentCalendarPage />} />
-                <Route path="/staff" element={<StaffManagementPage />} />
-                <Route path="/treatments" element={<TreatmentCatalogPage />} />
-                <Route path="/settings" element={<ClinicSettingsPage />} />
-                <Route path="/patients/:patientId/records" element={<ClinicalRecordPage />} />
-                <Route path="/patients/:patientId/treatment-plans" element={<TreatmentPlanListPage />} />
-                <Route path="/patients/:patientId/treatment-plans/new" element={<TreatmentPlanFormPage />} />
-                <Route path="/patients/:patientId/treatment-plans/:planId" element={<TreatmentPlanDetailPage />} />
-                <Route path="/inventory" element={<InventoryPage />} />
+                <Route path="/dashboard" element={<PermissionRoute permission="dashboard.read"><DashboardPage /></PermissionRoute>} />
+                <Route path="/patients" element={<PermissionRoute permission="patient.read"><PatientDirectoryPage /></PermissionRoute>} />
+                <Route path="/schedule" element={<PermissionRoute permission="appointment.read"><AppointmentCalendarPage /></PermissionRoute>} />
+                <Route path="/staff" element={<PermissionRoute permission="staff.read"><StaffManagementPage /></PermissionRoute>} />
+                <Route path="/treatments" element={<PermissionRoute permission="treatment.read"><TreatmentCatalogPage /></PermissionRoute>} />
+                <Route path="/settings" element={<PermissionRoute permission="clinic_settings.read"><ClinicSettingsPage /></PermissionRoute>} />
+                <Route path="/access" element={<PermissionRoute allPermissions={['role.read', 'permission.read', 'user.read']}><AccessControlPage /></PermissionRoute>} />
+                <Route path="/access/audit-logs" element={<PermissionRoute permission="audit_log.read"><AuditLogsPage /></PermissionRoute>} />
+                <Route path="/patients/:patientId/records" element={<PermissionRoute permission="clinical_record.read"><ClinicalRecordPage /></PermissionRoute>} />
+                <Route path="/patients/:patientId/treatment-plans" element={<PermissionRoute permission="treatment_plan.read"><TreatmentPlanListPage /></PermissionRoute>} />
+                <Route path="/patients/:patientId/treatment-plans/new" element={<PermissionRoute permission="treatment_plan.create"><TreatmentPlanFormPage /></PermissionRoute>} />
+                <Route path="/patients/:patientId/treatment-plans/:planId" element={<PermissionRoute permission="treatment_plan.read"><TreatmentPlanDetailPage /></PermissionRoute>} />
+                <Route path="/inventory" element={<PermissionRoute permission="inventory.read"><InventoryPage /></PermissionRoute>} />
+                <Route path="/lab" element={<PermissionRoute permission="laboratory_order.read"><LaboratoryOrdersPage /></PermissionRoute>} />
+                <Route path="/lab/new" element={<PermissionRoute permission="laboratory_order.create"><LaboratoryOrderFormPage /></PermissionRoute>} />
+                <Route path="/lab/laboratories" element={<PermissionRoute permission="laboratory.read"><LaboratoriesPage /></PermissionRoute>} />
+                <Route path="/lab/:orderId" element={<PermissionRoute permission="laboratory_order.read"><LaboratoryOrderDetailPage /></PermissionRoute>} />
+                <Route path="/lab/:orderId/edit" element={<PermissionRoute permission="laboratory_order.update"><LaboratoryOrderFormPage /></PermissionRoute>} />
                 </Route>
               <Route path="*" element={<Navigate to="/login" replace />} />
             </Routes>

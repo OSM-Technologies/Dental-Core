@@ -9,18 +9,23 @@ import {
   AppointmentFilterInput,
 } from './dto/appointment.input';
 import {
+  AppointmentProfessional,
   AppointmentPayload,
   AvailabilitySlot,
 } from './dto/appointment.payload';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import type { JwtPayload } from '../auth/decorators/current-user.decorator';
+import { PermissionsGuard } from '../auth/guards/permissions.guard';
+import { RequirePermissions } from '../auth/decorators/required-permissions.decorator';
 
 @Resolver()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class AppointmentSchedulingResolver {
   constructor(private readonly service: AppointmentSchedulingService) {}
 
   @Query(() => [AppointmentPayload])
+  @RequirePermissions('appointment.read')
   appointments(
     @Args('filter', { nullable: true }) filter?: AppointmentFilterInput,
     @Args('skip', { type: () => Int, nullable: true }) skip?: number,
@@ -30,11 +35,19 @@ export class AppointmentSchedulingResolver {
   }
 
   @Query(() => AppointmentPayload)
+  @RequirePermissions('appointment.read')
   appointmentById(@Args('id') id: string): Promise<AppointmentPayload> {
     return this.service.findOne(id);
   }
 
+  @Query(() => [AppointmentProfessional])
+  @RequirePermissions('appointment.availability.read')
+  appointmentProfessionals(): Promise<AppointmentProfessional[]> {
+    return this.service.findProfessionals();
+  }
+
   @Query(() => [AvailabilitySlot])
+  @RequirePermissions('appointment.availability.read')
   professionalAvailability(
     @Args('staffId') staffId: string,
     @Args('date') date: string,
@@ -43,14 +56,16 @@ export class AppointmentSchedulingResolver {
   }
 
   @Mutation(() => AppointmentPayload)
+  @RequirePermissions('appointment.create')
   createAppointment(
     @Args('input') input: CreateAppointmentInput,
-    @CurrentUser() user: any,
+    @CurrentUser() user: JwtPayload,
   ): Promise<AppointmentPayload> {
-    return this.service.create(input, user.id);
+    return this.service.create(input, user.sub);
   }
 
   @Mutation(() => AppointmentPayload)
+  @RequirePermissions('appointment.update')
   updateAppointment(
     @Args('id') id: string,
     @Args('input') input: UpdateAppointmentInput,
@@ -59,6 +74,7 @@ export class AppointmentSchedulingResolver {
   }
 
   @Mutation(() => AppointmentPayload)
+  @RequirePermissions('appointment.reschedule')
   rescheduleAppointment(
     @Args('id') id: string,
     @Args('input') input: RescheduleAppointmentInput,
@@ -67,16 +83,19 @@ export class AppointmentSchedulingResolver {
   }
 
   @Mutation(() => AppointmentPayload)
+  @RequirePermissions('appointment.confirm')
   confirmAppointment(@Args('id') id: string): Promise<AppointmentPayload> {
     return this.service.confirm(id);
   }
 
   @Mutation(() => AppointmentPayload)
+  @RequirePermissions('appointment.complete')
   completeAppointment(@Args('id') id: string): Promise<AppointmentPayload> {
     return this.service.complete(id);
   }
 
   @Mutation(() => AppointmentPayload)
+  @RequirePermissions('appointment.cancel')
   cancelAppointment(
     @Args('id') id: string,
     @Args('input', { nullable: true }) input?: CancelAppointmentInput,
@@ -85,6 +104,7 @@ export class AppointmentSchedulingResolver {
   }
 
   @Mutation(() => AppointmentPayload)
+  @RequirePermissions('appointment.no_show')
   markAppointmentNoShow(@Args('id') id: string): Promise<AppointmentPayload> {
     return this.service.markNoShow(id);
   }

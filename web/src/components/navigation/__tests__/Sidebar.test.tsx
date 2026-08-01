@@ -7,9 +7,34 @@ vi.mock('@/lib/apollo', () => ({
   apolloClient: { clearStore: vi.fn(() => Promise.resolve()) },
 }));
 
+const allNavPermissions = [
+  'dashboard.read',
+  'patient.read',
+  'appointment.read',
+  'staff.read',
+  'treatment.read',
+  'inventory.read',
+  'laboratory_order.read',
+  'role.read',
+  'permission.read',
+  'user.read',
+  'audit_log.read',
+  'clinic_settings.read',
+];
+
 describe('Sidebar', () => {
   beforeEach(() => {
     localStorage.clear();
+    localStorage.setItem(
+      'user',
+      JSON.stringify({
+        firstName: 'Admin',
+        lastName: 'DentalCore',
+        email: 'admin@dentalcore.test',
+        roles: ['ADMIN'],
+        permissions: allNavPermissions,
+      }),
+    );
   });
 
   it('renders all navigation links', () => {
@@ -24,20 +49,23 @@ describe('Sidebar', () => {
     expect(screen.getByText('Citas')).toBeDefined();
     expect(screen.getByText('Personal')).toBeDefined();
     expect(screen.getByText('Tratamientos')).toBeDefined();
+    expect(screen.getByText('Inventario')).toBeDefined();
+    expect(screen.getByText('Laboratorio')).toBeDefined();
+    expect(screen.getByText('Accesos')).toBeDefined();
+    expect(screen.getByText('Auditoria')).toBeDefined();
     expect(screen.getByText('Configuración')).toBeDefined();
   });
 
-  it('renders future nav items as disabled', () => {
+  it('highlights Pacientes on all patient child routes', () => {
     render(
-      <MemoryRouter initialEntries={['/dashboard']}>
+      <MemoryRouter initialEntries={['/patients/123/records']}>
         <Sidebar collapsed={false} onToggle={vi.fn()} />
       </MemoryRouter>,
     );
 
-    expect(screen.getByText('Expedientes')).toBeDefined();
-    expect(screen.getByText('Planes')).toBeDefined();
-    expect(screen.getByText('Inventario')).toBeDefined();
-    expect(screen.getByText('Laboratorio')).toBeDefined();
+    const patientsLink = screen.getByText('Pacientes').closest('a');
+    expect(patientsLink?.className).toContain('bg-muted');
+    expect(patientsLink?.className).toContain('text-secondary');
   });
 
   it('hides labels in collapsed mode', () => {
@@ -85,7 +113,7 @@ describe('Sidebar', () => {
     expect(aside?.className).toContain('w-56');
   });
 
-  it('highlights active link for current route', () => {
+  it('highlight active link for current route', () => {
     render(
       <MemoryRouter initialEntries={['/patients']}>
         <Sidebar collapsed={false} onToggle={vi.fn()} />
@@ -95,6 +123,51 @@ describe('Sidebar', () => {
     const patientsLink = screen.getByText('Pacientes').closest('a');
     expect(patientsLink?.className).toContain('bg-muted');
     expect(patientsLink?.className).toContain('text-secondary');
+  });
+
+  it('only one element has aria-current="page"', () => {
+    render(
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <Sidebar collapsed={false} onToggle={vi.fn()} />
+      </MemoryRouter>,
+    );
+
+    const currentPages = document.querySelectorAll('[aria-current="page"]');
+    expect(currentPages.length).toBe(1);
+    expect(currentPages[0].textContent).toContain('Dashboard');
+  });
+
+  it('access and audit are never simultaneously active', () => {
+    render(
+      <MemoryRouter initialEntries={['/access/audit-logs']}>
+        <Sidebar collapsed={false} onToggle={vi.fn()} />
+      </MemoryRouter>,
+    );
+
+    const currentPages = document.querySelectorAll('[aria-current="page"]');
+    expect(currentPages.length).toBe(1);
+    expect(currentPages[0].textContent).toContain('Auditoria');
+
+    const accesosLink = screen.getByText('Accesos').closest('a');
+    expect(accesosLink?.className.split(/\s+/)).not.toContain('bg-muted');
+
+    const auditoriaLink = screen.getByText('Auditoria').closest('a');
+    expect(auditoriaLink?.className.split(/\s+/)).toContain('bg-muted');
+  });
+
+  it('only access is active on /access', () => {
+    render(
+      <MemoryRouter initialEntries={['/access']}>
+        <Sidebar collapsed={false} onToggle={vi.fn()} />
+      </MemoryRouter>,
+    );
+
+    const currentPages = document.querySelectorAll('[aria-current="page"]');
+    expect(currentPages.length).toBe(1);
+    expect(currentPages[0].textContent).toContain('Accesos');
+
+    const auditoriaLink = screen.getByText('Auditoria').closest('a');
+    expect(auditoriaLink?.className.split(/\s+/)).not.toContain('bg-muted');
   });
 
   it('calls onToggle when collapse button clicked', () => {

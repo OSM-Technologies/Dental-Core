@@ -49,12 +49,43 @@ enum AuditAction {
   ROLE_REMOVED
   PERMISSION_ASSIGNED
   PERMISSION_REMOVED
+  ROLE_CREATED
+  ROLE_UPDATED
+  ROLE_PERMISSION_ASSIGNED
+  ROLE_PERMISSION_REMOVED
+  USER_ROLE_ASSIGNED
+  USER_ROLE_REMOVED
+  USER_PERMISSION_ASSIGNED
+  USER_PERMISSION_REMOVED
+  PBAC_ESCALATION_BLOCKED
   CLINICAL_RECORD_CREATED
   CLINICAL_RECORD_UPDATED
   CLINICAL_INFO_ARCHIVED
   CLINICAL_NOTE_CREATED
   CLINICAL_NOTE_FINALIZED
   CLINICAL_NOTE_AMENDED
+  TREATMENT_PLAN_CREATED
+  TREATMENT_PLAN_UPDATED
+  TREATMENT_PLAN_ITEM_ADDED
+  TREATMENT_PLAN_APPROVED
+  TREATMENT_PLAN_STARTED
+  TREATMENT_PLAN_COMPLETED
+  TREATMENT_PLAN_CANCELLED
+  LABORATORY_CREATED
+  LABORATORY_UPDATED
+  LABORATORY_DEACTIVATED
+  LABORATORY_REACTIVATED
+  LABORATORY_ORDER_CREATED
+  LABORATORY_ORDER_UPDATED
+  LABORATORY_ORDER_REQUESTED
+  LABORATORY_ORDER_SENT
+  LABORATORY_ORDER_IN_PROGRESS
+  LABORATORY_ORDER_READY
+  LABORATORY_ORDER_DELIVERED
+  LABORATORY_ORDER_CANCELLED
+  LABORATORY_ORDER_COST_CHANGED
+  LABORATORY_ORDER_LABORATORY_CHANGED
+  LABORATORY_ORDER_EXPECTED_DELIVERY_CHANGED
 }
 
 // ═══════════════════════════════════════════
@@ -113,6 +144,11 @@ model User {
   inventoryItemsUpdated  InventoryItem[] @relation("InventoryItemUpdatedBy")
   movementsPerformed     InventoryMovement[] @relation("MovementPerformedBy")
   movementsReversed      InventoryMovement[] @relation("MovementReversedBy")
+  laboratoriesCreated     Laboratory[] @relation("LaboratoryCreatedBy")
+  laboratoriesUpdated     Laboratory[] @relation("LaboratoryUpdatedBy")
+  laboratoryOrdersCreated LaboratoryOrder[] @relation("LaboratoryOrderCreatedBy")
+  laboratoryOrdersUpdated LaboratoryOrder[] @relation("LaboratoryOrderUpdatedBy")
+  laboratoryOrderHistory  LaboratoryOrderHistory[] @relation("LaboratoryOrderHistoryChangedBy")
   odontogramCreated      Odontogram[] @relation("OdontogramCreatedBy")
   toothRecordsCreated    ToothRecord[] @relation("ToothRecordCreatedBy")
   diagnosesCreated       Diagnosis[] @relation("DiagnosisCreatedBy")
@@ -120,6 +156,8 @@ model User {
   clinicalNotesAuthor    ClinicalNote[] @relation("ClinicalNoteAuthor")
   clinicalNotesCreated   ClinicalNote[] @relation("ClinicalNoteCreatedBy")
   clinicalNotesUpdated   ClinicalNote[] @relation("ClinicalNoteUpdatedBy")
+  appointmentsCreated    Appointment[] @relation("AppointmentCreatedBy")
+  appointmentsUpdated    Appointment[] @relation("AppointmentUpdatedBy")
 
   @@index([status])
   @@index([deletedAt])
@@ -345,7 +383,7 @@ enum AllergySeverity {
 model ClinicalRecord {
   id           String               @id @default(uuid()) @db.Uuid
   patientId    String               @unique @db.Uuid
-  patient      Patient              @relation(fields: [patientId], references: [id])
+  patient      Patient              @relation(fields: [patientId], references: [id], onDelete: Cascade)
   status       ClinicalRecordStatus @default(ACTIVE)
   bloodType    String?
   generalNotes String?
@@ -372,7 +410,7 @@ model ClinicalRecord {
 model MedicalHistoryEntry {
   id               String   @id @default(uuid()) @db.Uuid
   clinicalRecordId String   @db.Uuid
-  clinicalRecord   ClinicalRecord @relation(fields: [clinicalRecordId], references: [id])
+  clinicalRecord   ClinicalRecord @relation(fields: [clinicalRecordId], references: [id], onDelete: Cascade)
   condition        String
   description      String?
   diagnosedAt      DateTime?
@@ -394,7 +432,7 @@ model MedicalHistoryEntry {
 model PatientAllergy {
   id               String          @id @default(uuid()) @db.Uuid
   clinicalRecordId String          @db.Uuid
-  clinicalRecord   ClinicalRecord  @relation(fields: [clinicalRecordId], references: [id])
+  clinicalRecord   ClinicalRecord @relation(fields: [clinicalRecordId], references: [id], onDelete: Cascade)
   allergen         String
   reaction         String?
   severity         AllergySeverity @default(UNKNOWN)
@@ -417,7 +455,7 @@ model PatientAllergy {
 model PatientMedication {
   id               String   @id @default(uuid()) @db.Uuid
   clinicalRecordId String   @db.Uuid
-  clinicalRecord   ClinicalRecord @relation(fields: [clinicalRecordId], references: [id])
+  clinicalRecord   ClinicalRecord @relation(fields: [clinicalRecordId], references: [id], onDelete: Cascade)
   name             String
   dosage           String?
   frequency        String?
@@ -467,7 +505,7 @@ enum ToothCondition {
 model Odontogram {
   id               String         @id @default(uuid()) @db.Uuid
   clinicalRecordId String         @unique @db.Uuid
-  clinicalRecord   ClinicalRecord @relation(fields: [clinicalRecordId], references: [id])
+  clinicalRecord   ClinicalRecord @relation(fields: [clinicalRecordId], references: [id], onDelete: Cascade)
   type             OdontogramType @default(PERMANENT)
 
   createdById String @db.Uuid
@@ -484,7 +522,7 @@ model Odontogram {
 model ToothRecord {
   id            String        @id @default(uuid()) @db.Uuid
   odontogramId  String        @db.Uuid
-  odontogram    Odontogram    @relation(fields: [odontogramId], references: [id])
+  odontogram    Odontogram    @relation(fields: [odontogramId], references: [id], onDelete: Cascade)
   toothNumber   Int
   condition     ToothCondition @default(HEALTHY)
   notes         String?
@@ -504,7 +542,7 @@ model ToothRecord {
 model Diagnosis {
   id               String   @id @default(uuid()) @db.Uuid
   clinicalRecordId String   @db.Uuid
-  clinicalRecord   ClinicalRecord @relation(fields: [clinicalRecordId], references: [id])
+  clinicalRecord   ClinicalRecord @relation(fields: [clinicalRecordId], references: [id], onDelete: Cascade)
   title            String
   description      String?
   toothNumber      Int?
@@ -547,9 +585,9 @@ enum ClinicalNoteStatus {
 model ClinicalNote {
   id               String             @id @default(uuid()) @db.Uuid
   clinicalRecordId String             @db.Uuid
-  clinicalRecord   ClinicalRecord     @relation(fields: [clinicalRecordId], references: [id])
+  clinicalRecord   ClinicalRecord @relation(fields: [clinicalRecordId], references: [id], onDelete: Cascade)
   appointmentId    String?            @db.Uuid
-  appointment      Appointment?       @relation(fields: [appointmentId], references: [id])
+  appointment      Appointment?       @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
   authorId         String             @db.Uuid
   author           User               @relation("ClinicalNoteAuthor", fields: [authorId], references: [id])
   noteType         ClinicalNoteType   @default(GENERAL)
@@ -593,9 +631,9 @@ enum TreatmentPlanStatus {
 model TreatmentPlan {
   id               String               @id @default(uuid()) @db.Uuid
   patientId        String               @db.Uuid
-  patient          Patient              @relation(fields: [patientId], references: [id])
+  patient          Patient              @relation(fields: [patientId], references: [id], onDelete: Restrict)
   clinicalRecordId String?              @db.Uuid
-  clinicalRecord   ClinicalRecord?      @relation(fields: [clinicalRecordId], references: [id])
+  clinicalRecord   ClinicalRecord?      @relation(fields: [clinicalRecordId], references: [id], onDelete: SetNull)
   title            String
   description      String?
   status           TreatmentPlanStatus  @default(PROPOSED)
@@ -626,6 +664,7 @@ model TreatmentPlan {
   items    TreatmentPlanItem[]
   sessions TreatmentPlanSession[]
   inventoryMovements InventoryMovement[]
+  laboratoryOrders LaboratoryOrder[]
 
   @@index([patientId, status])
   @@index([status])
@@ -636,12 +675,12 @@ model TreatmentPlan {
 model TreatmentPlanItem {
   id              String           @id @default(uuid()) @db.Uuid
   treatmentPlanId String           @db.Uuid
-  treatmentPlan   TreatmentPlan    @relation(fields: [treatmentPlanId], references: [id])
+  treatmentPlan   TreatmentPlan    @relation(fields: [treatmentPlanId], references: [id], onDelete: Cascade)
 
   treatmentId     String           @db.Uuid
-  treatment       Treatment        @relation(fields: [treatmentId], references: [id])
+  treatment       Treatment        @relation(fields: [treatmentId], references: [id], onDelete: Restrict)
   diagnosisId     String?          @db.Uuid
-  diagnosis       Diagnosis?       @relation(fields: [diagnosisId], references: [id])
+  diagnosis       Diagnosis?       @relation(fields: [diagnosisId], references: [id], onDelete: SetNull)
   toothNumber     Int?
 
   quantity        Int              @default(1)
@@ -664,6 +703,7 @@ model TreatmentPlanItem {
   archivedAt DateTime?
   sessions TreatmentPlanSession[]
   inventoryMovements InventoryMovement[]
+  laboratoryOrders LaboratoryOrder[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -675,11 +715,11 @@ model TreatmentPlanItem {
 model TreatmentPlanSession {
   id                String   @id @default(uuid()) @db.Uuid
   treatmentPlanId   String   @db.Uuid
-  treatmentPlan     TreatmentPlan @relation(fields: [treatmentPlanId], references: [id])
+  treatmentPlan   TreatmentPlan    @relation(fields: [treatmentPlanId], references: [id], onDelete: Cascade)
   treatmentPlanItemId String? @db.Uuid
-  treatmentPlanItem TreatmentPlanItem? @relation(fields: [treatmentPlanItemId], references: [id])
+  treatmentPlanItem TreatmentPlanItem? @relation(fields: [treatmentPlanItemId], references: [id], onDelete: SetNull)
   appointmentId     String?  @db.Uuid
-  appointment       Appointment? @relation(fields: [appointmentId], references: [id])
+  appointment      Appointment?       @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
 
   sessionNumber Int
   scheduledAt   DateTime?
@@ -696,6 +736,131 @@ model TreatmentPlanSession {
   @@unique([treatmentPlanId, sessionNumber])
   @@index([treatmentPlanId])
   @@map("treatment_plan_sessions")
+}
+
+// ═══════════════════════════════════════════
+// LABORATORY ORDERS
+// ═══════════════════════════════════════════
+
+enum LaboratoryOrderStatus {
+  DRAFT
+  REQUESTED
+  SENT
+  IN_PROGRESS
+  READY
+  DELIVERED
+  CANCELLED
+}
+
+model Laboratory {
+  id        String  @id @default(uuid()) @db.Uuid
+  name      String  @unique
+  contactName String?
+  phone     String?
+  email     String?
+  address   String?
+  specialties String[] @default([])
+  estimatedTurnaroundDays Int?
+  notes     String?
+  isActive Boolean @default(true)
+
+  createdById String @db.Uuid
+  createdBy   User   @relation("LaboratoryCreatedBy", fields: [createdById], references: [id])
+  updatedById String? @db.Uuid
+  updatedBy   User?  @relation("LaboratoryUpdatedBy", fields: [updatedById], references: [id])
+
+  deactivatedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orders LaboratoryOrder[]
+
+  @@index([isActive])
+  @@index([name])
+  @@map("laboratories")
+}
+
+model LaboratoryOrder {
+  id              String @id @default(uuid()) @db.Uuid
+  patientId       String @db.Uuid
+  patient         Patient @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  staffId         String @db.Uuid
+  staff           StaffMember @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  laboratoryId    String @db.Uuid
+  laboratory      Laboratory @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
+  treatmentId        String? @db.Uuid
+  treatment       Treatment?       @relation(fields: [treatmentId], references: [id], onDelete: SetNull)
+  treatmentPlanId    String? @db.Uuid
+  treatmentPlan      TreatmentPlan? @relation(fields: [treatmentPlanId], references: [id], onDelete: SetNull)
+  treatmentPlanItemId String? @db.Uuid
+  treatmentPlanItem TreatmentPlanItem? @relation(fields: [treatmentPlanItemId], references: [id], onDelete: SetNull)
+  appointmentId      String? @db.Uuid
+  appointment      Appointment?       @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+
+  orderNumber String @unique
+  workType    String
+  toothNumbers Int[]
+  description String
+  material    String?
+  shade       String?
+  status      LaboratoryOrderStatus @default(DRAFT)
+
+  requestedAt DateTime?
+  sentAt DateTime?
+  expectedDeliveryAt DateTime?
+  readyAt DateTime?
+  receivedAt DateTime?
+  deliveredAt DateTime?
+  cancelledAt DateTime?
+  cancellationReason String?
+
+  estimatedCost Decimal? @db.Decimal(10, 2)
+  finalCost     Decimal? @db.Decimal(10, 2)
+
+  clinicalNotes String?
+  internalNotes String?
+
+  createdById String @db.Uuid
+  createdBy   User   @relation("LaboratoryOrderCreatedBy", fields: [createdById], references: [id])
+  updatedById String? @db.Uuid
+  updatedBy   User?  @relation("LaboratoryOrderUpdatedBy", fields: [updatedById], references: [id])
+
+  archivedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  history LaboratoryOrderHistory[]
+
+  @@index([patientId, status])
+  @@index([staffId, status])
+  @@index([laboratoryId, status])
+  @@index([treatmentId])
+  @@index([treatmentPlanId])
+  @@index([treatmentPlanItemId])
+  @@index([appointmentId])
+  @@index([status, expectedDeliveryAt])
+  @@index([orderNumber])
+  @@index([createdAt])
+  @@map("laboratory_orders")
+}
+
+model LaboratoryOrderHistory {
+  id        String @id @default(uuid()) @db.Uuid
+  orderId   String @db.Uuid
+  order     LaboratoryOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  action    String
+  fromStatus LaboratoryOrderStatus?
+  toStatus   LaboratoryOrderStatus?
+  notes     String?
+  changedById String @db.Uuid
+  changedBy   User @relation("LaboratoryOrderHistoryChangedBy", fields: [changedById], references: [id])
+  createdAt DateTime @default(now())
+
+  @@index([orderId, createdAt])
+  @@index([changedById])
+  @@map("laboratory_order_history")
 }
 
 // ═══════════════════════════════════════════
@@ -741,7 +906,7 @@ model InventoryItem {
   name                      String
   description               String?
   categoryId                String             @db.Uuid
-  category                  InventoryCategory  @relation(fields: [categoryId], references: [id])
+  category                  InventoryCategory  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   unitOfMeasure             String             @default("UNIT")
   itemType                  InventoryItemType  @default(CONSUMABLE)
   currentStock              Decimal            @default(0) @db.Decimal(10, 2)
@@ -750,7 +915,7 @@ model InventoryItem {
   requiresBatchTracking     Boolean            @default(false)
   requiresExpirationTracking Boolean           @default(false)
   locationId                String?            @db.Uuid
-  location                  InventoryLocation? @relation(fields: [locationId], references: [id])
+  location                  InventoryLocation? @relation(fields: [locationId], references: [id], onDelete: SetNull)
   isActive                  Boolean            @default(true)
 
   createdById String  @db.Uuid
@@ -775,7 +940,7 @@ model InventoryItem {
 model InventoryLocation {
   id          String   @id @default(uuid()) @db.Uuid
   clinicId    String   @db.Uuid
-  clinic      Clinic   @relation(fields: [clinicId], references: [id])
+  clinic      Clinic   @relation(fields: [clinicId], references: [id], onDelete: Restrict)
   name        String
   description String?
   isActive    Boolean  @default(true)
@@ -792,11 +957,11 @@ model InventoryLocation {
 model InventoryMovement {
   id                  String                  @id @default(uuid()) @db.Uuid
   inventoryItemId     String                  @db.Uuid
-  inventoryItem       InventoryItem           @relation(fields: [inventoryItemId], references: [id])
+  inventoryItem       InventoryItem           @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
   locationId          String?                 @db.Uuid
-  location            InventoryLocation?      @relation(fields: [locationId], references: [id])
+  location                  InventoryLocation? @relation(fields: [locationId], references: [id], onDelete: SetNull)
   batchId             String?                 @db.Uuid
-  batch               InventoryBatch?         @relation(fields: [batchId], references: [id])
+  batch               InventoryBatch?         @relation(fields: [batchId], references: [id], onDelete: SetNull)
   movementType        InventoryMovementType
   quantity            Decimal                 @db.Decimal(10, 2)
   unitCost            Decimal?                @db.Decimal(10, 2)
@@ -806,11 +971,11 @@ model InventoryMovement {
   referenceType       String?
   referenceId         String?
   appointmentId       String?                 @db.Uuid
-  appointment         Appointment?            @relation(fields: [appointmentId], references: [id])
+  appointment      Appointment?       @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
   treatmentPlanId     String?                 @db.Uuid
-  treatmentPlan       TreatmentPlan?          @relation(fields: [treatmentPlanId], references: [id])
+  treatmentPlan      TreatmentPlan? @relation(fields: [treatmentPlanId], references: [id], onDelete: SetNull)
   treatmentPlanItemId String?                 @db.Uuid
-  treatmentPlanItem   TreatmentPlanItem?      @relation(fields: [treatmentPlanItemId], references: [id])
+  treatmentPlanItem TreatmentPlanItem? @relation(fields: [treatmentPlanItemId], references: [id], onDelete: SetNull)
 
   performedById String @db.Uuid
   performedBy   User   @relation("MovementPerformedBy", fields: [performedById], references: [id])
@@ -834,9 +999,9 @@ model InventoryMovement {
 model InventoryBatch {
   id              String           @id @default(uuid()) @db.Uuid
   inventoryItemId String           @db.Uuid
-  inventoryItem   InventoryItem    @relation(fields: [inventoryItemId], references: [id])
+  inventoryItem       InventoryItem           @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
   locationId      String?          @db.Uuid
-  location        InventoryLocation? @relation(fields: [locationId], references: [id])
+  location                  InventoryLocation? @relation(fields: [locationId], references: [id], onDelete: SetNull)
   batchNumber     String
   expirationDate  DateTime?
   receivedAt      DateTime         @default(now())
@@ -916,9 +1081,10 @@ model StaffMember {
   updatedAt DateTime @updatedAt
 
   clinic Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
-  user   User   @relation(fields: [userId], references: [id])
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
 
   appointments Appointment[]
+  laboratoryOrders LaboratoryOrder[]
 
   @@map("staff_members")
 }
@@ -927,7 +1093,7 @@ model Treatment {
   id                String   @id @default(uuid()) @db.Uuid
   name              String   @unique
   description       String
-  price             Float
+  price             Decimal  @db.Decimal(10, 2)
   estimatedDuration Int
   isActive          Boolean  @default(true)
   createdAt         DateTime @default(now())
@@ -935,6 +1101,7 @@ model Treatment {
 
   appointments Appointment[]
   treatmentPlanItems TreatmentPlanItem[]
+  laboratoryOrders LaboratoryOrder[]
 
   @@map("treatments")
 }
@@ -960,6 +1127,7 @@ model Patient {
   appointments Appointment[]
   clinicalRecord ClinicalRecord?
   treatmentPlans TreatmentPlan[]
+  laboratoryOrders LaboratoryOrder[]
 
   @@index([firstName, lastName])
   @@index([phone])
@@ -981,19 +1149,23 @@ model Appointment {
   reason            String?
   notes             String?
   cancellationReason String?
-  createdById       String    @db.Uuid
-  updatedById       String?   @db.Uuid
+  createdById String @db.Uuid
+  updatedById String? @db.Uuid
+
+  createdBy User  @relation("AppointmentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy User? @relation("AppointmentUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
   cancelledAt       DateTime?
   completedAt       DateTime?
 
-  patient    Patient     @relation(fields: [patientId], references: [id])
-  staff      StaffMember @relation(fields: [staffId], references: [id])
-  treatment  Treatment?  @relation(fields: [treatmentId], references: [id])
+  patient    Patient     @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  staff      StaffMember @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  treatment       Treatment?       @relation(fields: [treatmentId], references: [id], onDelete: SetNull)
   clinicalNotes ClinicalNote[]
   treatmentPlanSessions TreatmentPlanSession[]
   inventoryMovements InventoryMovement[]
+  laboratoryOrders LaboratoryOrder[]
 
   @@index([startAt])
   @@index([staffId, startAt])

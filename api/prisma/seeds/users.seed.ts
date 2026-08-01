@@ -28,6 +28,7 @@ export async function seedUsers(
         emailVerifiedAt: new Date(),
         credential: { create: { passwordHash } },
       },
+      include: { credential: true },
     });
 
     if (!user.credential) {
@@ -86,15 +87,28 @@ export async function seedUsers(
       roleCode: ROLE_CODES.ASSISTANT,
       assignedById: adminUser.id,
     },
+    {
+      userId: TEST_USERS[7].id,
+      roleCode: ROLE_CODES.INVENTORY_LAB_MANAGER,
+      assignedById: adminUser.id,
+    },
+    {
+      userId: TEST_USERS[8].id,
+      roleCode: ROLE_CODES.AUDITOR,
+      assignedById: adminUser.id,
+    },
   ];
 
   for (const ra of roleAssignments) {
     const roleId = roleIds[ra.roleCode];
     if (!roleId) continue;
+    const userId = userMap[ra.userId];
+    const assignedById = userMap[ra.assignedById];
+    if (!userId || !assignedById) continue;
     await prisma.userRole.upsert({
-      where: { userId_roleId: { userId: ra.userId, roleId } },
+      where: { userId_roleId: { userId, roleId } },
       update: {},
-      create: { userId: ra.userId, roleId, assignedById: ra.assignedById },
+      create: { userId, roleId, assignedById },
     });
   }
 

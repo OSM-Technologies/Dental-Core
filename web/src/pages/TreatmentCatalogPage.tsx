@@ -2,14 +2,14 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTreatments } from '@/hooks/useTreatments';
 import type { Treatment, TreatmentInput } from '@/hooks/useTreatments';
+import { hasPermission } from '@/lib/auth';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { FormField, FormMessage } from '@/components/ui/form-field';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import {
   Dialog,
   DialogContent,
@@ -17,18 +17,22 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog';
-import { X } from 'lucide-react';
-
-type Tab = 'catalog' | 'patient';
+import { Trash2 } from 'lucide-react';
+import { CardListSkeleton } from '@/components/shared/CardListSkeleton';
+import { EmptyState } from '@/components/shared/EmptyState';
+import { SearchInput } from '@/components/shared/SearchInput';
+import { ErrorAlert } from '@/components/shared/ErrorAlert';
+import { PageHeader } from '@/components/shared/PageHeader';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 
 function TreatmentCard({
   treatment,
   onEdit,
-  onDeactivate,
+  canEdit,
 }: {
   treatment: Treatment;
   onEdit: () => void;
-  onDeactivate: () => void;
+  canEdit: boolean;
 }) {
   return (
     <Card className="hover:shadow-sm transition-shadow">
@@ -42,22 +46,11 @@ function TreatmentCard({
               <Badge variant="outline">{treatment.estimatedDuration} min</Badge>
             </div>
           </div>
-          <div className="flex items-center gap-1 shrink-0">
+          {canEdit && (
             <Button variant="secondary" size="xs" onClick={onEdit}>
-              Edit
+              Editar
             </Button>
-            {treatment.isActive && (
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                className="text-destructive hover:bg-destructive/10"
-                onClick={onDeactivate}
-                aria-label="Deactivate treatment"
-              >
-                <X className="size-3" />
-              </Button>
-            )}
-          </div>
+          )}
         </div>
       </CardContent>
     </Card>
@@ -67,85 +60,122 @@ function TreatmentCard({
 function TreatmentDialog({
   open,
   treatment,
+  canDelete,
   onClose,
   onSave,
+  onDelete,
 }: {
   open: boolean;
   treatment?: Treatment;
+  canDelete: boolean;
   onClose: () => void;
-  onSave: (data: TreatmentInput) => void;
+  onSave: (data: TreatmentInput) => Promise<void>;
+  onDelete?: () => void;
 }) {
   const [name, setName] = useState(treatment?.name || '');
   const [description, setDescription] = useState(treatment?.description || '');
   const [price, setPrice] = useState(treatment?.price?.toString() || '');
   const [duration, setDuration] = useState(treatment?.estimatedDuration?.toString() || '');
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   const isEdit = !!treatment;
 
   const validate = (): boolean => {
     const e: Record<string, string> = {};
-    if (!name.trim()) e.name = 'Name is required';
-    if (!description.trim()) e.description = 'Description is required';
+    if (!name.trim()) e.name = 'El nombre es obligatorio';
+    if (!description.trim()) e.description = 'La descripcion es obligatoria';
     const p = parseFloat(price);
-    if (isNaN(p) || p <= 0) e.price = 'Price must be a positive number';
+    if (isNaN(p) || p <= 0) e.price = 'El precio debe ser un numero positivo';
     const d = parseInt(duration);
-    if (isNaN(d) || d <= 0) e.duration = 'Duration must be a positive number';
+    if (isNaN(d) || d <= 0) e.duration = 'La duracion debe ser un numero positivo';
     setErrors(e);
     return Object.keys(e).length === 0;
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    setSaveError('');
     if (!validate()) return;
-    onSave({
-      name: name.trim(),
-      description: description.trim(),
-      price: parseFloat(price),
-      estimatedDuration: parseInt(duration),
-    });
-    onClose();
+    setSaving(true);
+    try {
+      await onSave({
+        name: name.trim(),
+        description: description.trim(),
+        price: parseFloat(price),
+        estimatedDuration: parseInt(duration),
+      });
+      onClose();
+    } catch {
+      setSaveError('No se pudo guardar el tratamiento.');
+    } finally {
+      setSaving(false);
+    }
+  };
+  const handleClose = () => {
+    if (!saving) onClose();
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent>
+    <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) handleClose(); }}>
+      <DialogContent className="sm:max-w-lg" aria-busy={saving}>
         <DialogHeader>
-          <DialogTitle>{isEdit ? 'Edit Treatment' : 'New Treatment'}</DialogTitle>
+          <DialogTitle>{isEdit ? 'Editar Tratamiento' : 'Nuevo Tratamiento'}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
-          <div>
-            <Label>Name</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Treatment name" />
-            {errors.name && <p className="text-destructive text-xs mt-1">{errors.name}</p>}
-          </div>
-          <div>
-            <Label>Description</Label>
+          <FormField data-invalid={!!errors.name}>
+            <Label htmlFor="treatment-name">Nombre</Label>
+            <Input id="treatment-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre del tratamiento" aria-invalid={!!errors.name} aria-describedby={errors.name ? 'treatment-name-error' : undefined} disabled={saving} />
+            {errors.name && <FormMessage id="treatment-name-error">{errors.name}</FormMessage>}
+          </FormField>
+          <FormField data-invalid={!!errors.description}>
+            <Label htmlFor="treatment-description">Descripcion</Label>
             <Textarea
+              id="treatment-description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Describe the procedure..."
+              placeholder="Describe el procedimiento..."
               className="h-20 resize-none"
+              aria-invalid={!!errors.description}
+              aria-describedby={errors.description ? 'treatment-description-error' : undefined}
+              disabled={saving}
             />
-            {errors.description && <p className="text-destructive text-xs mt-1">{errors.description}</p>}
+            {errors.description && <FormMessage id="treatment-description-error">{errors.description}</FormMessage>}
+          </FormField>
+          <div className="grid gap-3 md:grid-cols-2">
+            <FormField data-invalid={!!errors.price}>
+              <Label htmlFor="treatment-price">Precio ($)</Label>
+              <Input id="treatment-price" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.00" type="number" min="0" step="0.01" aria-invalid={!!errors.price} aria-describedby={errors.price ? 'treatment-price-error' : undefined} disabled={saving} />
+              {errors.price && <FormMessage id="treatment-price-error">{errors.price}</FormMessage>}
+            </FormField>
+            <FormField data-invalid={!!errors.duration}>
+              <Label htmlFor="treatment-duration">Duracion (min)</Label>
+              <Input id="treatment-duration" value={duration} onChange={(e) => setDuration(e.target.value)} placeholder="0" type="number" min="1" aria-invalid={!!errors.duration} aria-describedby={errors.duration ? 'treatment-duration-error' : undefined} disabled={saving} />
+              {errors.duration && <FormMessage id="treatment-duration-error">{errors.duration}</FormMessage>}
+            </FormField>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label>Price ($)</Label>
-              <Input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.00" type="number" min="0" step="0.01" />
-              {errors.price && <p className="text-destructive text-xs mt-1">{errors.price}</p>}
-            </div>
-            <div>
-              <Label>Duration (min)</Label>
-              <Input value={duration} onChange={(e) => setDuration(e.target.value)} placeholder="0" type="number" min="1" />
-              {errors.duration && <p className="text-destructive text-xs mt-1">{errors.duration}</p>}
-            </div>
-          </div>
+          {saveError && <FormMessage role="alert">{saveError}</FormMessage>}
         </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={handleSave}>
-            {isEdit ? 'Save Changes' : 'Add Treatment'}
-          </Button>
+        <DialogFooter className="flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          {isEdit && canDelete && onDelete && (
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              onClick={onDelete}
+              disabled={saving}
+              className="inline-flex items-center justify-center gap-2 w-full sm:w-auto"
+            >
+              <Trash2 className="size-4 shrink-0" aria-hidden />
+              <span>Eliminar tratamiento</span>
+            </Button>
+          )}
+          <div className="flex items-center justify-end gap-3">
+            <Button type="button" variant="outline" onClick={handleClose} disabled={saving}>Cancelar</Button>
+            <Button type="button" onClick={handleSave} disabled={saving}>
+              {isEdit ? 'Guardar Cambios' : 'Agregar Tratamiento'}
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -156,118 +186,117 @@ export default function TreatmentCatalogPage() {
   const navigate = useNavigate();
   const { treatments, loading, error, search, create, update, deactivate } = useTreatments();
   const [query, setQuery] = useState('');
-  const [activeTab, setActiveTab] = useState<Tab>('catalog');
   const [showDialog, setShowDialog] = useState(false);
   const [editing, setEditing] = useState<Treatment | undefined>();
+  const [deletingTarget, setDeletingTarget] = useState<Treatment | null>(null);
+
+  const canCreate = hasPermission('treatment.create');
+  const canUpdate = hasPermission('treatment.update');
+  const canDeactivate = hasPermission('treatment.deactivate');
 
   const handleSearch = (value: string) => {
     setQuery(value);
     search(value);
   };
 
-  const handleSave = (data: TreatmentInput) => {
+  const handleSave = async (data: TreatmentInput) => {
     if (editing) {
-      update(editing.id, data);
+      await update(editing.id, data);
       setEditing(undefined);
     } else {
-      create(data);
+      await create(data);
     }
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!deletingTarget) return;
+    await deactivate(deletingTarget.id);
   };
 
   return (
     <div className="min-h-svh bg-background">
       <div className="max-w-3xl mx-auto p-4 md:p-6">
-        <Button variant="link" onClick={() => navigate(-1)} className="mb-3 inline-block px-0">← Back</Button>
+        <Button variant="link" onClick={() => { if (window.history.length > 1) navigate(-1); else navigate('/treatments'); }} className="mb-3 inline-block px-0">← Volver</Button>
 
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h1 className="text-2xl font-heading font-bold text-foreground">Treatment Management</h1>
-            <p className="text-sm text-muted-foreground">Catalog and patient treatment plans</p>
-          </div>
-          <div className="h-10 w-10 rounded-full bg-secondary flex items-center justify-center text-secondary-foreground font-bold font-heading text-sm">
-            AD
-          </div>
+        <PageHeader
+          title="Catalogo de Tratamientos"
+          description="Administra el catalogo de procedimientos y precios de la clinica."
+        />
+
+        <div className="mb-4">
+          <SearchInput
+            placeholder="Buscar tratamientos..."
+            value={query}
+            onChange={(e) => handleSearch(e.target.value)}
+          />
         </div>
 
-        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as Tab)} className="mb-4">
-          <TabsList>
-            <TabsTrigger value="catalog">Catalog</TabsTrigger>
-            <TabsTrigger value="patient">Patient View</TabsTrigger>
-          </TabsList>
+        {loading && treatments.length === 0 && <CardListSkeleton count={3} />}
+        {error && <ErrorAlert error={error} />}
 
-          <TabsContent value="catalog" className="mt-4">
-            <div className="mb-4">
-              <Input
-                placeholder="Search treatments..."
-                value={query}
-                onChange={(e) => handleSearch(e.target.value)}
-              />
-            </div>
+        {!loading && !error && treatments.length === 0 && (
+          <EmptyState
+            message="No se encontraron tratamientos"
+            action={
+              canCreate
+                ? <Button onClick={() => setShowDialog(true)}>+ Nuevo Tratamiento</Button>
+                : undefined
+            }
+          />
+        )}
 
-            {loading && (
-              <div className="space-y-2">
-                {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}
-              </div>
-            )}
-            {error && (
-              <p className="text-center py-8 text-destructive">Error: {error}</p>
-            )}
+        <div className="space-y-2">
+          {treatments.map((t) => (
+            <TreatmentCard
+              key={t.id}
+              treatment={t}
+              onEdit={() => { setEditing(t); }}
+              canEdit={canUpdate}
+            />
+          ))}
+        </div>
 
-            {!loading && !error && treatments.length === 0 && (
-              <Card>
-                <CardContent className="text-center py-12 text-muted-foreground">
-                  <p className="mb-2">No treatments found</p>
-                  <Button onClick={() => setShowDialog(true)}>
-                    + New Treatment
-                  </Button>
-                </CardContent>
-              </Card>
-            )}
+        {canCreate && (
+          <div className="mt-4">
+            <Button className="w-full" onClick={() => setShowDialog(true)}>
+              + Nuevo Tratamiento
+            </Button>
+          </div>
+        )}
+      </div>
 
-            <div className="space-y-2">
-              {treatments.map((t) => (
-                <TreatmentCard
-                  key={t.id}
-                  treatment={t}
-                  onEdit={() => { setEditing(t); }}
-                  onDeactivate={() => deactivate(t.id)}
-                />
-              ))}
-            </div>
-
-            <div className="mt-4">
-              <Button className="w-full" onClick={() => setShowDialog(true)}>
-                + New Treatment
-              </Button>
-            </div>
-          </TabsContent>
-
-          <TabsContent value="patient" className="mt-4">
-            <Card>
-              <CardContent className="text-center py-16 text-muted-foreground">
-                <p className="text-lg font-heading font-semibold text-foreground mb-2">
-                  Patient Treatment Plans
-                </p>
-                <p className="text-sm">
-                  This view will show patient-specific treatment progress, costs, and history. Coming after patient management is implemented.
-                </p>
-              </CardContent>
-            </Card>
-          </TabsContent>
-        </Tabs>
-
+      {canCreate && (
         <TreatmentDialog
           open={showDialog}
           onClose={() => setShowDialog(false)}
           onSave={handleSave}
+          canDelete={false}
         />
-        <TreatmentDialog
-          open={!!editing}
-          treatment={editing}
-          onClose={() => setEditing(undefined)}
-          onSave={handleSave}
-        />
-      </div>
+      )}
+      <TreatmentDialog
+        key={editing?.id || 'create'}
+        open={!!editing}
+        treatment={editing}
+        canDelete={canDeactivate}
+        onClose={() => setEditing(undefined)}
+        onSave={handleSave}
+        onDelete={() => {
+          if (!editing) return;
+          setDeletingTarget(editing);
+          setEditing(undefined);
+        }}
+      />
+
+      <ConfirmDialog
+        open={!!deletingTarget}
+        title="Eliminar tratamiento"
+        description={`¿Seguro que deseas eliminar “${deletingTarget?.name || ''}”? Esta acción no se puede deshacer.`}
+        confirmLabel="Eliminar"
+        errorMessage="No se pudo eliminar el tratamiento."
+        variant="destructive"
+        onClose={() => setDeletingTarget(null)}
+        onConfirm={handleDeleteConfirm}
+      />
     </div>
   );
 }

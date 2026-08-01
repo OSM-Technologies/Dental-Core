@@ -1,148 +1,120 @@
-import { Observable } from '@apollo/client/core';
+import type { ApolloLink } from '@apollo/client/core';
+import { CombinedGraphQLErrors } from '@apollo/client/errors';
 import { onError } from '@apollo/client/link/error';
-import { gql, type ServerError, type ServerParseError } from '@apollo/client';
+import { Observable } from 'rxjs';
+import { clearSession, refreshSession } from './auth';
 
-interface ErrorContext {
-  graphQLErrors?: ReadonlyArray<{ message: string; extensions?: Record<string, unknown> }>;
-  networkError?: Error | ServerError | ServerParseError | null;
-  operation: Parameters<Parameters<typeof onError>[0]>[0]['operation'];
-  forward: Parameters<Parameters<typeof onError>[0]>[0]['forward'];
+let refreshPromise: Promise<string> | null = null;
+let apolloCacheClearer: (() => Promise<unknown> | unknown) | null = null;
+
+export function setApolloCacheClearer(
+  clearer: () => Promise<unknown> | unknown,
+): void {
+  apolloCacheClearer = clearer;
 }
 
-const REFRESH_MUTATION = gql`
-  mutation Refresh($input: RefreshInput!) {
-    refresh(input: $input) {
-      accessToken
-      refreshToken
-      user { id email roles permissions }
-    }
-  }
-`;
-
-interface RefreshResponse {
-  refresh: {
-    accessToken: string;
-    refreshToken: string;
-  };
+export function resetRefreshLinkStateForTests(): void {
+  refreshPromise = null;
+  apolloCacheClearer = null;
 }
 
-let isRefreshing = false;
-let pendingRequests: Array<{
-  resolve: (token: string) => void;
-  reject: (error: Error) => void;
-}> = [];
-
-function resolvePendingRequests(token: string | null, error: Error | null) {
-  pendingRequests.forEach(({ resolve, reject }) => {
-    if (token) resolve(token);
-    else if (error) reject(error);
-  });
-  pendingRequests = [];
-}
-
-async function refreshAccessToken(): Promise<string> {
-  const refreshToken = localStorage.getItem('refreshToken');
-  if (!refreshToken) throw new Error('No refresh token available');
-
-  const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/graphql';
-
-  const response = await fetch(API_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      query: REFRESH_MUTATION.loc?.source.body,
-      variables: { input: { refreshToken } },
-    }),
-  });
-
-  const json = await response.json();
-
-  if (json.errors) {
-    throw new Error(json.errors[0]?.message || 'Refresh failed');
-  }
-
-  const data = json.data as RefreshResponse;
-  localStorage.setItem('accessToken', data.refresh.accessToken);
-  localStorage.setItem('refreshToken', data.refresh.refreshToken);
-  return data.refresh.accessToken;
-}
-
-function redirectToLogin() {
-  localStorage.removeItem('accessToken');
-  localStorage.removeItem('refreshToken');
-  localStorage.removeItem('user');
-  window.location.href = '/login';
-}
-
-const networkErrors = [
-  'Failed to fetch',
-  'Network request failed',
-  'NetworkError',
-];
-
-function isNetworkError(message: string): boolean {
-  return networkErrors.some((err) => message.includes(err));
-}
-
-export const refreshLink = onError((ctx: ErrorContext) => {
-  const { graphQLErrors, networkError, operation, forward } = ctx;
-
-  const hasUnauthorized = graphQLErrors?.some(
-    (err: { message: string; extensions?: Record<string, unknown> }) =>
-      err.extensions?.code === 'UNAUTHENTICATED' ||
-      err.message?.includes('Unauthorized') ||
-      err.message?.includes('Invalid or expired token') ||
-      err.message?.includes('No token provided'),
+function errorMatchesUnauthenticated(error: {
+  message?: string;
+  extensions?: Record<string, unknown>;
+}): boolean {
+  return (
+    error.extensions?.code === 'UNAUTHENTICATED' ||
+    error.message?.includes('Unauthorized') ||
+    error.message?.includes('Invalid or expired token') ||
+    error.message?.includes('No token provided') ||
+    false
   );
+}
 
-  const isNetwork = networkError && isNetworkError((networkError as Error).message);
+function isUnauthenticatedError(error: unknown): boolean {
+  if (CombinedGraphQLErrors.is(error)) {
+    return error.errors.some(errorMatchesUnauthenticated);
+  }
 
-  if (hasUnauthorized || isNetwork) {
-    if (isNetwork) {
-      redirectToLogin();
-      return;
-    }
+  const maybeLegacyError = error as {
+    graphQLErrors?: ReadonlyArray<{
+      message?: string;
+      extensions?: Record<string, unknown>;
+    }>;
+    message?: string;
+    extensions?: Record<string, unknown>;
+  };
 
-    return new Observable((observer) => {
-      const retryOperation = (token: string) => {
-        operation.setContext(({ headers = {} }: { headers?: Record<string, string> }) => ({
-          headers: {
-            ...headers,
-            authorization: `Bearer ${token}`,
-          },
-        }));
-        forward(operation).subscribe({
-          next: (result) => {
-            observer.next(result);
-            observer.complete();
-          },
-          error: (err) => observer.error(err),
-        });
-      };
+  return (
+    maybeLegacyError.graphQLErrors?.some(errorMatchesUnauthenticated) ||
+    errorMatchesUnauthenticated(maybeLegacyError)
+  );
+}
 
-      if (!isRefreshing) {
-        isRefreshing = true;
-        refreshAccessToken()
-          .then((newToken) => {
-            isRefreshing = false;
-            resolvePendingRequests(newToken, null);
-            retryOperation(newToken);
-          })
-          .catch((error) => {
-            isRefreshing = false;
-            resolvePendingRequests(null, error);
-            redirectToLogin();
-            observer.error(error);
-          });
-      } else {
-        pendingRequests.push({
-          resolve: (token: string) => retryOperation(token),
-          reject: (error: Error) => {
-            redirectToLogin();
-            observer.error(error);
-          },
-        });
-      }
+function getRefreshPromise(): Promise<string> {
+  if (!refreshPromise) {
+    refreshPromise = refreshSession()
+      .then((session) => session.accessToken)
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+
+  return refreshPromise;
+}
+
+async function clearAfterRefreshFailure(): Promise<void> {
+  clearSession();
+  await apolloCacheClearer?.();
+  // Hard navigation required — this is called from Apollo link outside React tree
+  if (window.location.pathname !== '/login') {
+    window.location.href = '/login';
+  }
+}
+
+export const refreshLink = onError(({ error, operation, forward }) => {
+  if (!isUnauthenticatedError(error)) return;
+
+  if (operation.getContext().alreadyRetried) {
+    return new Observable<ApolloLink.Result>((observer) => {
+      clearAfterRefreshFailure()
+        .catch(() => undefined)
+        .finally(() => observer.error(error));
     });
   }
+
+  return new Observable<ApolloLink.Result>((observer) => {
+    getRefreshPromise()
+      .then((newToken) => {
+        operation.setContext(
+          ({ headers = {} }: { headers?: Record<string, string> }) => ({
+            alreadyRetried: true,
+            headers: {
+              ...headers,
+              authorization: `Bearer ${newToken}`,
+            },
+          }),
+        );
+
+        forward(operation).subscribe({
+          next: (result) => observer.next(result),
+          error: (retryError) => {
+            if (!isUnauthenticatedError(retryError)) {
+              observer.error(retryError);
+              return;
+            }
+
+            clearAfterRefreshFailure()
+              .catch(() => undefined)
+              .finally(() => observer.error(retryError));
+          },
+          complete: () => observer.complete(),
+        });
+      })
+      .catch((refreshError) => {
+        clearAfterRefreshFailure()
+          .catch(() => undefined)
+          .finally(() => observer.error(refreshError));
+      });
+  });
 });

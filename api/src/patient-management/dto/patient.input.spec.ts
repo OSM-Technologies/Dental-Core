@@ -19,6 +19,19 @@ describe('CreatePatientInput validation', () => {
     expect(errors).toHaveLength(0);
   });
 
+  it('passes with local phone numbers without international prefix', async () => {
+    const input = new CreatePatientInput();
+    input.firstName = 'Elena';
+    input.lastName = 'Rodriguez';
+    input.phone = '5551234567';
+    input.dateOfBirth = '1990-05-15';
+    input.emergencyContactName = 'Carlos';
+    input.emergencyContactPhone = '5598765432';
+
+    const errors = await validate(input);
+    expect(errors).toHaveLength(0);
+  });
+
   it('passes with all optional fields', async () => {
     const input = new CreatePatientInput();
     input.firstName = 'Elena';

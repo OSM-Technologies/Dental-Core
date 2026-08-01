@@ -23,12 +23,16 @@ export interface DashboardData {
   upcomingAppointments: { id: string; patientName: string; staffName: string; treatmentName?: string; startAt: string; endAt: string; status: string }[];
 }
 
+interface DashboardQueryData {
+  dashboardSummary: DashboardData;
+}
+
 export function useDashboard(startDate: string, endDate: string) {
-  const { data, loading, error, refetch } = useQuery<any>(DASHBOARD_QUERY, {
+  const { data, loading, error, refetch } = useQuery<DashboardQueryData>(DASHBOARD_QUERY, {
     variables: { input: { startDate, endDate } },
   });
   return {
-    dashboard: data?.dashboardSummary as DashboardData | undefined,
+    dashboard: data?.dashboardSummary ?? undefined,
     loading, error: error?.message || null, refetch,
   };
 }

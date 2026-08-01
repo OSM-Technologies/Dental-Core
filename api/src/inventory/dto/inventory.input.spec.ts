@@ -1,45 +1,82 @@
-import { CreateCategoryInput, CreateItemInput, StockMovementInput, AdjustmentInput, ReverseMovementInput, CreateBatchInput } from './inventory.input';
+import { validate } from 'class-validator';
+import {
+  AdjustmentInput,
+  CreateItemInput,
+  InventoryFilterInput,
+  MovementFilterInput,
+  StockMovementInput,
+} from './inventory.input';
 
-describe('CreateCategoryInput', () => {
-  it('accepts name', () => {
-    const i = Object.assign(new CreateCategoryInput(), { name: 'Materials' });
-    expect(i.name).toBe('Materials');
+const validationOptions = {
+  whitelist: true,
+  forbidNonWhitelisted: true,
+};
+
+describe('Inventory input validation', () => {
+  it('accepts inventory filters with the global whitelist options', async () => {
+    const input = new InventoryFilterInput();
+    input.search = 'resina';
+    input.categoryId = '550e8400-e29b-41d4-a716-446655440000';
+    input.itemType = 'MATERIAL';
+    input.lowStock = true;
+    input.locationId = '550e8400-e29b-41d4-a716-446655440001';
+
+    const errors = await validate(input, validationOptions);
+
+    expect(errors).toHaveLength(0);
   });
-});
 
-describe('CreateItemInput', () => {
-  it('accepts required fields', () => {
-    const i = Object.assign(new CreateItemInput(), { code: 'G001', name: 'Gloves', categoryId: 'c1' });
-    expect(i.code).toBe('G001');
-    expect(i.name).toBe('Gloves');
+  it('accepts movement filters with the global whitelist options', async () => {
+    const input = new MovementFilterInput();
+    input.inventoryItemId = '550e8400-e29b-41d4-a716-446655440000';
+    input.movementType = 'STOCK_IN';
+    input.startDate = new Date('2026-07-01T00:00:00.000Z');
+    input.endDate = new Date('2026-07-31T23:59:59.000Z');
+    input.performedById = '550e8400-e29b-41d4-a716-446655440001';
+    input.locationId = '550e8400-e29b-41d4-a716-446655440002';
+
+    const errors = await validate(input, validationOptions);
+
+    expect(errors).toHaveLength(0);
   });
-});
 
-describe('StockMovementInput', () => {
-  it('accepts movement data', () => {
-    const i = Object.assign(new StockMovementInput(), { inventoryItemId: 'i1', quantity: 10, reason: 'Restock' });
-    expect(i.quantity).toBe(10);
-    expect(i.reason).toBe('Restock');
+  it('rejects unknown inventory filter properties', async () => {
+    const input = new InventoryFilterInput() as Record<string, unknown>;
+    input.unexpected = 'value';
+
+    const errors = await validate(input as InventoryFilterInput, validationOptions);
+
+    expect(errors).toHaveLength(1);
+    expect(errors[0].property).toBe('unexpected');
   });
-});
 
-describe('AdjustmentInput', () => {
-  it('accepts adjustment data', () => {
-    const i = Object.assign(new AdjustmentInput(), { inventoryItemId: 'i1', quantity: -2, reason: 'Correction' });
-    expect(i.quantity).toBe(-2);
+  it('validates required item identifiers as UUIDs', async () => {
+    const input = new CreateItemInput();
+    input.code = 'RES-001';
+    input.name = 'Resina';
+    input.categoryId = 'not-a-uuid';
+
+    const errors = await validate(input);
+
+    expect(errors.some((error) => error.property === 'categoryId')).toBe(true);
   });
-});
 
-describe('ReverseMovementInput', () => {
-  it('accepts reversal data', () => {
-    const i = Object.assign(new ReverseMovementInput(), { movementId: 'm1', reason: 'Error' });
-    expect(i.movementId).toBe('m1');
-  });
-});
+  it('keeps stock movements positive but allows signed adjustments', async () => {
+    const stockInput = new StockMovementInput();
+    stockInput.inventoryItemId = '550e8400-e29b-41d4-a716-446655440000';
+    stockInput.quantity = -1;
 
-describe('CreateBatchInput', () => {
-  it('accepts batch data', () => {
-    const i = Object.assign(new CreateBatchInput(), { inventoryItemId: 'i1', batchNumber: 'B001', initialQuantity: 50 });
-    expect(i.batchNumber).toBe('B001');
+    const adjustmentInput = new AdjustmentInput();
+    adjustmentInput.inventoryItemId = '550e8400-e29b-41d4-a716-446655440000';
+    adjustmentInput.quantity = -1;
+    adjustmentInput.reason = 'Corrección de inventario';
+
+    const stockErrors = await validate(stockInput);
+    const adjustmentErrors = await validate(adjustmentInput);
+
+    expect(stockErrors.some((error) => error.property === 'quantity')).toBe(
+      true,
+    );
+    expect(adjustmentErrors).toHaveLength(0);
   });
 });

@@ -28,6 +28,8 @@ function buildAppointments(
     activeTreatmentIds: string[];
     inactiveTreatmentIds: string[];
     allTreatmentIds: string[];
+    staffIds: Record<string, string>;
+    userIds: Record<string, string>;
   },
 ) {
   return defs.map((def) => {
@@ -41,7 +43,7 @@ function buildAppointments(
 
     return {
       patientId: opts.patientIds[def.patientIndex % opts.patientIds.length],
-      staffId: def.staffId,
+      staffId: opts.staffIds[def.staffId] ?? def.staffId,
       treatmentId,
       startAt,
       endAt,
@@ -49,7 +51,8 @@ function buildAppointments(
       status: def.status,
       reason: def.reason ?? null,
       notes: null,
-      createdById: def.createdByUserId,
+      createdById:
+        opts.userIds[def.createdByUserId] ?? def.createdByUserId,
     };
   });
 }
@@ -61,6 +64,8 @@ export async function seedAppointments(
     activeTreatmentIds: string[];
     inactiveTreatmentIds: string[];
     allTreatmentIds: string[];
+    staffIds: Record<string, string>;
+    userIds: Record<string, string>;
   },
 ): Promise<{ count: number }> {
   const today = startOfToday();
@@ -580,10 +585,17 @@ export async function seedAppointments(
     activeTreatmentIds: data.activeTreatmentIds,
     inactiveTreatmentIds: data.inactiveTreatmentIds,
     allTreatmentIds: data.allTreatmentIds,
+    staffIds: data.staffIds,
+    userIds: data.userIds,
   });
 
   for (const a of appointments) {
-    await prisma.appointment.create({ data: a });
+    const exists = await prisma.appointment.findFirst({
+      where: { staffId: a.staffId, startAt: a.startAt },
+    });
+    if (!exists) {
+      await prisma.appointment.create({ data: a });
+    }
   }
 
   return { count: appointments.length };

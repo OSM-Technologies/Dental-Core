@@ -3,6 +3,7 @@ import {
   NotFoundException,
   ConflictException,
 } from '@nestjs/common';
+import type { Treatment } from '../generated/prisma/client';
 import { PrismaService } from '../infrastructure/database/prisma/prisma.service';
 import {
   CreateTreatmentInput,
@@ -22,16 +23,18 @@ export class TreatmentCatalogService {
         { description: { contains: search, mode: 'insensitive' } },
       ];
     }
-    return this.prisma.treatment.findMany({
+    const items = await this.prisma.treatment.findMany({
       where,
+      take: 500,
       orderBy: { createdAt: 'desc' },
     });
+    return items.map((t) => this.map(t));
   }
 
   async findOne(id: string): Promise<TreatmentPayload> {
     const treatment = await this.prisma.treatment.findUnique({ where: { id } });
     if (!treatment) throw new NotFoundException('Treatment not found');
-    return treatment;
+    return this.map(treatment);
   }
 
   async create(input: CreateTreatmentInput): Promise<TreatmentPayload> {
@@ -40,7 +43,8 @@ export class TreatmentCatalogService {
     });
     if (existing)
       throw new ConflictException('A treatment with this name already exists');
-    return this.prisma.treatment.create({ data: input });
+    const created = await this.prisma.treatment.create({ data: input });
+    return this.map(created);
   }
 
   async update(
@@ -58,15 +62,30 @@ export class TreatmentCatalogService {
           'A treatment with this name already exists',
         );
     }
-    return this.prisma.treatment.update({ where: { id }, data: input });
+    const updated = await this.prisma.treatment.update({ where: { id }, data: input });
+    return this.map(updated);
   }
 
   async deactivate(id: string): Promise<TreatmentPayload> {
     const treatment = await this.prisma.treatment.findUnique({ where: { id } });
     if (!treatment) throw new NotFoundException('Treatment not found');
-    return this.prisma.treatment.update({
+    const updated = await this.prisma.treatment.update({
       where: { id },
       data: { isActive: false },
     });
+    return this.map(updated);
+  }
+
+  private map(t: Treatment): TreatmentPayload {
+    return {
+      id: t.id,
+      name: t.name,
+      description: t.description,
+      price: Number(t.price),
+      estimatedDuration: t.estimatedDuration,
+      isActive: t.isActive,
+      createdAt: t.createdAt,
+      updatedAt: t.updatedAt,
+    };
   }
 }

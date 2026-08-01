@@ -1,9 +1,7 @@
 import {
   Injectable,
   NotFoundException,
-  ConflictException,
   BadRequestException,
-  ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../infrastructure/database/prisma/prisma.service';
 import {
@@ -39,6 +37,7 @@ export class TreatmentPlansService {
     skip = 0,
     take = 20,
   ): Promise<TreatmentPlanPagePayload> {
+    const safeTake = Math.min(take, 100);
     const where: any = { patientId, archivedAt: null };
     if (filter?.status) where.status = filter.status;
     if (filter?.search)
@@ -47,7 +46,7 @@ export class TreatmentPlansService {
       this.prisma.treatmentPlan.findMany({
         where,
         skip,
-        take,
+        take: safeTake,
         orderBy: { createdAt: 'desc' },
         include: {
           items: { orderBy: { displayOrder: 'asc' } },
@@ -56,7 +55,7 @@ export class TreatmentPlansService {
       }),
       this.prisma.treatmentPlan.count({ where }),
     ]);
-    return { items: items.map((p: TP) => this.mapPlan(p)), total, skip, take };
+    return { items: items.map((p: TP) => this.mapPlan(p)), total, skip, take: safeTake };
   }
 
   async findById(id: string): Promise<TreatmentPlanPayload> {
@@ -183,7 +182,7 @@ export class TreatmentPlansService {
       throw new BadRequestException('Invalid tooth number');
     const qty = input.quantity || 1;
     if (qty < 1) throw new BadRequestException('Quantity must be >= 1');
-    const price = input.unitPrice ?? treatment.price;
+    const price = input.unitPrice ?? Number(treatment.price);
     if (price < 0) throw new BadRequestException('Price cannot be negative');
     const maxOrder = await this.prisma.treatmentPlanItem.aggregate({
       where: { treatmentPlanId: input.treatmentPlanId },
@@ -192,7 +191,7 @@ export class TreatmentPlansService {
     const snapshot = {
       name: treatment.name,
       description: treatment.description,
-      price: treatment.price,
+      price: Number(treatment.price),
       estimatedDuration: treatment.estimatedDuration,
     };
     await this.prisma.treatmentPlanItem.create({

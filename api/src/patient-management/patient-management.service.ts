@@ -22,6 +22,7 @@ export class PatientManagementService {
     skip?: number,
     take?: number,
   ): Promise<PatientPagePayload> {
+    const safeTake = Math.min(take ?? 20, 100);
     const where: Record<string, unknown> = {};
     if (filter?.isActive !== undefined) where.isActive = filter.isActive;
     if (filter?.search) {
@@ -37,7 +38,7 @@ export class PatientManagementService {
       this.prisma.patient.findMany({
         where,
         skip: skip || 0,
-        take: take || 20,
+        take: safeTake,
         orderBy: { createdAt: 'desc' },
       }),
       this.prisma.patient.count({ where }),
@@ -46,7 +47,7 @@ export class PatientManagementService {
       items: items.map((p) => this.map(p)),
       total,
       skip: skip || 0,
-      take: take || 20,
+      take: safeTake,
     };
   }
 
@@ -176,7 +177,7 @@ export class PatientManagementService {
     });
     if (existing)
       throw new ConflictException(
-        `A patient with this ${field} already exists`,
+        'A patient with the provided details already exists',
       );
   }
 }

@@ -1,4 +1,7 @@
 import { config } from 'dotenv';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '../src/generated/prisma/client';
+import { runAllSeeds } from './seeds';
 
 if (process.env.DOTENV_CONFIG_PATH) {
   config({ path: process.env.DOTENV_CONFIG_PATH });
@@ -6,9 +9,21 @@ if (process.env.DOTENV_CONFIG_PATH) {
   config();
 }
 
-import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '../src/generated/prisma/client';
-import * as bcrypt from 'bcrypt';
+function assertTestSeedTarget() {
+  const isTestEnv =
+    process.env.NODE_ENV === 'test' ||
+    process.env.DENTALCORE_TEST_ENV === 'true';
+  if (!isTestEnv) return;
+
+  const database = process.env.POSTGRES_DATABASE ?? '';
+  if (!database.toLowerCase().includes('test')) {
+    throw new Error(
+      `Refusing to seed test environment against non-test database "${database}".`,
+    );
+  }
+}
+
+assertTestSeedTarget();
 
 const adapter = new PrismaPg({
   host: process.env.POSTGRES_HOST!,
@@ -20,74 +35,9 @@ const adapter = new PrismaPg({
 
 const prisma = new PrismaClient({ adapter });
 
-async function main() {
-  console.log('Seeding DentalCore...');
-
-  const passwordHash = await bcrypt.hash('Admin123!', 12);
-  const admin = await prisma.user.upsert({
-    where: { email: 'admin@dentalcore.com' },
-    update: {},
-    create: {
-      firstName: 'Admin',
-      lastName: 'DentalCore',
-      email: 'admin@dentalcore.com',
-      status: 'ACTIVE',
-      credential: { create: { passwordHash } },
-    },
-  });
-
-  const clinic = await prisma.clinic.upsert({
-    where: { id: '00000000-0000-0000-0000-000000000001' },
-    update: {},
-    create: {
-      id: '00000000-0000-0000-0000-000000000001',
-      name: 'DentalCore',
-      address: '742 Evergreen Terrace',
-      city: 'Springfield',
-      phone: '+52 449 123 4567',
-      email: 'contacto@dentalcore.com',
-      timezone: 'America/Mexico_City',
-      smsEnabled: false,
-      autoSyncEnabled: false,
-      theme: 'light',
-    },
-  });
-
-  const hours = [
-    { dayOfWeek: 1, openTime: '08:00', closeTime: '18:00' },
-    { dayOfWeek: 2, openTime: '08:00', closeTime: '18:00' },
-    { dayOfWeek: 3, openTime: '08:00', closeTime: '18:00' },
-    { dayOfWeek: 4, openTime: '08:00', closeTime: '18:00' },
-    { dayOfWeek: 5, openTime: '08:00', closeTime: '18:00' },
-    { dayOfWeek: 6, openTime: '09:00', closeTime: '14:00' },
-    { dayOfWeek: 0, openTime: '00:00', closeTime: '00:00', isClosed: true },
-  ];
-
-  for (const h of hours) {
-    await prisma.businessHours.upsert({
-      where: { clinicId_dayOfWeek: { clinicId: clinic.id, dayOfWeek: h.dayOfWeek } },
-      update: h,
-      create: { ...h, clinicId: clinic.id },
-    });
-  }
-
-  await prisma.staffMember.upsert({
-    where: { id: '00000000-0000-0000-0000-000000000002' },
-    update: {},
-    create: {
-      id: '00000000-0000-0000-0000-000000000002',
-      clinicId: clinic.id,
-      userId: admin.id,
-      role: 'CHIEF ADMINISTRATOR',
-    },
-  });
-
-  console.log('Seed complete: admin user, clinic, hours, staff');
-}
-
-main()
-  .catch((e) => {
-    console.error(e);
+runAllSeeds(prisma)
+  .catch((error) => {
+    console.error(error);
     process.exit(1);
   })
   .finally(() => prisma.$disconnect());

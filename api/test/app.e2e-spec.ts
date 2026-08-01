@@ -1,91 +1,71 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { AppModule } from './../src/app.module';
+import { TEST_CREDENTIALS, loginAs } from './helpers/auth';
+import {
+  expectGraphqlError,
+  expectGraphqlSuccess,
+  graphqlRequest,
+} from './helpers/graphql';
+import { createTestApp } from './helpers/test-app';
 
 describe('API (e2e)', () => {
   let app: INestApplication;
 
   beforeAll(async () => {
-    try {
-      const moduleFixture: TestingModule = await Test.createTestingModule({
-        imports: [AppModule],
-      }).compile();
-
-      app = moduleFixture.createNestApplication();
-      await app.init();
-    } catch {
-      console.warn('Skipping e2e test: app could not start (no database?)');
-    }
+    app = await createTestApp();
   });
 
   afterAll(async () => {
-    if (app) {
-      await app.close();
-    }
+    await app.close();
   });
 
   it('GET / returns 404 (GraphQL-only API)', async () => {
-    if (!app) return;
     await request(app.getHttpServer()).get('/').expect(404);
   });
 
-  it('POST /graphql login with invalid credentials', async () => {
-    if (!app) return;
-    const response = await request(app.getHttpServer())
-      .post('/graphql')
-      .set('Content-Type', 'application/json')
-      .send({
-        query: `
-          mutation Login($input: LoginInput!) {
-            login(input: $input) { accessToken user { id email } }
-          }
-        `,
-        variables: {
-          input: { email: 'noexist@test.com', password: 'Wrong123!' },
-        },
-      });
+  it('POST /graphql login rejects invalid credentials', async () => {
+    const response = await graphqlRequest(app, {
+      query: `
+        mutation Login($input: LoginInput!) {
+          login(input: $input) { accessToken user { id email } }
+        }
+      `,
+      variables: {
+        input: { email: 'noexist@dentalcore.test', password: 'Wrong123!' },
+      },
+    });
 
-    expect(response.status).toBe(200);
-    expect(response.body.errors).toBeDefined();
+    expectGraphqlError(response, /Invalid credentials/i);
   });
 
-  it('POST /graphql login with valid admin credentials', async () => {
-    if (!app) return;
-    const response = await request(app.getHttpServer())
-      .post('/graphql')
-      .set('Content-Type', 'application/json')
-      .send({
-        query: `
-          mutation Login($input: LoginInput!) {
-            login(input: $input) {
-              accessToken refreshToken user { id email roles permissions }
-            }
-          }
-        `,
-        variables: {
-          input: { email: 'admin@dentalcore.com', password: 'Admin123!' },
-        },
-      });
+  it('POST /graphql login accepts deterministic admin credentials', async () => {
+    const result = await loginAs(app, 'admin');
 
-    if (response.body.errors?.[0]?.message === 'Invalid credentials') {
-      console.warn('Admin user not seeded in DB');
-      return;
-    }
-
-    expect(response.body.data.login.accessToken).toBeDefined();
-    expect(response.body.data.login.refreshToken).toBeDefined();
-    expect(response.body.data.login.user.email).toBe('admin@dentalcore.com');
+    expect(result.accessToken).toBeDefined();
+    expect(result.refreshToken).toBeDefined();
+    expect(result.user.email).toBe(TEST_CREDENTIALS.admin.email);
+    expect(result.user.roles).toContain('ADMIN');
   });
 
   it('POST /graphql protected query fails without token', async () => {
-    if (!app) return;
-    const response = await request(app.getHttpServer())
-      .post('/graphql')
-      .set('Content-Type', 'application/json')
-      .send({ query: 'query { clinicSettings { id name } }' });
+    const response = await graphqlRequest(app, {
+      query: 'query { clinicSettings { id name } }',
+    });
 
-    expect(response.body.errors).toBeDefined();
-    expect(response.body.errors[0].message).toMatch(/No token provided/i);
+    expectGraphqlError(response, /No token provided/i);
+  });
+
+  it('POST /graphql protected query succeeds with token', async () => {
+    const admin = await loginAs(app, 'admin');
+    const response = await graphqlRequest<{ clinicSettings: { name: string } }>(
+      app,
+      {
+        query: 'query { clinicSettings { id name } }',
+        token: admin.accessToken,
+      },
+    );
+
+    const data = expectGraphqlSuccess(response);
+    expect(data.clinicSettings.name).toContain('DentalCore');
   });
 });

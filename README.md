@@ -28,7 +28,7 @@ El proyecto define dos entornos mediante archivos de Docker Compose:
 ### 1. Entorno de Desarrollo ([`docker-compose.yml`](file:///home/lobilux/Programming/ISC08A/Dental-Core/docker-compose.yml))
 - Monta los directorios locales para habilitar **Hot Reload** y reflejar cambios de configuración al instante.
 - Levanta automáticamente una base de datos PostgreSQL.
-- Sincroniza y ejecuta `npx prisma db push` al iniciar para mantener el esquema actualizado.
+- Aplica migraciones con `npx prisma migrate deploy` y ejecuta el seed principal al iniciar.
 - **Puertos expuestos:**
   - Frontend (Vite): `http://localhost:5173`
   - Backend (NestJS): `http://localhost:3000`
@@ -76,13 +76,17 @@ Si necesitas ejecutar comandos de Prisma de forma manual, puedes hacerlo entrand
   ```bash
   docker compose exec api npx prisma generate
   ```
-- **Sincronizar esquema directamente (Dev):**
+- **Aplicar migraciones pendientes:**
   ```bash
-  docker compose exec api npx prisma db push
+  docker compose exec api npx prisma migrate deploy
   ```
 - **Crear una migración de base de datos:**
   ```bash
   docker compose exec api npx prisma migrate dev --name <nombre_migracion>
+  ```
+- **Ejecutar seed principal:**
+  ```bash
+  docker compose exec api npx prisma db seed
   ```
 - **Ejecutar Prisma Studio (visor GUI de BD):**
   ```bash

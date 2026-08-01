@@ -13,6 +13,7 @@ const mockAuthService = {
   login: jest.fn(),
   refresh: jest.fn(),
   logout: jest.fn(),
+  getCurrentUser: jest.fn(),
 };
 
 describe('AuthResolver', () => {
@@ -123,35 +124,34 @@ describe('AuthResolver', () => {
   });
 
   describe('me', () => {
-    it('returns user payload from JWT', () => {
+    it('returns user payload from the auth service', async () => {
       const user = {
         sub: 'user-1',
         email: 'dentist@dentalcore.com',
         roles: ['DENTIST'],
         permissions: ['patient.read'],
       };
+      service.getCurrentUser.mockResolvedValue(mockPayload.user);
 
-      const result = resolver.me(user);
+      const result = await resolver.me(user);
 
       expect(result.id).toBe('user-1');
       expect(result.email).toBe('dentist@dentalcore.com');
       expect(result.roles).toContain('DENTIST');
       expect(result.permissions).toContain('patient.read');
+      expect(service.getCurrentUser).toHaveBeenCalledWith('user-1');
     });
 
-    it('returns empty arrays if roles/permissions missing', () => {
+    it('propagates service errors', async () => {
       const user = {
         sub: 'user-2',
         email: 'empty@dc.com',
         roles: [],
         permissions: [],
       };
+      service.getCurrentUser.mockRejectedValue(new Error('Invalid credentials'));
 
-      const result = resolver.me(user);
-
-      expect(result.id).toBe('user-2');
-      expect(result.roles).toHaveLength(0);
-      expect(result.permissions).toHaveLength(0);
+      await expect(resolver.me(user)).rejects.toThrow('Invalid credentials');
     });
   });
 });

@@ -128,4 +128,151 @@ describe('DashboardService', () => {
     });
     expect(r.dentistOccupancy[0].occupiedMinutes).toBe(90);
   });
+
+  describe('Edge Cases', () => {
+    describe('empty data', () => {
+      it('returns zeros and empty arrays when no data exists', async () => {
+        mockPrisma.patient.count.mockResolvedValue(0);
+        mockPrisma.staffMember.findMany.mockResolvedValue([]);
+
+        const r = await service.getSummary({
+          startDate: '2026-08-01T00:00:00Z',
+          endDate: '2026-08-31T23:59:59Z',
+        });
+
+        expect(r.totalPatients).toBe(0);
+        expect(r.newPatients).toBe(0);
+        expect(r.todayAppointments).toBe(0);
+        expect(r.estimatedRevenue).toBe(0);
+        expect(r.confirmedRevenue).toBe(0);
+        expect(r.dentistOccupancy).toEqual([]);
+        expect(r.mostUsedTreatments).toEqual([]);
+        expect(r.upcomingAppointments).toEqual([]);
+      });
+    });
+
+    describe('revenue edge cases', () => {
+      it('treats null treatment price as 0', async () => {
+        mockPrisma.appointment.findMany.mockImplementation((args: any) => {
+          if (args?.where?.startAt?.lte) {
+            return Promise.resolve([
+              {
+                id: 'a1',
+                status: 'SCHEDULED',
+                durationMinutes: 30,
+                treatment: { id: 't1', name: 'Cleaning', price: null },
+              },
+            ]);
+          }
+          return Promise.resolve([]);
+        });
+
+        const r = await service.getSummary({
+          startDate: '2026-08-01T00:00:00Z',
+          endDate: '2026-08-31T23:59:59Z',
+        });
+
+        expect(r.estimatedRevenue).toBe(0);
+      });
+
+      it('skips appointments without treatment', async () => {
+        mockPrisma.appointment.findMany.mockImplementation((args: any) => {
+          if (args?.where?.startAt?.lte) {
+            return Promise.resolve([
+              {
+                id: 'a1',
+                status: 'SCHEDULED',
+                durationMinutes: 30,
+                treatment: null,
+              },
+              {
+                id: 'a2',
+                status: 'CONFIRMED',
+                durationMinutes: 30,
+                treatment: { id: 't1', name: 'Filling', price: 200 },
+              },
+            ]);
+          }
+          return Promise.resolve([]);
+        });
+
+        const r = await service.getSummary({
+          startDate: '2026-08-01T00:00:00Z',
+          endDate: '2026-08-31T23:59:59Z',
+        });
+
+        expect(r.estimatedRevenue).toBe(200);
+      });
+    });
+
+    describe('occupancy edge cases', () => {
+      it('returns 0% occupancy when business is closed', async () => {
+        mockPrisma.businessHours.findMany.mockResolvedValue([{
+          ...businessHour,
+          isClosed: true,
+        }]);
+
+        const r = await service.getSummary({
+          startDate: '2026-08-03T08:00:00',
+          endDate: '2026-08-03T20:00:00',
+        });
+
+        expect(r.dentistOccupancy[0].occupancyPercent).toBe(0);
+        expect(r.dentistOccupancy[0].availableMinutes).toBe(0);
+      });
+
+      it('returns 0% when no matching business hours for day of week', async () => {
+        mockPrisma.businessHours.findMany.mockResolvedValue([{
+          ...businessHour,
+          dayOfWeek: 2,
+        }]);
+
+        const r = await service.getSummary({
+          startDate: '2026-08-03T08:00:00',
+          endDate: '2026-08-03T20:00:00',
+        });
+
+        expect(r.dentistOccupancy[0].occupancyPercent).toBe(0);
+      });
+
+      it('calculates 100% occupancy when staff fully booked', async () => {
+        mockPrisma.staffMember.findMany.mockResolvedValue([
+          {
+            ...staffWithUser('s1', 'Dr. Smith'),
+            appointments: [
+              { id: 'a1', status: 'SCHEDULED', durationMinutes: 600 },
+            ],
+          },
+        ]);
+
+        const r = await service.getSummary({
+          startDate: '2026-08-03T08:00:00',
+          endDate: '2026-08-03T20:00:00',
+        });
+
+        expect(r.dentistOccupancy[0].occupancyPercent).toBe(100);
+        expect(r.dentistOccupancy[0].availableMinutes).toBe(600);
+      });
+    });
+
+    describe('date range edge cases', () => {
+      it('handles very narrow date range (1 day)', async () => {
+        const r = await service.getSummary({
+          startDate: '2026-08-01T00:00:00Z',
+          endDate: '2026-08-01T23:59:59Z',
+        });
+
+        expect(r.totalPatients).toBe(50);
+      });
+
+      it('handles very wide date range (365 days)', async () => {
+        const r = await service.getSummary({
+          startDate: '2026-01-01T00:00:00Z',
+          endDate: '2026-12-31T23:59:59Z',
+        });
+
+        expect(r.totalPatients).toBe(50);
+      });
+    });
+  });
 });
