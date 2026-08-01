@@ -63,21 +63,27 @@ describe('DatePicker', () => {
   });
 
   it('disables past dates when disablePast is true', () => {
-    render(<DatePicker value={null} onChange={vi.fn()} disablePast />);
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 6, 15));
+    try {
+      render(<DatePicker value={null} onChange={vi.fn()} disablePast />);
 
-    fireEvent.click(screen.getByRole('button'));
+      fireEvent.click(screen.getByRole('button'));
 
-    const today = new Date();
-    const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
-    const yesterdayLabel = yesterday.toLocaleDateString('es-MX', {
-      weekday: 'long',
-      month: 'long',
-      day: 'numeric',
-      year: 'numeric',
-    });
-    const yesterdayBtn = document.querySelector(`[aria-label="${yesterdayLabel}"]`);
-    expect(yesterdayBtn).not.toBeNull();
-    expect((yesterdayBtn as HTMLButtonElement).disabled).toBe(true);
+      const today = new Date();
+      const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+      const yesterdayLabel = yesterday.toLocaleDateString('es-MX', {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric',
+      });
+      const yesterdayBtn = document.querySelector(`[aria-label="${yesterdayLabel}"]`);
+      expect(yesterdayBtn).not.toBeNull();
+      expect((yesterdayBtn as HTMLButtonElement).disabled).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('moves focus into the calendar and returns it to the trigger on Escape', async () => {
