@@ -14,10 +14,7 @@ Asegúrate de tener instalados los siguientes componentes:
 - **Node.js** (v26 o superior) _(opcional, solo para desarrollo local fuera de Docker)_
 
 ### ⚙️ Configuración Inicial
-Copia el archivo de variables de entorno de ejemplo en la raíz del proyecto y ajusta los valores necesarios:
-```bash
-cp .env.example .env
-```
+Crea el archivo `.env` en la raíz del proyecto con las variables de entorno requeridas por Docker Compose (`POSTGRES_USERNAME`, `POSTGRES_PASSWORD`, `POSTGRES_DATABASE`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`). Las variables obligatorias se validan al levantar los contenedores.
 
 ---
 
