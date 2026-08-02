@@ -5,6 +5,7 @@ import {
   seedLocalSession,
   seedRoleSession,
 } from './helpers/auth';
+import { CLINIC_ID } from '../api/prisma/seeds/constants';
 import { createIntegrationPrismaClient } from '../api/test/helpers/prisma';
 import { STAFF_IDS, USER_IDS } from '../api/prisma/seeds/constants';
 
@@ -19,7 +20,7 @@ test.describe('Authentication E2E', () => {
   test('displays login form with required elements', async ({ page }) => {
     await expect(page.locator('text=DentalCore')).toBeVisible();
     await expect(page.getByLabel('Correo electrónico')).toBeVisible();
-    await expect(page.getByLabel('Contraseña')).toBeVisible();
+    await expect(page.getByLabel('Contraseña', { exact: true })).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Iniciar sesión' }),
     ).toBeVisible();
@@ -32,7 +33,7 @@ test.describe('Authentication E2E', () => {
 
   test('shows error message with invalid credentials', async ({ page }) => {
     await page.getByLabel('Correo electrónico').fill(NONEXISTENT_EMAIL);
-    await page.getByLabel('Contraseña').fill(WRONG_PASSWORD);
+    await page.getByLabel('Contraseña', { exact: true }).fill(WRONG_PASSWORD);
     await page.getByRole('button', { name: 'Iniciar sesión' }).click();
 
     await expect(
@@ -44,7 +45,7 @@ test.describe('Authentication E2E', () => {
     await page
       .getByLabel('Correo electrónico')
       .fill(E2E_CREDENTIALS.admin.email);
-    await page.getByLabel('Contraseña').fill(WRONG_PASSWORD);
+    await page.getByLabel('Contraseña', { exact: true }).fill(WRONG_PASSWORD);
     await page.getByRole('button', { name: 'Iniciar sesión' }).click();
 
     await expect(
@@ -62,7 +63,7 @@ test.describe('Authentication E2E', () => {
   });
 
   test('toggles password visibility', async ({ page }) => {
-    const passwordInput = page.getByLabel('Contraseña');
+    const passwordInput = page.getByLabel('Contraseña', { exact: true });
     await expect(passwordInput).toHaveAttribute('type', 'password');
 
     const toggleButton = page
@@ -114,6 +115,7 @@ test.describe('Audit Logs E2E', () => {
     const auditLog = await prisma.auditLog.create({
       data: {
         userId: USER_IDS.admin,
+        clinicId: CLINIC_ID,
         action: 'USER_UPDATED',
         resourceType,
         resourceId: 'playwright-user',
@@ -138,8 +140,6 @@ test.describe('Audit Logs E2E', () => {
   });
 
   test('auditor filters audit logs and opens sanitized detail', async ({ page }) => {
-    const today = new Date().toISOString().slice(0, 10);
-
     await loginByRole(page, 'auditor');
     await page.goto('/access/audit-logs');
 
@@ -150,8 +150,6 @@ test.describe('Audit Logs E2E', () => {
       await filtersButton.click();
     }
     await page.getByLabel('Entidad').last().fill(resourceType);
-    await page.getByLabel('Desde').last().fill(today);
-    await page.getByLabel('Hasta').last().fill(today);
     if (usesFilterSheet) {
       await page.keyboard.press('Escape');
       await expect(filtersButton).toBeVisible();
@@ -423,6 +421,7 @@ test.describe('Laboratory order editing E2E', () => {
     });
     const laboratory = await prisma.laboratory.create({
       data: {
+        clinicId: CLINIC_ID,
         name: `Playwright Laboratory ${suffix}`,
         specialties: ['CROWN'],
         createdById: USER_IDS.admin,
@@ -432,6 +431,7 @@ test.describe('Laboratory order editing E2E', () => {
 
     const order = await prisma.laboratoryOrder.create({
       data: {
+        clinicId: CLINIC_ID,
         patientId: patient.id,
         staffId: STAFF_IDS.dentistA,
         laboratoryId,
@@ -505,6 +505,7 @@ test.describe('Clinical record creation E2E', () => {
   test.beforeAll(async () => {
     const patient = await prisma.patient.create({
       data: {
+        clinicId: CLINIC_ID,
         firstName: 'Paciente',
         lastName: `Sin Expediente ${suffix}`,
         email: `clinical-record-${suffix}@dentalcore.test`,

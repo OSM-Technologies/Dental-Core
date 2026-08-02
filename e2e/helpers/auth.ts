@@ -57,7 +57,7 @@ export async function loginByRole(page: Page, role: E2ERole): Promise<void> {
   const credentials = E2E_CREDENTIALS[role];
   await page.goto('/login');
   await page.getByLabel('Correo electrónico').fill(credentials.email);
-  await page.getByLabel('Contraseña').fill(credentials.password);
+  await page.getByLabel('Contraseña', { exact: true }).fill(credentials.password);
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
   await page.waitForURL('**/dashboard', { timeout: 15000 });
 }

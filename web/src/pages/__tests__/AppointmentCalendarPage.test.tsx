@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { clearTestSession, seedTestSession } from '@/test-utils/auth';
@@ -78,6 +78,11 @@ async function selectPatient(user: ReturnType<typeof userEvent.setup>, name: Reg
 }
 
 describe('AppointmentCalendarPage appointment form', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     clearTestSession();
@@ -203,8 +208,13 @@ describe('AppointmentCalendarPage appointment form', () => {
   });
 
   it('uses schema-safe update and reschedule payloads when editing', async () => {
+    const today = new Date();
+    const fakeNow = new Date(today);
+    fakeNow.setUTCHours(7, 0, 0, 0);
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(fakeNow.getTime());
     const user = userEvent.setup();
-    const start = new Date(Date.now() + 60 * 60 * 1000);
+    const start = new Date(today);
+    start.setUTCHours(9, 0, 0, 0);
     const end = new Date(start.getTime() + 30 * 60_000);
     mocks.appointments = [{
       id: 'appointment-1',
