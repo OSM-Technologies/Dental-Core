@@ -20,6 +20,7 @@ const LOGIN_MUTATION = gql`
     login(input: $input) {
       accessToken
       refreshToken
+      mustChangePassword
       user {
         id email firstName lastName roles permissions
       }
@@ -67,8 +68,8 @@ describe('Login Page', () => {
     renderLogin();
 
     expect(screen.getByText('DentalCore')).toBeDefined();
-    expect(screen.getByPlaceholderText('Ingresa tu correo')).toBeDefined();
-    expect(screen.getByPlaceholderText('••••••••')).toBeDefined();
+    expect(screen.getByLabelText('Correo electrónico')).toBeDefined();
+    expect(screen.getByLabelText('Contraseña')).toBeDefined();
     expect(screen.getByRole('button', { name: 'Iniciar sesión' })).toBeDefined();
   });
 
@@ -93,7 +94,7 @@ describe('Login Page', () => {
     const user = userEvent.setup();
     renderLogin();
 
-    await user.type(screen.getByPlaceholderText('••••••••'), 'Password123!');
+    await user.type(screen.getByLabelText('Contraseña'), 'Password123!');
     await user.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
 
     expect(screen.getByText('Todos los campos son requeridos.')).toBeDefined();
@@ -103,7 +104,7 @@ describe('Login Page', () => {
     const user = userEvent.setup();
     renderLogin();
 
-    await user.type(screen.getByPlaceholderText('Ingresa tu correo'), 'dentist@dentalcore.com');
+    await user.type(screen.getByLabelText('Correo electrónico'), 'dentist@dentalcore.com');
     await user.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
 
     expect(screen.getByText('Todos los campos son requeridos.')).toBeDefined();
@@ -113,8 +114,8 @@ describe('Login Page', () => {
     const user = userEvent.setup();
     renderLogin([mockLoginError]);
 
-    await user.type(screen.getByPlaceholderText('Ingresa tu correo'), 'bad@email.com');
-    await user.type(screen.getByPlaceholderText('••••••••'), 'wrongpassword');
+    await user.type(screen.getByLabelText('Correo electrónico'), 'bad@email.com');
+    await user.type(screen.getByLabelText('Contraseña'), 'wrongpassword');
     await user.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
 
     const errorMessage = await screen.findByText(
@@ -129,8 +130,8 @@ describe('Login Page', () => {
 
     renderLogin([mockLoginSuccess]);
 
-    await user.type(screen.getByPlaceholderText('Ingresa tu correo'), 'dentist@dentalcore.com');
-    await user.type(screen.getByPlaceholderText('••••••••'), 'Password123!');
+    await user.type(screen.getByLabelText('Correo electrónico'), 'dentist@dentalcore.com');
+    await user.type(screen.getByLabelText('Contraseña'), 'Password123!');
     await user.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
 
     await vi.waitFor(() => {
@@ -147,8 +148,8 @@ describe('Login Page', () => {
     const user = userEvent.setup();
     renderLogin([mockLoginSuccess]);
 
-    await user.type(screen.getByPlaceholderText('Ingresa tu correo'), 'dentist@dentalcore.com');
-    await user.type(screen.getByPlaceholderText('••••••••'), 'Password123!');
+    await user.type(screen.getByLabelText('Correo electrónico'), 'dentist@dentalcore.com');
+    await user.type(screen.getByLabelText('Contraseña'), 'Password123!');
     await user.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
 
     expect(screen.getByRole('button', { name: 'Ingresando...' })).toBeDefined();
@@ -158,7 +159,7 @@ describe('Login Page', () => {
     const user = userEvent.setup();
     renderLogin();
 
-    const passwordInput = screen.getByPlaceholderText('••••••••');
+    const passwordInput = screen.getByLabelText('Contraseña');
     expect(passwordInput.getAttribute('type')).toBe('password');
 
     const toggleButtons = screen.getAllByRole('button');
@@ -173,8 +174,8 @@ describe('Login Page', () => {
     const user = userEvent.setup();
     renderLogin();
 
-    const emailInput = screen.getByPlaceholderText('Ingresa tu correo');
-    const passwordInput = screen.getByPlaceholderText('••••••••');
+    const emailInput = screen.getByLabelText('Correo electrónico');
+    const passwordInput = screen.getByLabelText('Contraseña');
 
     await user.type(emailInput, 'test@mail.com');
     await user.type(passwordInput, 'secret123');

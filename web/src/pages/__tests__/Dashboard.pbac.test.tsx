@@ -1,16 +1,21 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import {
   clearTestSession,
   seedTestSession,
 } from '@/test-utils/auth';
 
 const useDashboardMock = vi.fn();
+const useClinicSettingsMock = vi.fn();
 
 vi.mock('@/hooks/useDashboard', () => ({
   useDashboard: (...args: unknown[]) => useDashboardMock(...args),
+}));
+
+vi.mock('@/hooks/useClinicSettings', () => ({
+  useClinicSettings: (...args: unknown[]) => useClinicSettingsMock(...args),
 }));
 
 import DashboardPage from '@/pages/Dashboard';
@@ -42,6 +47,11 @@ const defaultDashboard = {
 describe('DashboardPage PBAC rendering', () => {
   beforeEach(() => {
     clearTestSession();
+    useClinicSettingsMock.mockReturnValue({
+      settings: { timezone: 'America/Mexico_City' },
+      loading: false,
+      error: null,
+    });
     useDashboardMock.mockImplementation(() => ({
       dashboard: defaultDashboard,
       loading: false,
@@ -59,8 +69,8 @@ describe('DashboardPage PBAC rendering', () => {
 
     expect(screen.queryByText('Est. Revenue')).toBeNull();
     expect(screen.queryByText('Conf. Revenue')).toBeNull();
-    expect(screen.queryByText('$1,200.00')).toBeNull();
-    expect(screen.queryByText('$450.00')).toBeNull();
+    expect(screen.queryByText(/\$1,200\.00\s*MXN/)).toBeNull();
+    expect(screen.queryByText(/\$450\.00\s*MXN/)).toBeNull();
     expect(screen.queryByRole('button', { name: /new patient/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /new appointment/i })).toBeNull();
     expect(screen.getByRole('button', { name: /view patients/i })).toBeDefined();
@@ -83,8 +93,8 @@ describe('DashboardPage PBAC rendering', () => {
 
     expect(screen.getByText('Est. Revenue')).toBeDefined();
     expect(screen.getByText('Conf. Revenue')).toBeDefined();
-    expect(screen.getByText('$1,200.00')).toBeDefined();
-    expect(screen.getByText('$450.00')).toBeDefined();
+    expect(screen.getByText(/\$1,200\.00\s*MXN/)).toBeDefined();
+    expect(screen.getByText(/\$450\.00\s*MXN/)).toBeDefined();
     expect(screen.getByRole('button', { name: /new patient/i })).toBeDefined();
     expect(
       screen.getByRole('button', { name: /new appointment/i }),
@@ -97,6 +107,11 @@ describe('DashboardPage behavior', () => {
     clearTestSession();
     seedTestSession({
       permissions: ['dashboard.read', 'dashboard.revenue.read', 'appointment.read', 'patient.read', 'treatment.read'],
+    });
+    useClinicSettingsMock.mockReturnValue({
+      settings: { timezone: 'America/Mexico_City' },
+      loading: false,
+      error: null,
     });
   });
 
@@ -114,12 +129,48 @@ describe('DashboardPage behavior', () => {
     expect(screen.getByText('Total Patients')).toBeDefined();
     expect(screen.getByText('12')).toBeDefined();
     expect(screen.getByText('New Patients')).toBeDefined();
-    expect(screen.getByText("Today's Appts")).toBeDefined();
+    expect(screen.getByText('Appointments Today')).toBeDefined();
     expect(screen.getByText('4')).toBeDefined();
     expect(screen.getByText('Completed')).toBeDefined();
     expect(screen.getByText('Cancelled')).toBeDefined();
     expect(screen.getByText('Est. Revenue')).toBeDefined();
     expect(screen.getByText('Conf. Revenue')).toBeDefined();
+  });
+
+  it('navigates to patient from upcoming appointment', async () => {
+    useDashboardMock.mockReturnValue({
+      dashboard: {
+        ...defaultDashboard,
+        upcomingAppointments: [
+          {
+            id: 'a1',
+            patientId: 'p-1',
+            patientName: 'Ana Lopez',
+            staffName: 'Dr. Smith',
+            treatmentName: 'Limpieza',
+            startAt: new Date().toISOString(),
+            endAt: new Date().toISOString(),
+            status: 'SCHEDULED',
+          },
+        ],
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <Routes>
+          <Route path="/" element={<DashboardPage />} />
+          <Route path="/patients/:patientId" element={<div>PATIENT_DETAIL_TARGET</div>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Ana Lopez' }));
+    expect(screen.getByText('PATIENT_DETAIL_TARGET')).toBeDefined();
   });
 
   it('does not apply an inverted custom date range', async () => {
@@ -136,9 +187,17 @@ describe('DashboardPage behavior', () => {
     await user.click(screen.getByRole('tab', { name: 'Custom' }));
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
-    const tomorrowValue = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
-    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: tomorrowValue } });
-    expect(screen.getByLabelText('Start date')).toHaveValue(tomorrowValue);
+
+    await user.click(screen.getByLabelText('Start date'));
+    if (tomorrow.getMonth() !== new Date().getMonth()) {
+      await user.click(screen.getByRole('button', { name: /next month/i }));
+    }
+    const tomorrowCell = Array.from(document.querySelectorAll('[role="gridcell"]')).find(
+      (cell) => cell.textContent?.trim() === String(tomorrow.getDate()) && !cell.closest('[class*="outside"]'),
+    );
+    expect(tomorrowCell).toBeDefined();
+    await user.click(tomorrowCell!.querySelector('button') as HTMLElement);
+
     await user.click(screen.getByRole('button', { name: 'Apply' }));
 
     expect(screen.getByRole('alert')).toHaveTextContent('Start date must be before or equal to end date.');

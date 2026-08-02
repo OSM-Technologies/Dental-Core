@@ -204,7 +204,7 @@ describe('Auth and PBAC GraphQL integration', () => {
 
   it('honors inherited role permissions and removes them when the role is inactive', async () => {
     const roleCode = `IT_PATIENT_READER_${Date.now()}`;
-    const user = await createUser(prisma);
+    const user = await createUser(prisma, { withStaff: true });
     const patientRead = await prisma.permission.findUniqueOrThrow({
       where: { code: 'patient.read' },
     });
@@ -351,7 +351,7 @@ describe('Auth and PBAC GraphQL integration', () => {
   });
 
   it('treats inactive users as forbidden even with an old access token', async () => {
-    const user = await createUser(prisma);
+    const user = await createUser(prisma, { withStaff: true });
     const permission = await prisma.permission.findUniqueOrThrow({
       where: { code: 'patient.read' },
     });

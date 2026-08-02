@@ -24,12 +24,13 @@ export class AppointmentSchedulingService {
   constructor(private readonly prisma: PrismaService) {}
 
   async findAll(
+    clinicId: string,
     filter?: AppointmentFilterInput,
     skip?: number,
     take?: number,
   ): Promise<AppointmentPayload[]> {
     const safeTake = Math.min(take ?? 50, 100);
-    const where: any = {};
+    const where: any = { clinicId };
     if (filter?.staffId) where.staffId = filter.staffId;
     if (filter?.patientId) where.patientId = filter.patientId;
     if (filter?.status) where.status = filter.status;
@@ -53,9 +54,9 @@ export class AppointmentSchedulingService {
       .then((appts) => appts.map((a) => this.map(a)));
   }
 
-  async findOne(id: string): Promise<AppointmentPayload> {
-    const a = await this.prisma.appointment.findUnique({
-      where: { id },
+  async findOne(id: string, clinicId: string): Promise<AppointmentPayload> {
+    const a = await this.prisma.appointment.findFirst({
+      where: { id, clinicId },
       include: {
         patient: true,
         staff: { include: { user: true } },
@@ -66,9 +67,10 @@ export class AppointmentSchedulingService {
     return this.map(a);
   }
 
-  async findProfessionals(): Promise<AppointmentProfessional[]> {
+  async findProfessionals(clinicId: string): Promise<AppointmentProfessional[]> {
     const professionals = await this.prisma.staffMember.findMany({
       where: {
+        clinicId,
         isActive: true,
         status: 'ACTIVE',
         user: { deletedAt: null, status: 'ACTIVE' },
@@ -91,22 +93,26 @@ export class AppointmentSchedulingService {
   async create(
     input: CreateAppointmentInput,
     userId: string,
+    clinicId: string,
   ): Promise<AppointmentPayload> {
     await this.validateEntities(
       input.patientId,
       input.staffId,
       input.treatmentId,
+      clinicId,
     );
     this.validateTimes(input.startAt, input.endAt, input.durationMinutes);
     await this.checkConflict(
       input.staffId,
       new Date(input.startAt),
       new Date(input.endAt),
+      clinicId,
     );
 
     const a = await this.prisma.appointment.create({
       data: {
         ...input,
+        clinicId,
         startAt: new Date(input.startAt),
         endAt: new Date(input.endAt),
         createdById: userId,
@@ -123,8 +129,9 @@ export class AppointmentSchedulingService {
   async update(
     id: string,
     input: UpdateAppointmentInput,
+    clinicId: string,
   ): Promise<AppointmentPayload> {
-    const existing = await this.checkExists(id);
+    const existing = await this.checkExists(id, clinicId);
     if (existing.status === AppointmentStatus.CANCELLED)
       throw new BadRequestException('Cannot update a cancelled appointment');
     if (existing.status === AppointmentStatus.COMPLETED)
@@ -146,8 +153,9 @@ export class AppointmentSchedulingService {
   async reschedule(
     id: string,
     input: RescheduleAppointmentInput,
+    clinicId: string,
   ): Promise<AppointmentPayload> {
-    const existing = await this.checkExists(id);
+    const existing = await this.checkExists(id, clinicId);
     if (existing.status === AppointmentStatus.CANCELLED)
       throw new BadRequestException(
         'Cannot reschedule a cancelled appointment',
@@ -161,6 +169,7 @@ export class AppointmentSchedulingService {
       existing.staffId,
       new Date(input.startAt),
       new Date(input.endAt),
+      clinicId,
       id,
     );
 
@@ -180,8 +189,8 @@ export class AppointmentSchedulingService {
     return this.map(a);
   }
 
-  async confirm(id: string): Promise<AppointmentPayload> {
-    const existing = await this.checkExists(id);
+  async confirm(id: string, clinicId: string): Promise<AppointmentPayload> {
+    const existing = await this.checkExists(id, clinicId);
     if (existing.status === AppointmentStatus.CANCELLED)
       throw new BadRequestException('Cannot confirm a cancelled appointment');
     if (existing.status === AppointmentStatus.COMPLETED)
@@ -198,8 +207,8 @@ export class AppointmentSchedulingService {
     return this.map(a);
   }
 
-  async complete(id: string): Promise<AppointmentPayload> {
-    const existing = await this.checkExists(id);
+  async complete(id: string, clinicId: string): Promise<AppointmentPayload> {
+    const existing = await this.checkExists(id, clinicId);
     if (existing.status === AppointmentStatus.CANCELLED)
       throw new BadRequestException('Cannot complete a cancelled appointment');
     if (existing.status === AppointmentStatus.NO_SHOW)
@@ -218,9 +227,10 @@ export class AppointmentSchedulingService {
 
   async cancel(
     id: string,
-    input?: CancelAppointmentInput,
+    input: CancelAppointmentInput | undefined,
+    clinicId: string,
   ): Promise<AppointmentPayload> {
-    const existing = await this.checkExists(id);
+    const existing = await this.checkExists(id, clinicId);
     if (existing.status === AppointmentStatus.COMPLETED)
       throw new BadRequestException('Cannot cancel a completed appointment');
     const a = await this.prisma.appointment.update({
@@ -239,8 +249,8 @@ export class AppointmentSchedulingService {
     return this.map(a);
   }
 
-  async markNoShow(id: string): Promise<AppointmentPayload> {
-    const existing = await this.checkExists(id);
+  async markNoShow(id: string, clinicId: string): Promise<AppointmentPayload> {
+    const existing = await this.checkExists(id, clinicId);
     if (existing.status === AppointmentStatus.COMPLETED)
       throw new BadRequestException('Cannot mark no-show on completed');
     const a = await this.prisma.appointment.update({
@@ -258,13 +268,14 @@ export class AppointmentSchedulingService {
   async getAvailability(
     staffId: string,
     date: string,
+    clinicId: string,
   ): Promise<AvailabilitySlot[]> {
     const dayStart = new Date(date);
     dayStart.setHours(0, 0, 0, 0);
     const dayEnd = new Date(date);
     dayEnd.setHours(23, 59, 59, 999);
     const hours = await this.prisma.businessHours.findMany({
-      where: { clinic: { staffMembers: { some: { id: staffId } } } },
+      where: { clinicId },
     });
     const dayOfWeek = dayStart.getDay();
     const schedule = hours.find((h) => h.dayOfWeek === dayOfWeek);
@@ -273,6 +284,7 @@ export class AppointmentSchedulingService {
     const appointments = await this.prisma.appointment.findMany({
       where: {
         staffId,
+        clinicId,
         status: { not: AppointmentStatus.CANCELLED },
         startAt: { gte: dayStart, lte: dayEnd },
       },
@@ -323,8 +335,10 @@ export class AppointmentSchedulingService {
     };
   }
 
-  private async checkExists(id: string): Promise<any> {
-    const a = await this.prisma.appointment.findUnique({ where: { id } });
+  private async checkExists(id: string, clinicId: string): Promise<any> {
+    const a = await this.prisma.appointment.findFirst({
+      where: { id, clinicId },
+    });
     if (!a) throw new NotFoundException('Appointment not found');
     return a;
   }
@@ -332,15 +346,16 @@ export class AppointmentSchedulingService {
   private async validateEntities(
     patientId: string,
     staffId: string,
-    treatmentId?: string,
+    treatmentId: string | undefined,
+    clinicId: string,
   ): Promise<void> {
-    const patient = await this.prisma.patient.findUnique({
-      where: { id: patientId },
+    const patient = await this.prisma.patient.findFirst({
+      where: { id: patientId, clinicId },
     });
     if (!patient || !patient.isActive)
       throw new BadRequestException('Patient not found or inactive');
-    const staff = await this.prisma.staffMember.findUnique({
-      where: { id: staffId },
+    const staff = await this.prisma.staffMember.findFirst({
+      where: { id: staffId, clinicId },
     });
     if (!staff || !staff.isActive)
       throw new BadRequestException('Staff not found or inactive');
@@ -374,10 +389,12 @@ export class AppointmentSchedulingService {
     staffId: string,
     startAt: Date,
     endAt: Date,
+    clinicId: string,
     excludeId?: string,
   ): Promise<void> {
     const where: any = {
       staffId,
+      clinicId,
       status: { not: AppointmentStatus.CANCELLED },
       AND: [{ startAt: { lt: endAt } }, { endAt: { gt: startAt } }],
     };

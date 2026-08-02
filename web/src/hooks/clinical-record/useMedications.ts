@@ -1,5 +1,6 @@
 import { gql } from '@apollo/client';
 import { useQuery, useMutation } from '@apollo/client/react';
+import { notifySuccess } from '@/lib/toast';
 import type { MedicationItem } from '../useClinicalRecord';
 
 const MEDICATIONS_QUERY = gql`
@@ -39,9 +40,9 @@ export function useMedications(clinicalRecordId?: string) {
     add: (input: {
       clinicalRecordId: string; name: string; dosage?: string; frequency?: string;
       route?: string; startedAt?: string; notes?: string;
-    }) => addMedication({ variables: { input } }).then(() => query.refetch()),
-    end: (id: string) => endMedication({ variables: { id } }).then(() => query.refetch()),
-    archive: (id: string) => archiveMedication({ variables: { id } }).then(() => query.refetch()),
+    }) => addMedication({ variables: { input } }).then(() => { notifySuccess('Medicamento registrado'); query.refetch(); }),
+    end: (id: string) => endMedication({ variables: { id } }).then(() => { notifySuccess('Medicamento finalizado'); query.refetch(); }),
+    archive: (id: string) => archiveMedication({ variables: { id } }).then(() => { notifySuccess('Medicamento archivado'); query.refetch(); }),
     refetch: () => query.refetch(),
   };
 }

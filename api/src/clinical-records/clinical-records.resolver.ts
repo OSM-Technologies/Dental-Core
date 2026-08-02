@@ -35,6 +35,7 @@ import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/required-permissions.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { JwtPayload } from '../auth/decorators/current-user.decorator';
+import { requireClinicId } from '../shared/utils/clinic-context.util';
 
 const RECORD_READ = 'clinical_record.read';
 const RECORD_CREATE = 'clinical_record.create';
@@ -73,13 +74,19 @@ export class ClinicalRecordsResolver {
 
   @Query(() => ClinicalRecordPayload, { nullable: true })
   @RequirePermissions(RECORD_READ)
-  clinicalRecordByPatientId(@Args('patientId') id: string) {
-    return this.s.findByPatientId(id);
+  clinicalRecordByPatientId(
+    @CurrentUser() u: JwtPayload,
+    @Args('patientId') id: string,
+  ) {
+    return this.s.findByPatientId(id, requireClinicId(u));
   }
   @Query(() => PatientClinicalSummaryPayload)
   @RequirePermissions(RECORD_READ)
-  patientClinicalSummary(@Args('patientId') id: string) {
-    return this.s.getPatientSummary(id);
+  patientClinicalSummary(
+    @CurrentUser() u: JwtPayload,
+    @Args('patientId') id: string,
+  ) {
+    return this.s.getPatientSummary(id, requireClinicId(u));
   }
   @Mutation(() => ClinicalRecordPayload)
   @RequirePermissions(RECORD_CREATE)
@@ -87,7 +94,7 @@ export class ClinicalRecordsResolver {
     @Args('input') i: CreateClinicalRecordInput,
     @CurrentUser() u: JwtPayload,
   ) {
-    return this.s.create(i, u.sub);
+    return this.s.create(i, u.sub, requireClinicId(u));
   }
   @Mutation(() => ClinicalRecordPayload)
   @RequirePermissions(RECORD_UPDATE)
@@ -96,13 +103,16 @@ export class ClinicalRecordsResolver {
     @Args('input') i: UpdateClinicalRecordInput,
     @CurrentUser() u: JwtPayload,
   ) {
-    return this.s.updateRecord(id, i, u.sub);
+    return this.s.updateRecord(id, i, u.sub, requireClinicId(u));
   }
 
   @Query(() => [MedicalHistoryPayload])
   @RequirePermissions(HISTORY_READ)
-  medicalHistoryByPatient(@Args('clinicalRecordId') id: string) {
-    return this.s.listHistory(id);
+  medicalHistoryByPatient(
+    @CurrentUser() u: JwtPayload,
+    @Args('clinicalRecordId') id: string,
+  ) {
+    return this.s.listHistory(id, requireClinicId(u));
   }
   @Mutation(() => MedicalHistoryPayload)
   @RequirePermissions(HISTORY_CREATE)
@@ -110,7 +120,7 @@ export class ClinicalRecordsResolver {
     @Args('input') i: MedicalHistoryInput,
     @CurrentUser() u: JwtPayload,
   ) {
-    return this.s.addHistory(i, u.sub);
+    return this.s.addHistory(i, u.sub, requireClinicId(u));
   }
   @Mutation(() => MedicalHistoryPayload)
   @RequirePermissions(HISTORY_UPDATE)
@@ -119,7 +129,7 @@ export class ClinicalRecordsResolver {
     @Args('input') i: UpdateMedicalHistoryInput,
     @CurrentUser() u: JwtPayload,
   ) {
-    return this.s.updateHistory(id, i, u.sub);
+    return this.s.updateHistory(id, i, u.sub, requireClinicId(u));
   }
   @Mutation(() => MedicalHistoryPayload)
   @RequirePermissions(HISTORY_ARCHIVE)
@@ -127,13 +137,16 @@ export class ClinicalRecordsResolver {
     @Args('id') id: string,
     @CurrentUser() u: JwtPayload,
   ) {
-    return this.s.archiveHistory(id, u.sub);
+    return this.s.archiveHistory(id, u.sub, requireClinicId(u));
   }
 
   @Query(() => [AllergyPayload])
   @RequirePermissions(ALLERGY_READ)
-  allergiesByPatient(@Args('clinicalRecordId') id: string) {
-    return this.s.listAllergies(id);
+  allergiesByPatient(
+    @CurrentUser() u: JwtPayload,
+    @Args('clinicalRecordId') id: string,
+  ) {
+    return this.s.listAllergies(id, requireClinicId(u));
   }
   @Mutation(() => AllergyPayload)
   @RequirePermissions(ALLERGY_CREATE)
@@ -141,7 +154,7 @@ export class ClinicalRecordsResolver {
     @Args('input') i: AllergyInput,
     @CurrentUser() u: JwtPayload,
   ) {
-    return this.s.addAllergy(i, u.sub);
+    return this.s.addAllergy(i, u.sub, requireClinicId(u));
   }
   @Mutation(() => AllergyPayload)
   @RequirePermissions(ALLERGY_UPDATE)
@@ -150,18 +163,21 @@ export class ClinicalRecordsResolver {
     @Args('input') i: UpdateAllergyInput,
     @CurrentUser() u: JwtPayload,
   ) {
-    return this.s.updateAllergy(id, i, u.sub);
+    return this.s.updateAllergy(id, i, u.sub, requireClinicId(u));
   }
   @Mutation(() => AllergyPayload)
   @RequirePermissions(ALLERGY_ARCHIVE)
   archivePatientAllergy(@Args('id') id: string, @CurrentUser() u: JwtPayload) {
-    return this.s.archiveAllergy(id, u.sub);
+    return this.s.archiveAllergy(id, u.sub, requireClinicId(u));
   }
 
   @Query(() => [MedicationPayload])
   @RequirePermissions(MEDICATION_READ)
-  medicationsByPatient(@Args('clinicalRecordId') id: string) {
-    return this.s.listMedications(id);
+  medicationsByPatient(
+    @CurrentUser() u: JwtPayload,
+    @Args('clinicalRecordId') id: string,
+  ) {
+    return this.s.listMedications(id, requireClinicId(u));
   }
   @Mutation(() => MedicationPayload)
   @RequirePermissions(MEDICATION_CREATE)
@@ -169,7 +185,7 @@ export class ClinicalRecordsResolver {
     @Args('input') i: MedicationInput,
     @CurrentUser() u: JwtPayload,
   ) {
-    return this.s.addMedication(i, u.sub);
+    return this.s.addMedication(i, u.sub, requireClinicId(u));
   }
   @Mutation(() => MedicationPayload)
   @RequirePermissions(MEDICATION_UPDATE)
@@ -178,12 +194,12 @@ export class ClinicalRecordsResolver {
     @Args('input') i: UpdateMedicationInput,
     @CurrentUser() u: JwtPayload,
   ) {
-    return this.s.updateMedication(id, i, u.sub);
+    return this.s.updateMedication(id, i, u.sub, requireClinicId(u));
   }
   @Mutation(() => MedicationPayload)
   @RequirePermissions(MEDICATION_END)
   endPatientMedication(@Args('id') id: string, @CurrentUser() u: JwtPayload) {
-    return this.s.endMedication(id, u.sub);
+    return this.s.endMedication(id, u.sub, requireClinicId(u));
   }
   @Mutation(() => MedicationPayload)
   @RequirePermissions(MEDICATION_ARCHIVE)
@@ -191,13 +207,16 @@ export class ClinicalRecordsResolver {
     @Args('id') id: string,
     @CurrentUser() u: JwtPayload,
   ) {
-    return this.s.archiveMedication(id, u.sub);
+    return this.s.archiveMedication(id, u.sub, requireClinicId(u));
   }
 
   @Query(() => OdontogramPayload, { nullable: true })
   @RequirePermissions(ODONTOGRAM_READ)
-  odontogramByPatient(@Args('clinicalRecordId') id: string) {
-    return this.s.getOdontogram(id);
+  odontogramByPatient(
+    @CurrentUser() u: JwtPayload,
+    @Args('clinicalRecordId') id: string,
+  ) {
+    return this.s.getOdontogram(id, requireClinicId(u));
   }
   @Mutation(() => ToothRecordPayload)
   @RequirePermissions(ODONTOGRAM_UPDATE)
@@ -206,13 +225,16 @@ export class ClinicalRecordsResolver {
     @Args('input') i: UpdateToothInput,
     @CurrentUser() u: JwtPayload,
   ) {
-    return this.s.updateTooth(id, i, u.sub);
+    return this.s.updateTooth(id, i, u.sub, requireClinicId(u));
   }
 
   @Query(() => [DiagnosisPayload])
   @RequirePermissions(DIAGNOSIS_READ)
-  diagnosesByPatient(@Args('clinicalRecordId') id: string) {
-    return this.s.listDiagnoses(id);
+  diagnosesByPatient(
+    @CurrentUser() u: JwtPayload,
+    @Args('clinicalRecordId') id: string,
+  ) {
+    return this.s.listDiagnoses(id, requireClinicId(u));
   }
   @Mutation(() => DiagnosisPayload)
   @RequirePermissions(DIAGNOSIS_CREATE)
@@ -220,7 +242,7 @@ export class ClinicalRecordsResolver {
     @Args('input') i: CreateDiagnosisInput,
     @CurrentUser() u: JwtPayload,
   ) {
-    return this.s.createDiagnosis(i, u.sub);
+    return this.s.createDiagnosis(i, u.sub, requireClinicId(u));
   }
   @Mutation(() => DiagnosisPayload)
   @RequirePermissions(DIAGNOSIS_UPDATE)
@@ -229,23 +251,26 @@ export class ClinicalRecordsResolver {
     @Args('input') i: UpdateDiagnosisInput,
     @CurrentUser() u: JwtPayload,
   ) {
-    return this.s.updateDiagnosis(id, i, u.sub);
+    return this.s.updateDiagnosis(id, i, u.sub, requireClinicId(u));
   }
   @Mutation(() => DiagnosisPayload)
   @RequirePermissions(DIAGNOSIS_ARCHIVE)
   archiveDiagnosis(@Args('id') id: string, @CurrentUser() u: JwtPayload) {
-    return this.s.archiveDiagnosis(id, u.sub);
+    return this.s.archiveDiagnosis(id, u.sub, requireClinicId(u));
   }
 
   @Query(() => [ClinicalNotePayload])
   @RequirePermissions(NOTE_READ)
-  clinicalNotesByPatient(@Args('clinicalRecordId') id: string) {
-    return this.s.listNotes(id);
+  clinicalNotesByPatient(
+    @CurrentUser() u: JwtPayload,
+    @Args('clinicalRecordId') id: string,
+  ) {
+    return this.s.listNotes(id, requireClinicId(u));
   }
   @Query(() => ClinicalNotePayload)
   @RequirePermissions(NOTE_READ)
-  clinicalNoteById(@Args('id') id: string) {
-    return this.s.findNoteById(id);
+  clinicalNoteById(@CurrentUser() u: JwtPayload, @Args('id') id: string) {
+    return this.s.findNoteById(id, requireClinicId(u));
   }
   @Mutation(() => ClinicalNotePayload)
   @RequirePermissions(NOTE_CREATE)
@@ -253,7 +278,7 @@ export class ClinicalRecordsResolver {
     @Args('input') i: CreateClinicalNoteInput,
     @CurrentUser() u: JwtPayload,
   ) {
-    return this.s.createNote(i, u.sub);
+    return this.s.createNote(i, u.sub, requireClinicId(u));
   }
   @Mutation(() => ClinicalNotePayload)
   @RequirePermissions(NOTE_UPDATE)
@@ -262,12 +287,12 @@ export class ClinicalRecordsResolver {
     @Args('input') i: UpdateClinicalNoteInput,
     @CurrentUser() u: JwtPayload,
   ) {
-    return this.s.updateNote(id, i, u.sub);
+    return this.s.updateNote(id, i, u.sub, requireClinicId(u));
   }
   @Mutation(() => ClinicalNotePayload)
   @RequirePermissions(NOTE_FINALIZE)
   finalizeClinicalNote(@Args('id') id: string, @CurrentUser() u: JwtPayload) {
-    return this.s.finalizeNote(id, u.sub);
+    return this.s.finalizeNote(id, u.sub, requireClinicId(u));
   }
   @Mutation(() => ClinicalNotePayload)
   @RequirePermissions(NOTE_AMEND)
@@ -276,20 +301,21 @@ export class ClinicalRecordsResolver {
     @Args('input') i: AmendClinicalNoteInput,
     @CurrentUser() u: JwtPayload,
   ) {
-    return this.s.amendNote(id, i, u.sub);
+    return this.s.amendNote(id, i, u.sub, requireClinicId(u));
   }
   @Mutation(() => ClinicalNotePayload)
   @RequirePermissions(NOTE_ARCHIVE)
   archiveClinicalNote(@Args('id') id: string, @CurrentUser() u: JwtPayload) {
-    return this.s.archiveNote(id, u.sub);
+    return this.s.archiveNote(id, u.sub, requireClinicId(u));
   }
 
   @Query(() => [ClinicalTimelineEventPayload])
   @RequirePermissions(TIMELINE_READ)
   clinicalTimeline(
+    @CurrentUser() u: JwtPayload,
     @Args('patientId') patientId: string,
     @Args('filter', { nullable: true }) filter?: ClinicalTimelineFilterInput,
   ) {
-    return this.s.getTimeline(patientId, filter);
+    return this.s.getTimeline(patientId, filter, requireClinicId(u));
   }
 }

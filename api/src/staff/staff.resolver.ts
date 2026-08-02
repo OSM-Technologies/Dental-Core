@@ -3,13 +3,20 @@ import { UseGuards } from '@nestjs/common';
 import { StaffService } from './staff.service';
 import {
   CreateStaffInput,
+  CreateStaffUserInput,
   UpdateStaffInput,
+  UpdateStaffPasswordInput,
   StaffStatus,
 } from './dto/staff.input';
-import { StaffPayload } from './dto/staff.payload';
+import {
+  CreateStaffUserPayload,
+  StaffPayload,
+} from './dto/staff.payload';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/required-permissions.decorator';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import type { JwtPayload } from '../auth/decorators/current-user.decorator';
 
 @Resolver()
 @UseGuards(JwtAuthGuard, PermissionsGuard)
@@ -38,6 +45,28 @@ export class StaffResolver {
     @Args('input') input: CreateStaffInput,
   ): Promise<StaffPayload> {
     return this.service.create(input);
+  }
+
+  @Mutation(() => CreateStaffUserPayload)
+  @RequirePermissions('staff.create')
+  createStaffUser(
+    @Args('input') input: CreateStaffUserInput,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<CreateStaffUserPayload> {
+    return this.service.createStaffUser(user.sub, input);
+  }
+
+  @Mutation(() => Boolean)
+  @RequirePermissions('staff.update')
+  updateStaffPassword(
+    @Args('input') input: UpdateStaffPasswordInput,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<boolean> {
+    return this.service.updateStaffPassword(
+      user.sub,
+      input.userId,
+      input.newPassword,
+    );
   }
 
   @Mutation(() => StaffPayload)

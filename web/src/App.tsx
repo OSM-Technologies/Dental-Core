@@ -2,8 +2,11 @@ import { ApolloProvider } from '@apollo/client/react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { apolloClient } from './lib/apollo';
 import Login from './pages/Login';
+import ChangePassword from './pages/ChangePassword';
 import DashboardPage from './pages/Dashboard';
+import ReportsPage from './pages/ReportsPage';
 import PatientDirectoryPage from './pages/PatientDirectoryPage';
+import PatientDetailPage from './pages/PatientDetailPage';
 import ClinicSettingsPage from './pages/ClinicSettingsPage';
 import StaffManagementPage from './pages/StaffManagementPage';
 import TreatmentCatalogPage from './pages/TreatmentCatalogPage';
@@ -23,18 +26,23 @@ import { PermissionRoute, ProtectedRoute } from './components/ProtectedRoute';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AppShell } from './components/navigation/AppShell';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { Toaster } from 'sonner';
 
 function App() {
   return (
     <ErrorBoundary>
+      <Toaster position="bottom-right" richColors closeButton />
       <ApolloProvider client={apolloClient}>
         <TooltipProvider>
           <BrowserRouter>
             <Routes>
               <Route path="/login" element={<Login />} />
+              <Route path="/change-password" element={<ProtectedRoute><ChangePassword /></ProtectedRoute>} />
               <Route element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
                 <Route path="/dashboard" element={<PermissionRoute permission="dashboard.read"><DashboardPage /></PermissionRoute>} />
+                <Route path="/reports" element={<PermissionRoute permission="report.read"><ReportsPage /></PermissionRoute>} />
                 <Route path="/patients" element={<PermissionRoute permission="patient.read"><PatientDirectoryPage /></PermissionRoute>} />
+                <Route path="/patients/:patientId" element={<PermissionRoute permission="patient.read"><PatientDetailPage /></PermissionRoute>} />
                 <Route path="/schedule" element={<PermissionRoute permission="appointment.read"><AppointmentCalendarPage /></PermissionRoute>} />
                 <Route path="/staff" element={<PermissionRoute permission="staff.read"><StaffManagementPage /></PermissionRoute>} />
                 <Route path="/treatments" element={<PermissionRoute permission="treatment.read"><TreatmentCatalogPage /></PermissionRoute>} />

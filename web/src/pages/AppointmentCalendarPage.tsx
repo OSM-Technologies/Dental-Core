@@ -431,7 +431,7 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, staff, c
 
           <FormField>
             <Label htmlFor="appointment-reason">Reason</Label>
-            <Input id="appointment-reason" value={form.reason} onChange={e => set('reason', e.target.value)} placeholder="Reason for the visit" disabled={detailsDisabled} />
+            <Input id="appointment-reason" value={form.reason} onChange={e => set('reason', e.target.value)} disabled={detailsDisabled} />
           </FormField>
 
           <FormField>
@@ -653,7 +653,6 @@ export default function AppointmentCalendarPage() {
         open={!!cancelTarget}
         title="Cancel Appointment"
         label="Cancellation reason (optional)"
-        placeholder="Enter reason..."
         required={false}
         confirmLabel="Cancel Appointment"
         errorMessage="No se pudo cancelar la cita."

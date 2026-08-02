@@ -2,8 +2,9 @@ import { ApolloClient, InMemoryCache, createHttpLink, ApolloLink } from '@apollo
 import { setContext } from '@apollo/client/link/context';
 import { getAccessToken } from './auth';
 import { refreshLink, setApolloCacheClearer } from './refreshLink';
+import { getApiUrl } from './env';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/graphql';
+const API_URL = getApiUrl();
 
 const httpLink = createHttpLink({ uri: API_URL });
 

@@ -19,6 +19,7 @@ import { PermissionsGuard } from '../auth/guards/permissions.guard';
 import { RequirePermissions } from '../auth/decorators/required-permissions.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { JwtPayload } from '../auth/decorators/current-user.decorator';
+import { requireClinicId } from '../shared/utils/clinic-context.util';
 
 const PLAN_READ = 'treatment_plan.read';
 const PLAN_CREATE = 'treatment_plan.create';
@@ -49,7 +50,7 @@ export class TreatmentPlansResolver {
     @CurrentUser() u?: JwtPayload,
   ) {
     return this.s
-      .findByPatient(patientId, filter, skip, take)
+      .findByPatient(requireClinicId(u), patientId, filter, skip, take)
       .then((page) => this.redactFinancialPage(page, u));
   }
 
@@ -57,7 +58,7 @@ export class TreatmentPlansResolver {
   @RequirePermissions(PLAN_READ)
   treatmentPlanById(@Args('id') id: string, @CurrentUser() u: JwtPayload) {
     return this.s
-      .findById(id)
+      .findById(id, requireClinicId(u))
       .then((plan) => this.redactFinancialPlan(plan, u));
   }
 
@@ -67,7 +68,9 @@ export class TreatmentPlansResolver {
     @Args('input') i: CreateTreatmentPlanInput,
     @CurrentUser() u: JwtPayload,
   ) {
-    return this.s.create(i, u.sub).then((plan) => this.redactFinancialPlan(plan, u));
+    return this.s
+      .create(i, u.sub, requireClinicId(u))
+      .then((plan) => this.redactFinancialPlan(plan, u));
   }
 
   @Mutation(() => TreatmentPlanPayload)
@@ -78,7 +81,7 @@ export class TreatmentPlansResolver {
     @CurrentUser() u: JwtPayload,
   ) {
     return this.s
-      .update(id, i, u.sub)
+      .update(id, i, u.sub, requireClinicId(u))
       .then((plan) => this.redactFinancialPlan(plan, u));
   }
 
@@ -89,7 +92,7 @@ export class TreatmentPlansResolver {
     @CurrentUser() u: JwtPayload,
   ) {
     return this.s
-      .addItem(i, u.sub)
+      .addItem(i, u.sub, requireClinicId(u))
       .then((plan) => this.redactFinancialPlan(plan, u));
   }
 
@@ -101,7 +104,7 @@ export class TreatmentPlansResolver {
     @CurrentUser() u: JwtPayload,
   ) {
     return this.s
-      .updateItem(id, i, u.sub)
+      .updateItem(id, i, u.sub, requireClinicId(u))
       .then((plan) => this.redactFinancialPlan(plan, u));
   }
 
@@ -112,7 +115,7 @@ export class TreatmentPlansResolver {
     @CurrentUser() u: JwtPayload,
   ) {
     return this.s
-      .archiveItem(id, u.sub)
+      .archiveItem(id, u.sub, requireClinicId(u))
       .then((plan) => this.redactFinancialPlan(plan, u));
   }
 
@@ -120,21 +123,23 @@ export class TreatmentPlansResolver {
   @RequirePermissions(PLAN_APPROVE)
   approveTreatmentPlan(@Args('id') id: string, @CurrentUser() u: JwtPayload) {
     return this.s
-      .approve(id, u.sub)
+      .approve(id, u.sub, requireClinicId(u))
       .then((plan) => this.redactFinancialPlan(plan, u));
   }
 
   @Mutation(() => TreatmentPlanPayload)
   @RequirePermissions(PLAN_START)
   startTreatmentPlan(@Args('id') id: string, @CurrentUser() u: JwtPayload) {
-    return this.s.start(id, u.sub).then((plan) => this.redactFinancialPlan(plan, u));
+    return this.s
+      .start(id, u.sub, requireClinicId(u))
+      .then((plan) => this.redactFinancialPlan(plan, u));
   }
 
   @Mutation(() => TreatmentPlanPayload)
   @RequirePermissions(PLAN_COMPLETE)
   completeTreatmentPlan(@Args('id') id: string, @CurrentUser() u: JwtPayload) {
     return this.s
-      .complete(id, u.sub)
+      .complete(id, u.sub, requireClinicId(u))
       .then((plan) => this.redactFinancialPlan(plan, u));
   }
 
@@ -146,7 +151,7 @@ export class TreatmentPlansResolver {
     @CurrentUser() u: JwtPayload,
   ) {
     return this.s
-      .cancel(id, i, u.sub)
+      .cancel(id, i, u.sub, requireClinicId(u))
       .then((plan) => this.redactFinancialPlan(plan, u));
   }
 
@@ -157,7 +162,7 @@ export class TreatmentPlansResolver {
     @CurrentUser() u: JwtPayload,
   ) {
     return this.s
-      .createSessions(planId, u.sub)
+      .createSessions(planId, u.sub, requireClinicId(u))
       .then((plan) => this.redactFinancialPlan(plan, u));
   }
 
@@ -168,7 +173,7 @@ export class TreatmentPlansResolver {
     @CurrentUser() u: JwtPayload,
   ) {
     return this.s
-      .completeSession(i, u.sub)
+      .completeSession(i, u.sub, requireClinicId(u))
       .then((plan) => this.redactFinancialPlan(plan, u));
   }
 

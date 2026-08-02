@@ -25,4 +25,10 @@ export class TreatmentPayload {
 
   @Field()
   updatedAt: Date;
+
+  @Field(() => Int)
+  usageCount: number;
+
+  @Field(() => Float)
+  confirmedRevenue: number;
 }

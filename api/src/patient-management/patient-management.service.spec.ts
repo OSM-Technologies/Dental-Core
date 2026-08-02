@@ -26,6 +26,8 @@ const mockPatient = {
   deletedAt: null,
 };
 
+const CLINIC_ID = 'clinic-1';
+
 const mockPrisma = {
   patient: {
     findMany: jest.fn(),
@@ -55,7 +57,7 @@ describe('PatientManagementService', () => {
     it('returns paginated patients', async () => {
       mockPrisma.patient.findMany.mockResolvedValue([mockPatient]);
       mockPrisma.patient.count.mockResolvedValue(1);
-      const result = await service.findAll({}, 0, 10);
+      const result = await service.findAll(CLINIC_ID, {}, 0, 10);
       expect(result.items).toHaveLength(1);
       expect(result.total).toBe(1);
     });
@@ -63,14 +65,14 @@ describe('PatientManagementService', () => {
 
   describe('findOne', () => {
     it('returns a patient', async () => {
-      mockPrisma.patient.findUnique.mockResolvedValue(mockPatient);
-      const result = await service.findOne('p1');
+      mockPrisma.patient.findFirst.mockResolvedValue(mockPatient);
+      const result = await service.findOne('p1', CLINIC_ID);
       expect(result.firstName).toBe('Elena');
     });
 
     it('throws if not found', async () => {
-      mockPrisma.patient.findUnique.mockResolvedValue(null);
-      await expect(service.findOne('x')).rejects.toThrow('Patient not found');
+      mockPrisma.patient.findFirst.mockResolvedValue(null);
+      await expect(service.findOne('x', CLINIC_ID)).rejects.toThrow('Patient not found');
     });
   });
 
@@ -87,38 +89,38 @@ describe('PatientManagementService', () => {
     it('creates a patient', async () => {
       mockPrisma.patient.findFirst.mockResolvedValue(null);
       mockPrisma.patient.create.mockResolvedValue(mockPatient);
-      const result = await service.create(input);
+      const result = await service.create(input, CLINIC_ID);
       expect(result.firstName).toBe('Elena');
     });
 
     it('throws on duplicate email', async () => {
       mockPrisma.patient.findFirst.mockResolvedValueOnce(mockPatient);
       await expect(
-        service.create({ ...input, email: 'elena@test.com' }),
+        service.create({ ...input, email: 'elena@test.com' }, CLINIC_ID),
       ).rejects.toThrow(ConflictException);
     });
 
     it('throws on future date of birth', async () => {
       await expect(
-        service.create({ ...input, dateOfBirth: '2099-01-01' }),
+        service.create({ ...input, dateOfBirth: '2099-01-01' }, CLINIC_ID),
       ).rejects.toThrow(BadRequestException);
     });
   });
 
   describe('update', () => {
     it('updates a patient', async () => {
-      mockPrisma.patient.findUnique.mockResolvedValueOnce(mockPatient);
+      mockPrisma.patient.findFirst.mockResolvedValueOnce(mockPatient);
       mockPrisma.patient.findFirst.mockResolvedValue(null);
       const updated = { ...mockPatient, firstName: 'Elena Maria' };
       mockPrisma.patient.update.mockResolvedValue(updated);
-      const result = await service.update('p1', { firstName: 'Elena Maria' });
+      const result = await service.update('p1', { firstName: 'Elena Maria' }, CLINIC_ID);
       expect(result.firstName).toBe('Elena Maria');
     });
 
     it('throws if patient is deactivated', async () => {
       const inactive = { ...mockPatient, isActive: false };
-      mockPrisma.patient.findUnique.mockResolvedValue(inactive);
-      await expect(service.update('p1', { firstName: 'Test' })).rejects.toThrow(
+      mockPrisma.patient.findFirst.mockResolvedValue(inactive);
+      await expect(service.update('p1', { firstName: 'Test' }, CLINIC_ID)).rejects.toThrow(
         'Cannot update a deactivated patient',
       );
     });
@@ -126,10 +128,10 @@ describe('PatientManagementService', () => {
 
   describe('deactivate', () => {
     it('sets isActive to false', async () => {
-      mockPrisma.patient.findUnique.mockResolvedValue(mockPatient);
+      mockPrisma.patient.findFirst.mockResolvedValue(mockPatient);
       const deactivated = { ...mockPatient, isActive: false };
       mockPrisma.patient.update.mockResolvedValue(deactivated);
-      const result = await service.deactivate('p1');
+      const result = await service.deactivate('p1', CLINIC_ID);
       expect(result.isActive).toBe(false);
     });
   });
@@ -137,10 +139,10 @@ describe('PatientManagementService', () => {
   describe('reactivate', () => {
     it('sets isActive to true', async () => {
       const inactive = { ...mockPatient, isActive: false };
-      mockPrisma.patient.findUnique.mockResolvedValue(inactive);
+      mockPrisma.patient.findFirst.mockResolvedValue(inactive);
       const reactivated = { ...mockPatient, isActive: true };
       mockPrisma.patient.update.mockResolvedValue(reactivated);
-      const result = await service.reactivate('p1');
+      const result = await service.reactivate('p1', CLINIC_ID);
       expect(result.isActive).toBe(true);
     });
   });

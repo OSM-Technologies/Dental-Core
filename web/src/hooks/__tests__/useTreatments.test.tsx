@@ -8,7 +8,7 @@ import { useTreatments } from '../useTreatments';
 const TREATMENTS_QUERY = gql`
   query Treatments($search: String) {
     treatments(search: $search) {
-      id name description price estimatedDuration isActive createdAt updatedAt
+      id name description price estimatedDuration isActive usageCount confirmedRevenue createdAt updatedAt
     }
   }
 `;
@@ -21,6 +21,8 @@ const mockTreatments: Treatment[] = [
     price: 120,
     estimatedDuration: 45,
     isActive: true,
+    usageCount: 5,
+    confirmedRevenue: 360,
     createdAt: '2024-01-01',
     updatedAt: '2024-01-01',
   },
@@ -31,6 +33,8 @@ const mockTreatments: Treatment[] = [
     price: 250,
     estimatedDuration: 60,
     isActive: true,
+    usageCount: 2,
+    confirmedRevenue: 500,
     createdAt: '2024-01-01',
     updatedAt: '2024-01-01',
   },

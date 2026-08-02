@@ -29,6 +29,12 @@ export const PERMISSIONS = [
     action: 'revenue.read',
   },
   {
+    code: 'report.read',
+    name: 'Ver reportes',
+    module: 'report',
+    action: 'read',
+  },
+  {
     code: 'patient.read',
     name: 'Ver pacientes',
     module: 'patient',
@@ -195,6 +201,12 @@ export const PERMISSIONS = [
     name: 'Desactivar tratamientos',
     module: 'treatment',
     action: 'deactivate',
+  },
+  {
+    code: 'treatment.reactivate',
+    name: 'Reactivar tratamientos',
+    module: 'treatment',
+    action: 'reactivate',
   },
   {
     code: 'clinical_record.read',
@@ -748,6 +760,7 @@ export const LEGACY_PERMISSION_ALIASES: Record<string, string[]> = {
     'treatment.create',
     'treatment.update',
     'treatment.deactivate',
+    'treatment.reactivate',
   ],
   'staff.write': [
     'staff.create',
@@ -809,6 +822,7 @@ export const LEGACY_PERMISSION_ALIASES: Record<string, string[]> = {
 const ADMIN_PERMISSIONS = [
   'dashboard.read',
   'dashboard.revenue.read',
+  'report.read',
   'patient.read',
   'patient.create',
   'patient.update',
@@ -837,6 +851,7 @@ const ADMIN_PERMISSIONS = [
   'treatment.create',
   'treatment.update',
   'treatment.deactivate',
+  'treatment.reactivate',
   'inventory.read',
   'inventory.category.create',
   'inventory.category.update',
@@ -1043,6 +1058,7 @@ const INVENTORY_LAB_MANAGER_PERMISSIONS = [
 const AUDITOR_PERMISSIONS = [
   'dashboard.read',
   'dashboard.revenue.read',
+  'report.read',
   'patient.read',
   'appointment.read',
   'staff.read',

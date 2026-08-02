@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { DashboardResolver } from './dashboard.resolver';
+import { isoDaysFromNow } from '../../test/helpers/dates';
 import { DashboardService } from './dashboard.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { DashboardFilterInput } from './dto/dashboard.input';
@@ -33,6 +34,7 @@ const mockSummary: DashboardSummary = {
   upcomingAppointments: [
     {
       id: 'a1',
+      patientId: 'p1',
       patientName: 'Elena',
       staffName: 'Dr. Smith',
       startAt: new Date(),
@@ -44,6 +46,14 @@ const mockSummary: DashboardSummary = {
 
 const mockService = {
   getSummary: jest.fn(),
+};
+
+const mockUser = {
+  sub: 'u1',
+  email: 'user@test.com',
+  roles: ['ADMIN'],
+  permissions: ['dashboard.read', 'dashboard.revenue.read'],
+  clinicId: 'clinic-1',
 };
 
 describe('DashboardResolver', () => {
@@ -70,10 +80,10 @@ describe('DashboardResolver', () => {
     it('returns dashboard summary', async () => {
       service.getSummary.mockResolvedValue(mockSummary);
       const input: DashboardFilterInput = {
-        startDate: '2026-08-01',
-        endDate: '2026-08-31',
+        startDate: isoDaysFromNow(1),
+        endDate: isoDaysFromNow(30),
       };
-      const result = await resolver.dashboardSummary(input);
+      const result = await resolver.dashboardSummary(input, mockUser);
       expect(result.totalPatients).toBe(50);
       expect(result.estimatedRevenue).toBe(5000);
     });
@@ -81,12 +91,12 @@ describe('DashboardResolver', () => {
     it('passes filter input to service', async () => {
       service.getSummary.mockResolvedValue(mockSummary);
       const input: DashboardFilterInput = {
-        startDate: '2026-08-01',
-        endDate: '2026-08-31',
+        startDate: isoDaysFromNow(1),
+        endDate: isoDaysFromNow(30),
         professionalId: 'prof-1',
       };
-      await resolver.dashboardSummary(input);
-      expect(service.getSummary).toHaveBeenCalledWith(input);
+      await resolver.dashboardSummary(input, mockUser);
+      expect(service.getSummary).toHaveBeenCalledWith(input, 'clinic-1');
     });
 
     it('returns empty summary', async () => {
@@ -101,9 +111,9 @@ describe('DashboardResolver', () => {
       };
       service.getSummary.mockResolvedValue(emptySummary);
       const result = await resolver.dashboardSummary({
-        startDate: '2026-08-01',
-        endDate: '2026-08-31',
-      });
+        startDate: isoDaysFromNow(1),
+        endDate: isoDaysFromNow(30),
+      }, mockUser);
       expect(result.totalPatients).toBe(0);
     });
   });

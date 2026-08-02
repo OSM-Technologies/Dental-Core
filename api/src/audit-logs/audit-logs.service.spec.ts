@@ -2,12 +2,15 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../infrastructure/database/prisma/prisma.service';
 import { AuditLogsService } from './audit-logs.service';
+import { daysFromNow, isoDaysFromNow } from '../../test/helpers/dates';
 
 jest.mock('../infrastructure/database/prisma/prisma.service', () => ({
   PrismaService: jest.fn(),
 }));
 
-const createdAt = new Date('2026-07-26T08:30:00.000Z');
+const CLINIC_ID = 'clinic-1';
+
+const createdAt = daysFromNow(-1, 8, 30);
 
 const baseAuditLog = {
   id: '00000000-0000-0000-0000-00000000a001',
@@ -37,7 +40,7 @@ const mockPrisma = {
   auditLog: {
     findMany: jest.fn(),
     count: jest.fn(),
-    findUnique: jest.fn(),
+    findFirst: jest.fn(),
   },
 };
 
@@ -61,14 +64,15 @@ describe('AuditLogsService', () => {
     mockPrisma.auditLog.count.mockResolvedValue(1);
 
     const result = await service.listAuditLogs(
+      CLINIC_ID,
       {
         search: 'admin',
         userId: baseAuditLog.userId,
         action: 'USER_UPDATED',
         resourceType: 'user',
         resourceId: baseAuditLog.resourceId,
-        fromDate: '2026-07-26T00:00:00.000Z',
-        toDate: '2026-07-26T23:59:59.999Z',
+        fromDate: isoDaysFromNow(-1, 0, 0),
+        toDate: isoDaysFromNow(-1, 23, 59),
       },
       10,
       50,
@@ -108,8 +112,8 @@ describe('AuditLogsService', () => {
           resourceType: { equals: 'user', mode: 'insensitive' },
           resourceId: baseAuditLog.resourceId,
           createdAt: {
-            gte: new Date('2026-07-26T00:00:00.000Z'),
-            lte: new Date('2026-07-26T23:59:59.999Z'),
+            gte: daysFromNow(-1, 0, 0),
+            lte: daysFromNow(-1, 23, 59),
           },
         }),
       }),
@@ -123,7 +127,7 @@ describe('AuditLogsService', () => {
     mockPrisma.auditLog.findMany.mockResolvedValue([]);
     mockPrisma.auditLog.count.mockResolvedValue(0);
 
-    const result = await service.listAuditLogs(undefined, -20, 250);
+    const result = await service.listAuditLogs(CLINIC_ID, undefined, -20, 250);
 
     expect(result.skip).toBe(0);
     expect(result.take).toBe(100);
@@ -134,19 +138,19 @@ describe('AuditLogsService', () => {
 
   it('rejects invalid date ranges and UUID filters', async () => {
     await expect(
-      service.listAuditLogs({
-        fromDate: '2026-07-27T00:00:00.000Z',
-        toDate: '2026-07-26T00:00:00.000Z',
+      service.listAuditLogs(CLINIC_ID, {
+        fromDate: isoDaysFromNow(1, 0, 0),
+        toDate: isoDaysFromNow(-1, 0, 0),
       }),
     ).rejects.toThrow(BadRequestException);
 
     await expect(
-      service.listAuditLogs({ userId: 'not-a-uuid' }),
+      service.listAuditLogs(CLINIC_ID, { userId: 'not-a-uuid' }),
     ).rejects.toThrow(BadRequestException);
   });
 
   it('returns a sanitized detail payload', async () => {
-    mockPrisma.auditLog.findUnique.mockResolvedValue({
+    mockPrisma.auditLog.findFirst.mockResolvedValue({
       ...baseAuditLog,
       metadata: {
         accessToken: 'plain-token',
@@ -163,7 +167,7 @@ describe('AuditLogsService', () => {
       },
     });
 
-    const result = await service.findAuditLogById(baseAuditLog.id);
+    const result = await service.findAuditLogById(baseAuditLog.id, CLINIC_ID);
 
     expect(result.metadata).toEqual({
       accessToken: '[REDACTED]',
@@ -185,14 +189,14 @@ describe('AuditLogsService', () => {
     ]);
     mockPrisma.auditLog.count.mockResolvedValue(1);
 
-    const result = await service.listAuditLogs();
+    const result = await service.listAuditLogs(CLINIC_ID);
 
     expect(result.items[0].metadata).toBeNull();
     expect(result.items[0].user).toBeNull();
 
-    mockPrisma.auditLog.findUnique.mockResolvedValue(null);
-    await expect(service.findAuditLogById(baseAuditLog.id)).rejects.toThrow(
-      NotFoundException,
-    );
+    mockPrisma.auditLog.findFirst.mockResolvedValue(null);
+    await expect(
+      service.findAuditLogById(baseAuditLog.id, CLINIC_ID),
+    ).rejects.toThrow(NotFoundException);
   });
 });

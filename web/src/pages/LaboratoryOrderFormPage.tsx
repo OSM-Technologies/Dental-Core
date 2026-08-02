@@ -19,6 +19,7 @@ import { FormField, FormMessage } from '@/components/ui/form-field';
 import { Textarea } from '@/components/ui/textarea';
 import { NativeSelect } from '@/components/ui/select';
 import { PatientCombobox } from '@/components/shared/PatientCombobox';
+import { DatePicker } from '@/components/shared/DatePicker';
 import { isCalendarDateBefore, toLocalDateInputValue } from '@/lib/date';
 
 const PLANS_QUERY = gql`
@@ -350,7 +351,16 @@ export default function LaboratoryOrderFormPage() {
               </FormField>
               <FormField data-invalid={!!errors.expectedDeliveryAt}>
                 <Label htmlFor="lab-order-delivery">Entrega estimada</Label>
-                <Input id="lab-order-delivery" type="date" min={toLocalDateInputValue()} value={form.expectedDeliveryAt} onChange={(e) => set('expectedDeliveryAt', e.target.value)} disabled={saving} aria-invalid={!!errors.expectedDeliveryAt} aria-describedby={errors.expectedDeliveryAt ? 'lab-order-delivery-error' : undefined} />
+                <DatePicker
+                  id="lab-order-delivery"
+                  value={form.expectedDeliveryAt ? new Date(form.expectedDeliveryAt + 'T00:00:00') : null}
+                  onChange={(date) => set('expectedDeliveryAt', `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`)}
+                  disablePast
+                  placeholder="Seleccionar fecha"
+                  ariaInvalid={!!errors.expectedDeliveryAt}
+                  ariaDescribedby={errors.expectedDeliveryAt ? 'lab-order-delivery-error' : undefined}
+                  disabled={saving}
+                />
                 {errors.expectedDeliveryAt && <FormMessage id="lab-order-delivery-error">{errors.expectedDeliveryAt}</FormMessage>}
               </FormField>
             </div>
@@ -368,7 +378,6 @@ export default function LaboratoryOrderFormPage() {
                 id="lab-order-description"
                 value={form.description}
                 onChange={(e) => set('description', e.target.value)}
-                placeholder="Instrucciones para el laboratorio"
                 disabled={saving}
                 aria-invalid={!!errors.description}
                 aria-describedby={errors.description ? 'lab-order-description-error' : undefined}

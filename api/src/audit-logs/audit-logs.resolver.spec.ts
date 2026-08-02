@@ -9,6 +9,16 @@ jest.mock('../infrastructure/database/prisma/prisma.service', () => ({
   PrismaService: jest.fn(),
 }));
 
+const CLINIC_ID = 'clinic-1';
+
+const mockUser = {
+  sub: 'user-1',
+  email: 'u@t.com',
+  roles: ['ADMIN'],
+  permissions: ['audit_log.read'],
+  clinicId: CLINIC_ID,
+};
+
 const mockService = () => ({
   listAuditLogs: jest.fn(),
   findAuditLogById: jest.fn(),
@@ -45,19 +55,24 @@ describe('AuditLogsResolver', () => {
     });
     const filter = { action: 'LOGIN_SUCCESS', search: 'admin' };
 
-    const result = await resolver.auditLogs(filter, 5, 10);
+    const result = await resolver.auditLogs(mockUser, filter, 5, 10);
 
     expect(result.total).toBe(0);
-    expect(service.listAuditLogs).toHaveBeenCalledWith(filter, 5, 10);
+    expect(service.listAuditLogs).toHaveBeenCalledWith(
+      CLINIC_ID,
+      filter,
+      5,
+      10,
+    );
   });
 
   it('delegates auditLogById query to the service', async () => {
     service.findAuditLogById.mockResolvedValue({ id: 'log-1' });
 
-    const result = await resolver.auditLogById('log-1');
+    const result = await resolver.auditLogById(mockUser, 'log-1');
 
     expect(result).toEqual({ id: 'log-1' });
-    expect(service.findAuditLogById).toHaveBeenCalledWith('log-1');
+    expect(service.findAuditLogById).toHaveBeenCalledWith('log-1', CLINIC_ID);
   });
 
   it('requires audit_log.read on both queries', () => {

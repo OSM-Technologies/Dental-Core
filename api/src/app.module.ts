@@ -16,6 +16,7 @@ import { TreatmentCatalogModule } from './treatment-catalog/treatment-catalog.mo
 import { PatientManagementModule } from './patient-management/patient-management.module';
 import { AppointmentSchedulingModule } from './appointment-scheduling/appointment-scheduling.module';
 import { DashboardModule } from './dashboard/dashboard.module';
+import { ReportsModule } from './reports/reports.module';
 import { ClinicalRecordsModule } from './clinical-records/clinical-records.module';
 import { TreatmentPlansModule } from './treatment-plans/treatment-plans.module';
 import { InventoryModule } from './inventory/inventory.module';
@@ -38,6 +39,7 @@ const isProduction = process.env.NODE_ENV === 'production';
     PatientManagementModule,
     AppointmentSchedulingModule,
     DashboardModule,
+    ReportsModule,
     ClinicalRecordsModule,
     TreatmentPlansModule,
     InventoryModule,

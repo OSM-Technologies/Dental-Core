@@ -1,5 +1,6 @@
 import { gql } from '@apollo/client';
 import { useQuery, useMutation } from '@apollo/client/react';
+import { notifySuccess } from '@/lib/toast';
 import type { MedicalHistoryItem } from '../useClinicalRecord';
 
 const HISTORY_QUERY = gql`
@@ -33,8 +34,8 @@ export function useMedicalHistory(clinicalRecordId?: string) {
     loading: query.loading,
     error: query.error?.message ?? null,
     add: (input: { clinicalRecordId: string; condition: string; description?: string; diagnosedAt?: string }) =>
-      addHistory({ variables: { input } }).then(() => query.refetch()),
-    archive: (id: string) => archiveHistory({ variables: { id } }).then(() => query.refetch()),
+      addHistory({ variables: { input } }).then(() => { notifySuccess('Antecedente registrado'); query.refetch(); }),
+    archive: (id: string) => archiveHistory({ variables: { id } }).then(() => { notifySuccess('Antecedente archivado'); query.refetch(); }),
     refetch: () => query.refetch(),
   };
 }

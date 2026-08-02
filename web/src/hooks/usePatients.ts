@@ -1,5 +1,6 @@
 import { gql, NetworkStatus } from '@apollo/client';
 import { useQuery, useMutation } from '@apollo/client/react';
+import { notifySuccess } from '@/lib/toast';
 import type { Page } from '@/types/gql';
 
 export interface Patient {
@@ -116,10 +117,10 @@ export function usePatients(search?: string, activeOnly?: boolean, selectedId?: 
     });
   };
 
-  const create = (input: PatientInput) => createMutation({ variables: { input } }).then(() => refetch());
-  const update = (id: string, input: Partial<PatientInput>) => updateMutation({ variables: { id, input } }).then(() => refetch());
-  const deactivate = (id: string) => deactivateMutation({ variables: { id } }).then(() => refetch());
-  const reactivate = (id: string) => reactivateMutation({ variables: { id } }).then(() => refetch());
+  const create = (input: PatientInput) => createMutation({ variables: { input } }).then(() => { notifySuccess('Paciente creado'); refetch(); });
+  const update = (id: string, input: Partial<PatientInput>) => updateMutation({ variables: { id, input } }).then(() => { notifySuccess('Paciente actualizado'); refetch(); });
+  const deactivate = (id: string) => deactivateMutation({ variables: { id } }).then(() => { notifySuccess('Paciente desactivado'); refetch(); });
+  const reactivate = (id: string) => reactivateMutation({ variables: { id } }).then(() => { notifySuccess('Paciente reactivado'); refetch(); });
 
   return {
     patients,

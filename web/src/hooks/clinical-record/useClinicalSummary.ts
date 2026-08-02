@@ -1,5 +1,6 @@
 import { gql } from '@apollo/client';
 import { useQuery, useMutation } from '@apollo/client/react';
+import { notifySuccess } from '@/lib/toast';
 import type { ClinicalRecord, PatientClinicalSummary } from '../useClinicalRecord';
 
 const SUMMARY_QUERY = gql`
@@ -49,6 +50,7 @@ export function useClinicalSummary(patientId: string) {
     error: summary.error?.message || record.error?.message || null,
     create: async (input: { patientId: string; bloodType?: string; generalNotes?: string }) => {
       await createRecord({ variables: { input } });
+      notifySuccess('Expediente clínico creado');
       await refetchBoth();
     },
     refetch: refetchBoth,

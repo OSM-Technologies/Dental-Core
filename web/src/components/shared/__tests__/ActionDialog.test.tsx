@@ -59,7 +59,7 @@ describe('ActionDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Confirmar' }));
 
     expect(await screen.findByText('No se pudo enviar la orden.')).toBeVisible();
-    expect(screen.getByLabelText('Fecha de envío')).toHaveValue('2026-07-28');
+    expect(screen.getByLabelText('Fecha de envío')).toHaveTextContent(/28 jul/i);
     expect(onClose).not.toHaveBeenCalled();
   });
 

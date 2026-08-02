@@ -322,7 +322,10 @@ const PATIENTS: PatientDef[] = [
   },
 ];
 
-export async function seedPatients(prisma: PrismaClient): Promise<{
+export async function seedPatients(
+  prisma: PrismaClient,
+  clinicId: string,
+): Promise<{
   count: number;
   activeCount: number;
   inactiveCount: number;
@@ -341,6 +344,7 @@ export async function seedPatients(prisma: PrismaClient): Promise<{
     const record = await prisma.patient.upsert({
       where: { phone: p.phone },
       update: {
+        clinicId,
         firstName: p.firstName,
         lastName: p.lastName,
         email: p.email,
@@ -353,7 +357,7 @@ export async function seedPatients(prisma: PrismaClient): Promise<{
         emergencyContactRelationship: p.emergencyContactRelationship,
         isActive: p.isActive,
       },
-      create: p,
+      create: { ...p, clinicId },
     });
     allIds.push(record.id);
     if (p.isActive) {

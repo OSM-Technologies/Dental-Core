@@ -82,10 +82,11 @@ export async function createUser(
     firstName: string;
     lastName: string;
     status: 'PENDING' | 'ACTIVE' | 'SUSPENDED' | 'DISABLED';
+    withStaff: boolean;
   }> = {},
 ) {
   const password = overrides.password ?? 'Test123!';
-  return prisma.user.create({
+  const user = await prisma.user.create({
     data: {
       firstName: overrides.firstName ?? 'Integration',
       lastName: overrides.lastName ?? 'User',
@@ -97,6 +98,21 @@ export async function createUser(
       },
     },
   });
+
+  if (overrides.withStaff) {
+    await prisma.staffMember.create({
+      data: {
+        clinicId: CLINIC_ID,
+        userId: user.id,
+        role: 'DENTIST',
+        specialty: 'ODONTOLOGIA_GENERAL',
+        status: 'ACTIVE',
+        isActive: true,
+      },
+    });
+  }
+
+  return user;
 }
 
 export async function createStaffMember(prisma: PrismaClient) {
@@ -130,6 +146,7 @@ export async function createPatient(
   const id = suffix();
   return prisma.patient.create({
     data: {
+      clinicId: CLINIC_ID,
       firstName: overrides.firstName ?? 'Integration',
       lastName: overrides.lastName ?? 'Patient',
       email: overrides.email === null ? null : overrides.email ?? `itest-${id}@example.test`,
@@ -158,6 +175,7 @@ export async function createAppointment(
 
   return prisma.appointment.create({
     data: {
+      clinicId: CLINIC_ID,
       patientId,
       staffId: overrides.staffId ?? STAFF_IDS.dentistA,
       startAt,
@@ -176,6 +194,7 @@ export async function createClinicalRecord(
   return prisma.clinicalRecord.create({
     data: {
       patientId,
+      clinicId: CLINIC_ID,
       bloodType: 'O+',
       generalNotes: 'Integration test record',
       createdById: USER_IDS.dentistA,
@@ -191,6 +210,7 @@ export async function createTreatmentPlan(
   return prisma.treatmentPlan.create({
     data: {
       patientId,
+      clinicId: CLINIC_ID,
       clinicalRecordId,
       title: `Integration plan ${suffix()}`,
       description: 'Integration test plan',
@@ -203,12 +223,14 @@ export async function createInventoryItem(prisma: PrismaClient) {
   const id = suffix();
   const category = await prisma.inventoryCategory.create({
     data: {
+      clinicId: CLINIC_ID,
       name: `Integration category ${id}`,
       description: 'Integration test category',
     },
   });
   const item = await prisma.inventoryItem.create({
     data: {
+      clinicId: CLINIC_ID,
       code: `IT-${id}`,
       name: `Integration item ${id}`,
       description: 'Integration test item',
@@ -225,6 +247,7 @@ export async function createInventoryItem(prisma: PrismaClient) {
 export async function createLaboratory(prisma: PrismaClient) {
   return prisma.laboratory.create({
     data: {
+      clinicId: CLINIC_ID,
       name: `Integration Lab ${suffix()}`,
       contactName: 'Lab Contact',
       createdById: USER_IDS.inventoryLabManager,
@@ -331,6 +354,9 @@ export async function cleanupCreatedData(
   }
 
   if (created.userIds?.length) {
+    await prisma.staffMember.deleteMany({
+      where: { userId: { in: created.userIds } },
+    });
     await prisma.auditLog.deleteMany({
       where: { userId: { in: created.userIds } },
     });

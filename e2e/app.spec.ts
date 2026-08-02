@@ -18,8 +18,8 @@ test.describe('Authentication E2E', () => {
 
   test('displays login form with required elements', async ({ page }) => {
     await expect(page.locator('text=DentalCore')).toBeVisible();
-    await expect(page.getByPlaceholder('Ingresa tu correo')).toBeVisible();
-    await expect(page.getByPlaceholder('••••••••')).toBeVisible();
+    await expect(page.getByLabel('Correo electrónico')).toBeVisible();
+    await expect(page.getByLabel('Contraseña')).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Iniciar sesión' }),
     ).toBeVisible();
@@ -31,8 +31,8 @@ test.describe('Authentication E2E', () => {
   });
 
   test('shows error message with invalid credentials', async ({ page }) => {
-    await page.getByPlaceholder('Ingresa tu correo').fill(NONEXISTENT_EMAIL);
-    await page.getByPlaceholder('••••••••').fill(WRONG_PASSWORD);
+    await page.getByLabel('Correo electrónico').fill(NONEXISTENT_EMAIL);
+    await page.getByLabel('Contraseña').fill(WRONG_PASSWORD);
     await page.getByRole('button', { name: 'Iniciar sesión' }).click();
 
     await expect(
@@ -42,9 +42,9 @@ test.describe('Authentication E2E', () => {
 
   test('shows error message with wrong password', async ({ page }) => {
     await page
-      .getByPlaceholder('Ingresa tu correo')
+      .getByLabel('Correo electrónico')
       .fill(E2E_CREDENTIALS.admin.email);
-    await page.getByPlaceholder('••••••••').fill(WRONG_PASSWORD);
+    await page.getByLabel('Contraseña').fill(WRONG_PASSWORD);
     await page.getByRole('button', { name: 'Iniciar sesión' }).click();
 
     await expect(
@@ -62,7 +62,7 @@ test.describe('Authentication E2E', () => {
   });
 
   test('toggles password visibility', async ({ page }) => {
-    const passwordInput = page.getByPlaceholder('••••••••');
+    const passwordInput = page.getByLabel('Contraseña');
     await expect(passwordInput).toHaveAttribute('type', 'password');
 
     const toggleButton = page

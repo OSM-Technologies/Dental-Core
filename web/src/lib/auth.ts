@@ -1,4 +1,5 @@
 import { Fragment, createElement, type ReactNode } from 'react';
+import { getApiUrl } from './env';
 
 export interface StoredUser {
   id: string;
@@ -78,9 +79,7 @@ export async function refreshSession(): Promise<SessionData> {
   }
 
   try {
-    const API_URL =
-      import.meta.env.VITE_API_URL || 'http://localhost:3000/graphql';
-    const response = await fetch(API_URL, {
+    const response = await fetch(getApiUrl(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

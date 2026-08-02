@@ -149,12 +149,16 @@ export class LaboratoryOrdersService {
   constructor(private readonly prisma: PrismaService) {}
 
   async listLaboratories(
+    clinicId: string,
     filter?: LaboratoryFilterInput,
     skip = 0,
     take = 20,
   ): Promise<LaboratoryPagePayload> {
     take = Math.min(take, 100);
-    const where: LaboratoryWhereInput = {};
+    // Laboratories owned by this clinic or shared (clinicId null).
+    const where: LaboratoryWhereInput = {
+      OR: [{ clinicId }, { clinicId: null }],
+    };
     if (filter?.isActive !== undefined) where.isActive = filter.isActive;
     if (filter?.search) {
       where.OR = [
@@ -183,9 +187,12 @@ export class LaboratoryOrdersService {
     };
   }
 
-  async findLaboratoryById(id: string): Promise<LaboratoryPayload> {
-    const laboratory = await this.prisma.laboratory.findUnique({
-      where: { id },
+  async findLaboratoryById(
+    id: string,
+    clinicId: string,
+  ): Promise<LaboratoryPayload> {
+    const laboratory = await this.prisma.laboratory.findFirst({
+      where: { id, OR: [{ clinicId }, { clinicId: null }] },
     });
     if (!laboratory) throw new NotFoundException('Laboratory not found');
     return this.mapLaboratory(laboratory);
@@ -194,11 +201,15 @@ export class LaboratoryOrdersService {
   async createLaboratory(
     input: CreateLaboratoryInput,
     userId: string,
+    clinicId: string,
   ): Promise<LaboratoryPayload> {
     this.validateContact(input.email, input.phone);
     const normalized = this.normalizeLaboratoryInput(input);
     const duplicate = await this.prisma.laboratory.findFirst({
-      where: { name: { equals: normalized.name, mode: 'insensitive' } },
+      where: {
+        name: { equals: normalized.name, mode: 'insensitive' },
+        OR: [{ clinicId }, { clinicId: null }],
+      },
     });
     if (duplicate) throw new ConflictException('Laboratory already exists');
 
@@ -206,6 +217,7 @@ export class LaboratoryOrdersService {
       const laboratory = await tx.laboratory.create({
         data: {
           ...normalized,
+          clinicId,
           specialties: normalized.specialties ?? [],
           createdById: userId,
           updatedById: userId,
@@ -217,6 +229,8 @@ export class LaboratoryOrdersService {
         'LABORATORY_CREATED',
         'Laboratory',
         laboratory.id,
+        undefined,
+        clinicId,
       );
       return this.mapLaboratory(laboratory);
     });
@@ -226,8 +240,11 @@ export class LaboratoryOrdersService {
     id: string,
     input: UpdateLaboratoryInput,
     userId: string,
+    clinicId: string,
   ): Promise<LaboratoryPayload> {
-    const existing = await this.prisma.laboratory.findUnique({ where: { id } });
+    const existing = await this.prisma.laboratory.findFirst({
+      where: { id, OR: [{ clinicId }, { clinicId: null }] },
+    });
     if (!existing) throw new NotFoundException('Laboratory not found');
     this.validateContact(input.email, input.phone);
     const data = this.normalizeLaboratoryInput(input);
@@ -237,6 +254,7 @@ export class LaboratoryOrdersService {
         where: {
           id: { not: id },
           name: { equals: data.name, mode: 'insensitive' },
+          OR: [{ clinicId }, { clinicId: null }],
         },
       });
       if (duplicate) throw new ConflictException('Laboratory already exists');
@@ -247,7 +265,15 @@ export class LaboratoryOrdersService {
         where: { id },
         data: { ...data, updatedById: userId },
       });
-      await this.logAudit(tx, userId, 'LABORATORY_UPDATED', 'Laboratory', id);
+      await this.logAudit(
+        tx,
+        userId,
+        'LABORATORY_UPDATED',
+        'Laboratory',
+        id,
+        undefined,
+        clinicId,
+      );
       return this.mapLaboratory(laboratory);
     });
   }
@@ -255,8 +281,9 @@ export class LaboratoryOrdersService {
   async deactivateLaboratory(
     id: string,
     userId: string,
+    clinicId: string,
   ): Promise<LaboratoryPayload> {
-    await this.ensureLaboratory(id, false);
+    await this.ensureLaboratory(id, false, clinicId);
     return this.prisma.$transaction(async (tx) => {
       const laboratory = await tx.laboratory.update({
         where: { id },
@@ -272,6 +299,8 @@ export class LaboratoryOrdersService {
         'LABORATORY_DEACTIVATED',
         'Laboratory',
         id,
+        undefined,
+        clinicId,
       );
       return this.mapLaboratory(laboratory);
     });
@@ -280,8 +309,9 @@ export class LaboratoryOrdersService {
   async reactivateLaboratory(
     id: string,
     userId: string,
+    clinicId: string,
   ): Promise<LaboratoryPayload> {
-    await this.ensureLaboratory(id, false);
+    await this.ensureLaboratory(id, false, clinicId);
     return this.prisma.$transaction(async (tx) => {
       const laboratory = await tx.laboratory.update({
         where: { id },
@@ -293,19 +323,22 @@ export class LaboratoryOrdersService {
         'LABORATORY_REACTIVATED',
         'Laboratory',
         id,
+        undefined,
+        clinicId,
       );
       return this.mapLaboratory(laboratory);
     });
   }
 
   async listOrders(
+    clinicId: string,
     filter?: LaboratoryOrderFilterInput,
     skip = 0,
     take = 20,
     canReadCosts = true,
   ): Promise<LaboratoryOrderPagePayload> {
     take = Math.min(take, 100);
-    const where = this.buildOrderWhere(filter);
+    const where = this.buildOrderWhere(filter, clinicId);
     const [items, total] = await Promise.all([
       this.prisma.laboratoryOrder.findMany({
         where,
@@ -326,36 +359,46 @@ export class LaboratoryOrdersService {
 
   listOrdersByPatient(
     patientId: string,
+    clinicId: string,
     filter?: LaboratoryOrderFilterInput,
     skip = 0,
     take = 20,
     canReadCosts = true,
   ): Promise<LaboratoryOrderPagePayload> {
-    return this.listOrders({ ...filter, patientId }, skip, take, canReadCosts);
+    return this.listOrders(
+      clinicId,
+      { ...filter, patientId },
+      skip,
+      take,
+      canReadCosts,
+    );
   }
 
   async findOrderById(
     id: string,
+    clinicId: string,
     canReadCosts = true,
   ): Promise<LaboratoryOrderPayload> {
-    const order = await this.findOrderRecord(id);
+    const order = await this.findOrderRecord(id, clinicId);
     return this.mapOrder(order, canReadCosts);
   }
 
   async createLaboratoryOrder(
     input: CreateLaboratoryOrderInput,
     userId: string,
+    clinicId: string,
     canReadCosts = true,
   ): Promise<LaboratoryOrderPayload> {
     this.validateToothNumbers(input.toothNumbers);
     this.validateCosts(input.estimatedCost, input.finalCost);
     this.validateExpectedDeliveryDate(input.expectedDeliveryAt);
-    await this.validateOrderRelations(input);
+    await this.validateOrderRelations(input, clinicId);
     const orderNumber = await this.generateOrderNumber();
 
     return this.prisma.$transaction(async (tx) => {
       const order = await tx.laboratoryOrder.create({
         data: {
+          clinicId,
           patientId: input.patientId,
           staffId: input.staffId,
           laboratoryId: input.laboratoryId,
@@ -399,6 +442,7 @@ export class LaboratoryOrdersService {
           patientId: input.patientId,
           orderNumber,
         },
+        clinicId,
       );
       return this.mapOrder(order, canReadCosts);
     });
@@ -408,9 +452,10 @@ export class LaboratoryOrdersService {
     id: string,
     input: UpdateLaboratoryOrderInput,
     userId: string,
+    clinicId: string,
     canReadCosts = true,
   ): Promise<LaboratoryOrderPayload> {
-    const existing = await this.findOrderRecord(id);
+    const existing = await this.findOrderRecord(id, clinicId);
     if (
       existing.status === PrismaLaboratoryOrderStatus.CANCELLED ||
       existing.status === PrismaLaboratoryOrderStatus.DELIVERED
@@ -436,7 +481,7 @@ export class LaboratoryOrdersService {
     };
     this.validateToothNumbers(merged.toothNumbers);
     this.validateCosts(input.estimatedCost, input.finalCost);
-    await this.validateOrderRelations(merged, id);
+    await this.validateOrderRelations(merged, clinicId, id);
 
     const data: LaboratoryOrderUncheckedUpdateInput = { updatedById: userId };
     if (input.staffId !== undefined) data.staffId = input.staffId;
@@ -488,8 +533,10 @@ export class LaboratoryOrdersService {
         'LABORATORY_ORDER_UPDATED',
         'LaboratoryOrder',
         id,
+        undefined,
+        clinicId,
       );
-      await this.auditFieldChanges(tx, existing, input, userId);
+      await this.auditFieldChanges(tx, existing, input, userId, clinicId);
       return this.mapOrder(order, canReadCosts);
     });
   }
@@ -497,6 +544,7 @@ export class LaboratoryOrdersService {
   requestOrder(
     id: string,
     userId: string,
+    clinicId: string,
     canReadCosts = true,
   ): Promise<LaboratoryOrderPayload> {
     return this.transitionOrder(
@@ -506,6 +554,7 @@ export class LaboratoryOrdersService {
       { requestedAt: new Date(), updatedById: userId },
       userId,
       'LABORATORY_ORDER_REQUESTED',
+      clinicId,
       canReadCosts,
     );
   }
@@ -514,6 +563,7 @@ export class LaboratoryOrdersService {
     id: string,
     input: MarkLaboratoryOrderSentInput,
     userId: string,
+    clinicId: string,
     canReadCosts = true,
   ): Promise<LaboratoryOrderPayload> {
     if (!input.sentAt) throw new BadRequestException('Sent date is required');
@@ -524,6 +574,7 @@ export class LaboratoryOrdersService {
       { sentAt: new Date(input.sentAt), updatedById: userId },
       userId,
       'LABORATORY_ORDER_SENT',
+      clinicId,
       canReadCosts,
     );
   }
@@ -531,6 +582,7 @@ export class LaboratoryOrdersService {
   markInProgress(
     id: string,
     userId: string,
+    clinicId: string,
     canReadCosts = true,
   ): Promise<LaboratoryOrderPayload> {
     return this.transitionOrder(
@@ -540,6 +592,7 @@ export class LaboratoryOrdersService {
       { updatedById: userId },
       userId,
       'LABORATORY_ORDER_IN_PROGRESS',
+      clinicId,
       canReadCosts,
     );
   }
@@ -547,6 +600,7 @@ export class LaboratoryOrdersService {
   markReady(
     id: string,
     userId: string,
+    clinicId: string,
     canReadCosts = true,
   ): Promise<LaboratoryOrderPayload> {
     return this.transitionOrder(
@@ -556,6 +610,7 @@ export class LaboratoryOrdersService {
       { readyAt: new Date(), updatedById: userId },
       userId,
       'LABORATORY_ORDER_READY',
+      clinicId,
       canReadCosts,
     );
   }
@@ -564,6 +619,7 @@ export class LaboratoryOrdersService {
     id: string,
     input: MarkLaboratoryOrderDeliveredInput,
     userId: string,
+    clinicId: string,
     canReadCosts = true,
   ): Promise<LaboratoryOrderPayload> {
     this.validateCosts(undefined, input.finalCost);
@@ -586,6 +642,7 @@ export class LaboratoryOrdersService {
       data,
       userId,
       'LABORATORY_ORDER_DELIVERED',
+      clinicId,
       canReadCosts,
       input.notes,
     );
@@ -596,12 +653,13 @@ export class LaboratoryOrdersService {
     id: string,
     input: CancelLaboratoryOrderInput,
     userId: string,
+    clinicId: string,
     canReadCosts = true,
   ): Promise<LaboratoryOrderPayload> {
     const reason = input.reason?.trim();
     if (!reason)
       throw new BadRequestException('Cancellation reason is required');
-    const existing = await this.findOrderRecord(id);
+    const existing = await this.findOrderRecord(id, clinicId);
     if (existing.status === PrismaLaboratoryOrderStatus.DELIVERED) {
       throw new BadRequestException('Delivered orders cannot be cancelled');
     }
@@ -638,12 +696,13 @@ export class LaboratoryOrdersService {
         {
           reason,
         },
+        clinicId,
       );
       return this.mapOrder(order, canReadCosts);
     });
   }
 
-  async getSummary(): Promise<LaboratoryOrderSummaryPayload> {
+  async getSummary(clinicId: string): Promise<LaboratoryOrderSummaryPayload> {
     const now = new Date();
     const soon = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
     const openStatus = { notIn: FINAL_STATUSES };
@@ -654,10 +713,11 @@ export class LaboratoryOrdersService {
       readyForPickupCount,
       cancelledCount,
     ] = await Promise.all([
-      this.prisma.laboratoryOrder.count({ where: { archivedAt: null } }),
+      this.prisma.laboratoryOrder.count({ where: { archivedAt: null, clinicId } }),
       this.prisma.laboratoryOrder.count({
         where: {
           archivedAt: null,
+          clinicId,
           expectedDeliveryAt: { lt: now },
           status: openStatus,
         },
@@ -665,16 +725,22 @@ export class LaboratoryOrdersService {
       this.prisma.laboratoryOrder.count({
         where: {
           archivedAt: null,
+          clinicId,
           expectedDeliveryAt: { gte: now, lte: soon },
           status: openStatus,
         },
       }),
       this.prisma.laboratoryOrder.count({
-        where: { archivedAt: null, status: PrismaLaboratoryOrderStatus.READY },
+        where: {
+          archivedAt: null,
+          clinicId,
+          status: PrismaLaboratoryOrderStatus.READY,
+        },
       }),
       this.prisma.laboratoryOrder.count({
         where: {
           archivedAt: null,
+          clinicId,
           status: PrismaLaboratoryOrderStatus.CANCELLED,
         },
       }),
@@ -695,10 +761,11 @@ export class LaboratoryOrdersService {
     data: LaboratoryOrderUncheckedUpdateInput,
     userId: string,
     auditAction: AuditAction,
+    clinicId: string,
     canReadCosts: boolean,
     notes?: string,
   ): Promise<LaboratoryOrderPayload> {
-    const existing = await this.findOrderRecord(id);
+    const existing = await this.findOrderRecord(id, clinicId);
     if (existing.status === PrismaLaboratoryOrderStatus.CANCELLED) {
       throw new BadRequestException('Cancelled orders cannot advance');
     }
@@ -715,10 +782,18 @@ export class LaboratoryOrdersService {
         include: ORDER_INCLUDE,
       });
       await this.writeHistory(tx, id, to, from, to, userId, notes);
-      await this.logAudit(tx, userId, auditAction, 'LaboratoryOrder', id, {
-        fromStatus: from,
-        toStatus: to,
-      });
+      await this.logAudit(
+        tx,
+        userId,
+        auditAction,
+        'LaboratoryOrder',
+        id,
+        {
+          fromStatus: from,
+          toStatus: to,
+        },
+        clinicId,
+      );
       return this.mapOrder(order, canReadCosts);
     });
   }
@@ -734,22 +809,23 @@ export class LaboratoryOrdersService {
       appointmentId?: string | null;
       toothNumbers?: number[];
     },
+    clinicId: string,
     currentOrderId?: string,
   ): Promise<void> {
-    const patient = await this.prisma.patient.findUnique({
-      where: { id: input.patientId },
+    const patient = await this.prisma.patient.findFirst({
+      where: { id: input.patientId, clinicId },
     });
     if (!patient || patient.deletedAt)
       throw new NotFoundException('Patient not found');
     if (!patient.isActive) throw new BadRequestException('Patient is inactive');
 
-    const staff = await this.prisma.staffMember.findUnique({
-      where: { id: input.staffId },
+    const staff = await this.prisma.staffMember.findFirst({
+      where: { id: input.staffId, clinicId },
     });
     if (!staff) throw new NotFoundException('Dentist not found');
     if (!staff.isActive) throw new BadRequestException('Dentist is inactive');
 
-    await this.ensureLaboratory(input.laboratoryId, true);
+    await this.ensureLaboratory(input.laboratoryId, true, clinicId);
 
     if (input.treatmentId) {
       const treatment = await this.prisma.treatment.findUnique({
@@ -761,8 +837,8 @@ export class LaboratoryOrdersService {
     }
 
     if (input.treatmentPlanId) {
-      const plan = await this.prisma.treatmentPlan.findUnique({
-        where: { id: input.treatmentPlanId },
+      const plan = await this.prisma.treatmentPlan.findFirst({
+        where: { id: input.treatmentPlanId, clinicId },
       });
       if (!plan || plan.archivedAt)
         throw new NotFoundException('Treatment plan not found');
@@ -779,8 +855,8 @@ export class LaboratoryOrdersService {
           'Treatment plan is required when linking an item',
         );
       }
-      const item = await this.prisma.treatmentPlanItem.findUnique({
-        where: { id: input.treatmentPlanItemId },
+      const item = await this.prisma.treatmentPlanItem.findFirst({
+        where: { id: input.treatmentPlanItemId, treatmentPlan: { clinicId } },
       });
       if (!item || item.archivedAt) {
         throw new NotFoundException('Treatment plan item not found');
@@ -793,8 +869,8 @@ export class LaboratoryOrdersService {
     }
 
     if (input.appointmentId) {
-      const appointment = await this.prisma.appointment.findUnique({
-        where: { id: input.appointmentId },
+      const appointment = await this.prisma.appointment.findFirst({
+        where: { id: input.appointmentId, clinicId },
       });
       if (!appointment) throw new NotFoundException('Appointment not found');
       if (appointment.patientId !== input.patientId) {
@@ -808,6 +884,7 @@ export class LaboratoryOrdersService {
       const duplicate = await this.prisma.laboratoryOrder.findFirst({
         where: {
           ...(currentOrderId ? { id: { not: currentOrderId } } : {}),
+          clinicId,
           treatmentPlanItemId: input.treatmentPlanItemId,
           archivedAt: null,
           status: { not: PrismaLaboratoryOrderStatus.CANCELLED },
@@ -824,9 +901,15 @@ export class LaboratoryOrdersService {
   private async ensureLaboratory(
     id: string,
     requireActive: boolean,
+    clinicId?: string,
   ): Promise<LaboratoryRecord> {
-    const laboratory = await this.prisma.laboratory.findUnique({
-      where: { id },
+    const laboratory = await this.prisma.laboratory.findFirst({
+      where: {
+        id,
+        ...(clinicId
+          ? { OR: [{ clinicId }, { clinicId: null }] }
+          : {}),
+      },
     });
     if (!laboratory) throw new NotFoundException('Laboratory not found');
     if (requireActive && !laboratory.isActive) {
@@ -835,9 +918,12 @@ export class LaboratoryOrdersService {
     return laboratory;
   }
 
-  private async findOrderRecord(id: string): Promise<LaboratoryOrderRecord> {
-    const order = await this.prisma.laboratoryOrder.findUnique({
-      where: { id },
+  private async findOrderRecord(
+    id: string,
+    clinicId: string,
+  ): Promise<LaboratoryOrderRecord> {
+    const order = await this.prisma.laboratoryOrder.findFirst({
+      where: { id, clinicId },
       include: ORDER_INCLUDE,
     });
     if (!order || order.archivedAt)
@@ -846,9 +932,10 @@ export class LaboratoryOrdersService {
   }
 
   private buildOrderWhere(
-    filter?: LaboratoryOrderFilterInput,
+    filter: LaboratoryOrderFilterInput | undefined,
+    clinicId: string,
   ): LaboratoryOrderWhereInput {
-    const where: LaboratoryOrderWhereInput = { archivedAt: null };
+    const where: LaboratoryOrderWhereInput = { archivedAt: null, clinicId };
     if (filter?.status)
       where.status = filter.status as PrismaLaboratoryOrderStatus;
     if (filter?.patientId) where.patientId = filter.patientId;
@@ -1142,6 +1229,7 @@ export class LaboratoryOrdersService {
     existing: LaboratoryOrderRecord,
     input: UpdateLaboratoryOrderInput,
     userId: string,
+    clinicId: string,
   ): Promise<void> {
     if (input.estimatedCost !== undefined || input.finalCost !== undefined) {
       await this.logAudit(
@@ -1150,6 +1238,8 @@ export class LaboratoryOrdersService {
         'LABORATORY_ORDER_COST_CHANGED',
         'LaboratoryOrder',
         existing.id,
+        undefined,
+        clinicId,
       );
     }
     if (input.laboratoryId && input.laboratoryId !== existing.laboratoryId) {
@@ -1159,6 +1249,8 @@ export class LaboratoryOrdersService {
         'LABORATORY_ORDER_LABORATORY_CHANGED',
         'LaboratoryOrder',
         existing.id,
+        undefined,
+        clinicId,
       );
     }
     if (input.expectedDeliveryAt !== undefined) {
@@ -1168,6 +1260,8 @@ export class LaboratoryOrdersService {
         'LABORATORY_ORDER_EXPECTED_DELIVERY_CHANGED',
         'LaboratoryOrder',
         existing.id,
+        undefined,
+        clinicId,
       );
     }
   }
@@ -1179,10 +1273,12 @@ export class LaboratoryOrdersService {
     resourceType: string,
     resourceId: string,
     metadata?: Record<string, string | number | boolean | null>,
+    clinicId?: string | null,
   ): Promise<void> {
     await tx.auditLog.create({
       data: {
         userId,
+        clinicId: clinicId ?? undefined,
         action,
         resourceType,
         resourceId,

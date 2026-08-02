@@ -34,6 +34,7 @@ interface UserWithAccessData {
   deletedAt: Date | null;
   userRoles: UserRoleEntry[];
   directPermissions: UserPermissionEntry[];
+  staffMembers: Array<{ clinicId: string }>;
 }
 
 export interface EffectiveAccess {
@@ -44,6 +45,7 @@ export interface EffectiveAccess {
   isActive: boolean;
   roles: string[];
   permissions: string[];
+  clinicId: string | null;
 }
 
 @Injectable()
@@ -65,6 +67,7 @@ export class AuthorizationService {
           },
         },
         directPermissions: { include: { permission: true } },
+        staffMembers: { select: { clinicId: true } },
       },
     });
 
@@ -161,6 +164,7 @@ export class AuthorizationService {
       isActive: true,
       roles,
       permissions: [...permissions].sort(),
+      clinicId: user.staffMembers[0]?.clinicId ?? null,
     };
   }
 
@@ -176,6 +180,7 @@ export class AuthorizationService {
       isActive: false,
       roles: [],
       permissions: [],
+      clinicId: user?.staffMembers?.[0]?.clinicId ?? null,
     };
   }
 }

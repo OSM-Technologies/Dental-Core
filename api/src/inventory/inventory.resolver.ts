@@ -29,6 +29,7 @@ import {
   MovementPayload,
 } from './dto/inventory.payload';
 import { InventoryService } from './inventory.service';
+import { requireClinicId } from '../shared/utils/clinic-context.util';
 
 const INVENTORY_READ = 'inventory.read';
 const COST_READ = 'inventory.cost.read';
@@ -41,29 +42,36 @@ export class InventoryResolver {
 
   @Query(() => [CategoryPayload])
   @RequirePermissions(INVENTORY_READ)
-  inventoryCategories() {
-    return this.s.listCategories();
+  inventoryCategories(@CurrentUser() u: JwtPayload) {
+    return this.s.listCategories(requireClinicId(u));
   }
 
   @Mutation(() => CategoryPayload)
   @RequirePermissions('inventory.category.create')
-  createInventoryCategory(@Args('input') i: CreateCategoryInput) {
-    return this.s.createCategory(i);
+  createInventoryCategory(
+    @CurrentUser() u: JwtPayload,
+    @Args('input') i: CreateCategoryInput,
+  ) {
+    return this.s.createCategory(i, requireClinicId(u));
   }
 
   @Mutation(() => CategoryPayload)
   @RequirePermissions('inventory.category.update')
   updateInventoryCategory(
+    @CurrentUser() u: JwtPayload,
     @Args('id') id: string,
     @Args('input') i: UpdateCategoryInput,
   ) {
-    return this.s.updateCategory(id, i);
+    return this.s.updateCategory(id, i, requireClinicId(u));
   }
 
   @Mutation(() => CategoryPayload)
   @RequirePermissions('inventory.category.deactivate')
-  deactivateInventoryCategory(@Args('id') id: string) {
-    return this.s.deactivateCategory(id);
+  deactivateInventoryCategory(
+    @CurrentUser() u: JwtPayload,
+    @Args('id') id: string,
+  ) {
+    return this.s.deactivateCategory(id, requireClinicId(u));
   }
 
   @Query(() => ItemPagePayload)
@@ -74,7 +82,7 @@ export class InventoryResolver {
     @Args('skip', { type: () => Int, nullable: true }) s?: number,
     @Args('take', { type: () => Int, nullable: true }) t?: number,
   ) {
-    return this.s.listItems(f, s, t).then((page) => ({
+    return this.s.listItems(requireClinicId(user), f, s, t).then((page) => ({
       ...page,
       items: page.items.map((item) => this.redactItemCost(item, user)),
     }));
@@ -84,7 +92,7 @@ export class InventoryResolver {
   @RequirePermissions(INVENTORY_READ)
   inventoryItemById(@Args('id') id: string, @CurrentUser() user: JwtPayload) {
     return this.s
-      .findItemById(id)
+      .findItemById(id, requireClinicId(user))
       .then((item) => this.redactItemCost(item, user));
   }
 
@@ -94,7 +102,9 @@ export class InventoryResolver {
     @Args('input') i: CreateItemInput,
     @CurrentUser() u: JwtPayload,
   ) {
-    return this.s.createItem(i, u.sub).then((item) => this.redactItemCost(item, u));
+    return this.s
+      .createItem(i, u.sub, requireClinicId(u))
+      .then((item) => this.redactItemCost(item, u));
   }
 
   @Mutation(() => ItemPayload)
@@ -105,7 +115,7 @@ export class InventoryResolver {
     @CurrentUser() u: JwtPayload,
   ) {
     return this.s
-      .updateItem(id, i, u.sub)
+      .updateItem(id, i, u.sub, requireClinicId(u))
       .then((item) => this.redactItemCost(item, u));
   }
 
@@ -116,7 +126,7 @@ export class InventoryResolver {
     @CurrentUser() u: JwtPayload,
   ) {
     return this.s
-      .deactivateItem(id, u.sub)
+      .deactivateItem(id, u.sub, requireClinicId(u))
       .then((item) => this.redactItemCost(item, u));
   }
 
@@ -127,7 +137,7 @@ export class InventoryResolver {
     @CurrentUser() u: JwtPayload,
   ) {
     return this.s
-      .reactivateItem(id, u.sub)
+      .reactivateItem(id, u.sub, requireClinicId(u))
       .then((item) => this.redactItemCost(item, u));
   }
 
@@ -138,7 +148,7 @@ export class InventoryResolver {
     @CurrentUser() u: JwtPayload,
   ) {
     return this.s
-      .registerInitialStock(i, u.sub)
+      .registerInitialStock(i, u.sub, requireClinicId(u))
       .then((movement) => this.redactMovementCost(movement, u));
   }
 
@@ -149,7 +159,7 @@ export class InventoryResolver {
     @CurrentUser() u: JwtPayload,
   ) {
     return this.s
-      .registerStockIn(i, u.sub)
+      .registerStockIn(i, u.sub, requireClinicId(u))
       .then((movement) => this.redactMovementCost(movement, u));
   }
 
@@ -160,7 +170,7 @@ export class InventoryResolver {
     @CurrentUser() u: JwtPayload,
   ) {
     return this.s
-      .registerConsumption(i, u.sub)
+      .registerConsumption(i, u.sub, requireClinicId(u))
       .then((movement) => this.redactMovementCost(movement, u));
   }
 
@@ -171,7 +181,7 @@ export class InventoryResolver {
     @CurrentUser() u: JwtPayload,
   ) {
     return this.s
-      .registerAdjustment(i, u.sub)
+      .registerAdjustment(i, u.sub, requireClinicId(u))
       .then((movement) => this.redactMovementCost(movement, u));
   }
 
@@ -182,7 +192,7 @@ export class InventoryResolver {
     @CurrentUser() u: JwtPayload,
   ) {
     return this.s
-      .registerExpired(i, u.sub)
+      .registerExpired(i, u.sub, requireClinicId(u))
       .then((movement) => this.redactMovementCost(movement, u));
   }
 
@@ -193,7 +203,7 @@ export class InventoryResolver {
     @CurrentUser() u: JwtPayload,
   ) {
     return this.s
-      .reverseMovement(i, u.sub)
+      .reverseMovement(i, u.sub, requireClinicId(u))
       .then((movement) => this.redactMovementCost(movement, u));
   }
 
@@ -205,7 +215,9 @@ export class InventoryResolver {
     @Args('skip', { type: () => Int, nullable: true }) s?: number,
     @Args('take', { type: () => Int, nullable: true }) t?: number,
   ) {
-    return this.s.listMovements(f, s, t).then((page) => ({
+    return this.s
+      .listMovements(requireClinicId(user), f, s, t)
+      .then((page) => ({
       ...page,
       items: page.items.map((movement) =>
         this.redactMovementCost(movement, user),
@@ -220,7 +232,7 @@ export class InventoryResolver {
     @CurrentUser() user: JwtPayload,
   ) {
     return this.s
-      .createBatch(i)
+      .createBatch(i, requireClinicId(user))
       .then((batch) => this.redactBatchCost(batch, user));
   }
 
@@ -231,7 +243,7 @@ export class InventoryResolver {
     @CurrentUser() user: JwtPayload,
   ) {
     return this.s
-      .listBatches(itemId)
+      .listBatches(itemId, requireClinicId(user))
       .then((batches) =>
         batches.map((batch) => this.redactBatchCost(batch, user)),
       );
@@ -239,20 +251,23 @@ export class InventoryResolver {
 
   @Mutation(() => LocationPayload)
   @RequirePermissions('inventory.location.create')
-  createInventoryLocation(@Args('input') i: LocationInput) {
-    return this.s.createLocation(i);
+  createInventoryLocation(
+    @CurrentUser() u: JwtPayload,
+    @Args('input') i: LocationInput,
+  ) {
+    return this.s.createLocation(i, requireClinicId(u));
   }
 
   @Query(() => [LocationPayload])
   @RequirePermissions(INVENTORY_READ)
-  inventoryLocations(@Args('clinicId', { nullable: true }) clinicId?: string) {
-    return this.s.listLocations(clinicId);
+  inventoryLocations(@CurrentUser() u: JwtPayload) {
+    return this.s.listLocations(requireClinicId(u));
   }
 
   @Query(() => InventorySummaryPayload)
   @RequirePermissions(INVENTORY_READ)
   inventorySummary(@CurrentUser() user: JwtPayload) {
-    return this.s.getSummary().then((summary) => {
+    return this.s.getSummary(requireClinicId(user)).then((summary) => {
       if (this.canReadCosts(user)) return summary;
       return { ...summary, estimatedValue: undefined };
     });
@@ -262,7 +277,7 @@ export class InventoryResolver {
   @RequirePermissions(ALERT_READ)
   lowStockItems(@CurrentUser() user: JwtPayload) {
     return this.s
-      .getLowStockItems()
+      .getLowStockItems(requireClinicId(user))
       .then((items) => items.map((item) => this.redactItemCost(item, user)));
   }
 
@@ -270,7 +285,7 @@ export class InventoryResolver {
   @RequirePermissions(ALERT_READ)
   expiringBatches(@CurrentUser() user: JwtPayload) {
     return this.s
-      .getExpiringBatches()
+      .getExpiringBatches(requireClinicId(user))
       .then((batches) =>
         batches.map((batch) => this.redactBatchCost(batch, user)),
       );

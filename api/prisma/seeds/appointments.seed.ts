@@ -30,6 +30,7 @@ function buildAppointments(
     allTreatmentIds: string[];
     staffIds: Record<string, string>;
     userIds: Record<string, string>;
+    clinicId: string;
   },
 ) {
   return defs.map((def) => {
@@ -42,6 +43,7 @@ function buildAppointments(
         : null;
 
     return {
+      clinicId: opts.clinicId,
       patientId: opts.patientIds[def.patientIndex % opts.patientIds.length],
       staffId: opts.staffIds[def.staffId] ?? def.staffId,
       treatmentId,
@@ -59,15 +61,17 @@ function buildAppointments(
 
 export async function seedAppointments(
   prisma: PrismaClient,
-  data: {
+  options: {
     patientIds: string[];
     activeTreatmentIds: string[];
     inactiveTreatmentIds: string[];
     allTreatmentIds: string[];
     staffIds: Record<string, string>;
     userIds: Record<string, string>;
+    clinicId: string;
   },
 ): Promise<{ count: number }> {
+  const data = options;
   const today = startOfToday();
 
   const treatmentIds = {
@@ -587,6 +591,7 @@ export async function seedAppointments(
     allTreatmentIds: data.allTreatmentIds,
     staffIds: data.staffIds,
     userIds: data.userIds,
+    clinicId: data.clinicId,
   });
 
   for (const a of appointments) {

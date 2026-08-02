@@ -293,7 +293,7 @@ describe('AppointmentCalendarPage appointment form', () => {
     renderPage();
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    await user.type(screen.getByPlaceholderText('Enter reason...'), 'Paciente cancela');
+    await user.type(screen.getByLabelText('Cancellation reason (optional)'), 'Paciente cancela');
     await user.click(screen.getByRole('button', { name: 'Cancel Appointment' }));
 
     expect(await screen.findByText('No se pudo cancelar la cita.')).toBeVisible();

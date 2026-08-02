@@ -19,6 +19,9 @@ export class UserPayload {
 
   @Field(() => [String])
   permissions: string[];
+
+  @Field(() => String, { nullable: true, description: 'Clinic the user belongs to (null for platform-level users).' })
+  clinicId?: string | null;
 }
 
 @ObjectType()
@@ -31,6 +34,9 @@ export class AuthPayload {
 
   @Field(() => UserPayload)
   user: UserPayload;
+
+  @Field({ nullable: true, description: 'True when the user must change their password on next login.' })
+  mustChangePassword?: boolean;
 }
 
 @ObjectType()

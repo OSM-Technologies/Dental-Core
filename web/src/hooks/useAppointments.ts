@@ -1,5 +1,6 @@
 import { gql } from '@apollo/client';
 import { useQuery, useMutation } from '@apollo/client/react';
+import { notifySuccess } from '@/lib/toast';
 
 export interface Appointment {
   id: string; patientId: string; staffId: string; treatmentId?: string;
@@ -99,13 +100,13 @@ export function useAppointments(filter?: AppointmentFilter) {
   return {
     appointments: data?.appointments ?? [],
     loading, error: error?.message || null,
-    create: (i: AppointmentInput) => createM({ variables: { input: i } }).then(ref),
-    update: (id: string, i: AppointmentUpdateInput) => updateM({ variables: { id, input: i } }).then(ref),
-    reschedule: (id: string, i: AppointmentRescheduleInput) => rescheduleM({ variables: { id, input: i } }).then(ref),
-    confirm: (id: string) => confirmM({ variables: { id } }).then(ref),
-    complete: (id: string) => completeM({ variables: { id } }).then(ref),
-    cancel: (id: string, reason?: string) => cancelM({ variables: { id, input: reason ? { cancellationReason: reason } : undefined } }).then(ref),
-    noShow: (id: string) => noShowM({ variables: { id } }).then(ref),
+    create: (i: AppointmentInput) => createM({ variables: { input: i } }).then(() => { notifySuccess('Cita agendada'); ref(); }),
+    update: (id: string, i: AppointmentUpdateInput) => updateM({ variables: { id, input: i } }).then(() => { notifySuccess('Cita actualizada'); ref(); }),
+    reschedule: (id: string, i: AppointmentRescheduleInput) => rescheduleM({ variables: { id, input: i } }).then(() => { notifySuccess('Cita reprogramada'); ref(); }),
+    confirm: (id: string) => confirmM({ variables: { id } }).then(() => { notifySuccess('Cita confirmada'); ref(); }),
+    complete: (id: string) => completeM({ variables: { id } }).then(() => { notifySuccess('Cita completada'); ref(); }),
+    cancel: (id: string, reason?: string) => cancelM({ variables: { id, input: reason ? { cancellationReason: reason } : undefined } }).then(() => { notifySuccess('Cita cancelada'); ref(); }),
+    noShow: (id: string) => noShowM({ variables: { id } }).then(() => { notifySuccess('Cita marcada como no asistida'); ref(); }),
   };
 }
 

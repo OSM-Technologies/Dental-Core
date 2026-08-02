@@ -9,12 +9,10 @@ import {
   BusinessHoursCard,
   StaffManagementCard,
   AppPreferencesCard,
-  DeactivateClinicCard,
 } from '@/components/clinic-settings/ClinicSettingsCards';
-import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/shared/PageHeader';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorAlert } from '@/components/shared/ErrorAlert';
-import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { hasPermission } from '@/lib/auth';
 
 export default function ClinicSettingsPage() {
@@ -28,25 +26,34 @@ export default function ClinicSettingsPage() {
     updateClinic,
     updateBusinessHours,
     updatePreferences,
-    deactivate: deactivateClinic,
   } = useClinicSettings();
+  const [editingProfile, setEditingProfile] = useState(false);
   const [editingHours, setEditingHours] = useState(false);
   const [profile, setProfile] = useState<ClinicProfileUpdateInput | null>(null);
   const [hours, setHours] = useState<BusinessHour[]>([]);
-  const [showDeactivateDialog, setShowDeactivateDialog] = useState(false);
   const [actionError, setActionError] = useState('');
 
   const clinic = settings;
   const hasData = !!clinic;
-  const editingProfile = profile !== null;
   const canUpdateProfile = hasPermission('clinic_settings.update');
   const canUpdateHours = hasPermission('clinic_settings.business_hours.update');
   const canUpdatePreferences = hasPermission('clinic_settings.preferences.update');
-  const canDeactivate = hasPermission('clinic_settings.deactivate');
 
   const initProfile = () => {
     if (!clinic) return;
-    setProfile({ name: clinic.name, address: clinic.address || '', city: clinic.city || '', state: clinic.state || '', zipCode: clinic.zipCode || '', phone: clinic.phone || '', email: clinic.email || '', website: clinic.website || '' });
+    setProfile({
+      name: clinic.name,
+      address: clinic.address || '',
+      city: clinic.city || '',
+      state: clinic.state || '',
+      zipCode: clinic.zipCode || '',
+      phone: clinic.phone || '',
+      email: clinic.email || '',
+      website: clinic.website || '',
+      timezone: clinic.timezone,
+      logoUrl: clinic.logoUrl || '',
+    });
+    setEditingProfile(true);
   };
 
   const handleProfileChange = (field: string, value: string) => {
@@ -57,12 +64,14 @@ export default function ClinicSettingsPage() {
     setActionError('');
     try {
       await updateClinic(profile);
+      setEditingProfile(false);
       setProfile(null);
     } catch {
       setActionError('No se pudo guardar el perfil de la clínica.');
     }
   };
   const handleProfileCancel = () => {
+    setEditingProfile(false);
     setProfile(null);
     setActionError('');
   };
@@ -85,6 +94,11 @@ export default function ClinicSettingsPage() {
       setActionError('No se pudo guardar el horario de la clínica.');
     }
   };
+  const handleHoursCancel = () => {
+    setEditingHours(false);
+    setHours([]);
+    setActionError('');
+  };
 
   const handlePrefToggle = async (key: string, value: boolean | string) => {
     setActionError('');
@@ -95,26 +109,29 @@ export default function ClinicSettingsPage() {
     }
   };
 
-  const handleDeactivate = () => deactivateClinic();
-
   return (
     <div className="min-h-svh bg-background p-4 md:p-6">
       <div className="max-w-6xl mx-auto">
-        <h1 className="text-2xl font-heading font-bold text-foreground mb-1">Clinic Settings</h1>
-        <p className="text-sm text-muted-foreground mb-6">Manage your practice information, staff members, and system preferences.</p>
+        <PageHeader
+          title="Clinic Settings"
+          description="Manage your practice information, staff members, and system preferences."
+        />
         {actionError && <ErrorAlert error={actionError} className="mb-4" />}
 
         {error && !hasData && <div className="flex items-center justify-center py-16 text-destructive">Error loading settings</div>}
 
         {loading && !hasData ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-64 rounded-2xl" />)}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <Skeleton className="h-64 rounded-2xl lg:col-span-2" />
+            <Skeleton className="h-64 rounded-2xl" />
+            <Skeleton className="h-64 rounded-2xl" />
+            <Skeleton className="h-64 rounded-2xl" />
           </div>
         ) : !hasData && !loading ? (
           <div className="flex items-center justify-center py-16 text-muted-foreground">No clinic configured</div>
         ) : clinic ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <div className="lg:col-span-2">
               <AdminProfileCard
                 {...clinic}
                 {...(profile || {})}
@@ -122,52 +139,30 @@ export default function ClinicSettingsPage() {
                 onChange={handleProfileChange}
                 onSave={handleProfileSave}
                 onCancel={handleProfileCancel}
+                onEdit={canUpdateProfile ? initProfile : undefined}
                 loading={saving}
               />
-              {canUpdateProfile && !editingProfile && (
-                <Button variant="link" onClick={initProfile} className="w-full">Edit Profile</Button>
-              )}
             </div>
-            <div className="space-y-4">
-              <BusinessHoursCard
-                hours={editingHours ? hours : clinic.businessHours}
-                editing={editingHours}
-                onChange={handleHoursChange}
-                onSave={handleHoursSave}
-                loading={savingHours}
-              />
-              {canUpdateHours && !editingHours && (
-                <Button variant="link" onClick={initHours} className="w-full">Modify Schedule</Button>
-              )}
-              <StaffManagementCard staff={clinic.staffMembers} />
-            </div>
-            <div className="space-y-4">
-              <AppPreferencesCard
-                smsEnabled={clinic.smsEnabled}
-                autoSyncEnabled={clinic.autoSyncEnabled}
-                theme={clinic.theme}
-                onToggle={handlePrefToggle}
-                editable={canUpdatePreferences}
-                loading={savingPreferences}
-              />
-              {canDeactivate && <DeactivateClinicCard onDeactivate={() => setShowDeactivateDialog(true)} />}
-            </div>
+            <AppPreferencesCard
+              smsEnabled={clinic.smsEnabled}
+              autoSyncEnabled={clinic.autoSyncEnabled}
+              onToggle={handlePrefToggle}
+              editable={canUpdatePreferences}
+              loading={savingPreferences}
+            />
+            <BusinessHoursCard
+              hours={editingHours ? hours : clinic.businessHours}
+              editing={editingHours}
+              onChange={handleHoursChange}
+              onSave={handleHoursSave}
+              onCancel={handleHoursCancel}
+              onEdit={canUpdateHours ? initHours : undefined}
+              loading={savingHours}
+            />
+            <StaffManagementCard staff={clinic.staffMembers} />
           </div>
         ) : null}
       </div>
-
-      {canDeactivate && (
-        <ConfirmDialog
-          open={showDeactivateDialog}
-          title="Deactivate Clinic"
-          description="Are you sure you want to deactivate the clinic? This will disable all user access."
-          confirmLabel="Deactivate Clinic"
-          errorMessage="No se pudo desactivar la clínica."
-          variant="destructive"
-          onClose={() => setShowDeactivateDialog(false)}
-          onConfirm={handleDeactivate}
-        />
-      )}
     </div>
   );
 }

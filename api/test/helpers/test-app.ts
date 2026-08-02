@@ -5,7 +5,7 @@ import { AppModule } from '../../src/app.module';
 import { PrismaExceptionFilter } from '../../src/infrastructure/database/prisma/prisma-exception.filter';
 
 const setFakeIp = (req: Request, _res: Response, next: NextFunction) => {
-  if (!req.ip) (req as Record<string, unknown>).ip = '127.0.0.1';
+  if (!req.ip) (req as unknown as Record<string, unknown>).ip = '127.0.0.1';
   next();
 };
 

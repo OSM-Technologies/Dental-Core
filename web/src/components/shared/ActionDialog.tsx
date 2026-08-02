@@ -11,6 +11,7 @@ import {
 import { FormField, FormMessage } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { DatePicker } from '@/components/shared/DatePicker';
 
 export interface ActionDialogProps {
   open: boolean;
@@ -87,16 +88,32 @@ function ActionDialogContent({
         <form onSubmit={handleSubmit} className="space-y-4">
           <FormField>
             <Label htmlFor={inputId}>{label}</Label>
-            <Input
-              id={inputId}
-              type={type}
-              placeholder={placeholder}
-              value={value}
-              onChange={(event) => setValue(event.target.value)}
-              aria-invalid={!!error}
-              disabled={pending}
-              autoFocus
-            />
+            {type === 'date' ? (
+              <DatePicker
+                id={inputId}
+                value={value ? new Date(`${value}T00:00:00`) : null}
+                onChange={(date) =>
+                  setValue(
+                    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`,
+                  )
+                }
+                placeholder="Seleccionar fecha"
+                ariaLabel={label}
+                ariaInvalid={!!error}
+                disabled={pending}
+              />
+            ) : (
+              <Input
+                id={inputId}
+                type={type}
+                placeholder={placeholder}
+                value={value}
+                onChange={(event) => setValue(event.target.value)}
+                aria-invalid={!!error}
+                disabled={pending}
+                autoFocus
+              />
+            )}
             {error && <FormMessage role="alert">{error}</FormMessage>}
           </FormField>
           <DialogFooter>

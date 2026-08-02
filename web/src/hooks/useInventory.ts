@@ -1,5 +1,6 @@
 import { gql } from '@apollo/client';
 import { useQuery, useMutation } from '@apollo/client/react';
+import { notifySuccess } from '@/lib/toast';
 import type { Page } from '@/types/gql';
 
 export interface InventoryItem {
@@ -170,24 +171,29 @@ export function useInventory(filter?: InventoryFilter) {
     error: error?.message || summary.error?.message || null,
     createCategory: async (input: InventoryCategoryInput) => {
       const result = await createCategoryMutation({ variables: { input } });
+      notifySuccess('Categoría creada');
       await cats.refetch();
       return result.data?.createInventoryCategory;
     },
     createItem: async (input: InventoryItemInput) => {
       const result = await createItemMutation({ variables: { input } });
+      notifySuccess('Artículo creado');
       await refetchInventory();
       return result.data?.createInventoryItem;
     },
     stockIn: async (input: InventoryMovementInput) => {
       await stockIn({ variables: { input } });
+      notifySuccess('Entrada de stock registrada');
       await refetchInventory();
     },
     consume: async (input: InventoryMovementInput) => {
       await consume({ variables: { input } });
+      notifySuccess('Consumo registrado');
       await refetchInventory();
     },
     adjust: async (input: InventoryMovementInput & { reason: string }) => {
       await adjust({ variables: { input } });
+      notifySuccess('Ajuste de inventario registrado');
       await refetchInventory();
     },
     refetch: refetchInventory,

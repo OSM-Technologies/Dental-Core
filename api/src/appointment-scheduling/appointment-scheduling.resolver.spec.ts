@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { AppointmentSchedulingResolver } from './appointment-scheduling.resolver';
+import { daysFromNow, isoDaysFromNow } from '../../test/helpers/dates';
 import { AppointmentSchedulingService } from './appointment-scheduling.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import {
@@ -20,8 +21,8 @@ const mockAppointment: AppointmentPayload = {
   patientId: 'p1',
   staffId: 's1',
   treatmentId: 't1',
-  startAt: new Date('2026-08-01T09:00:00Z'),
-  endAt: new Date('2026-08-01T09:30:00Z'),
+  startAt: daysFromNow(1, 9, 0),
+  endAt: daysFromNow(1, 9, 30),
   durationMinutes: 30,
   status: 'SCHEDULED',
   reason: 'Checkup',
@@ -37,8 +38,8 @@ const mockAppointment: AppointmentPayload = {
 };
 
 const mockAvailability: AvailabilitySlot[] = [
-  { startAt: '2026-08-01T08:00:00.000Z', endAt: '2026-08-01T09:00:00.000Z' },
-  { startAt: '2026-08-01T10:00:00.000Z', endAt: '2026-08-01T14:00:00.000Z' },
+  { startAt: isoDaysFromNow(1, 8, 0), endAt: isoDaysFromNow(1, 9, 0) },
+  { startAt: isoDaysFromNow(1, 10, 0), endAt: isoDaysFromNow(1, 14, 0) },
 ];
 
 const mockService = {
@@ -53,6 +54,14 @@ const mockService = {
   complete: jest.fn(),
   cancel: jest.fn(),
   markNoShow: jest.fn(),
+};
+
+const mockUser = {
+  sub: 'user-1',
+  email: 'user@test.com',
+  roles: ['DENTIST'],
+  permissions: ['appointment.read'],
+  clinicId: 'clinic-1',
 };
 
 describe('AppointmentSchedulingResolver', () => {
@@ -76,15 +85,15 @@ describe('AppointmentSchedulingResolver', () => {
     it('delegates to service with filter, skip, take', async () => {
       mockService.findAll.mockResolvedValue([mockAppointment]);
       const filter: AppointmentFilterInput = { status: 'SCHEDULED' };
-      const result = await resolver.appointments(filter, 0, 20);
-      expect(mockService.findAll).toHaveBeenCalledWith(filter, 0, 20);
+      const result = await resolver.appointments(mockUser, filter, 0, 20);
+      expect(mockService.findAll).toHaveBeenCalledWith('clinic-1', filter, 0, 20);
       expect(result).toEqual([mockAppointment]);
     });
 
     it('delegates with no filter', async () => {
       mockService.findAll.mockResolvedValue([]);
-      const result = await resolver.appointments();
-      expect(mockService.findAll).toHaveBeenCalledWith(undefined, undefined, undefined);
+      const result = await resolver.appointments(mockUser);
+      expect(mockService.findAll).toHaveBeenCalledWith('clinic-1', undefined, undefined, undefined);
       expect(result).toEqual([]);
     });
   });
@@ -92,22 +101,22 @@ describe('AppointmentSchedulingResolver', () => {
   describe('appointmentById query', () => {
     it('delegates to service', async () => {
       mockService.findOne.mockResolvedValue(mockAppointment);
-      const result = await resolver.appointmentById('a1');
-      expect(mockService.findOne).toHaveBeenCalledWith('a1');
+      const result = await resolver.appointmentById(mockUser, 'a1');
+      expect(mockService.findOne).toHaveBeenCalledWith('a1', 'clinic-1');
       expect(result).toEqual(mockAppointment);
     });
 
     it('propagates NotFoundException from service', async () => {
       mockService.findOne.mockRejectedValue(new Error('Appointment not found'));
-      await expect(resolver.appointmentById('bad')).rejects.toThrow('Appointment not found');
+      await expect(resolver.appointmentById(mockUser, 'bad')).rejects.toThrow('Appointment not found');
     });
   });
 
   describe('professionalAvailability query', () => {
     it('delegates to service with staffId and date', async () => {
       mockService.getAvailability.mockResolvedValue(mockAvailability);
-      const result = await resolver.professionalAvailability('s1', '2026-08-01');
-      expect(mockService.getAvailability).toHaveBeenCalledWith('s1', '2026-08-01');
+      const result = await resolver.professionalAvailability(mockUser, 's1', '2026-01-01');
+      expect(mockService.getAvailability).toHaveBeenCalledWith('s1', '2026-01-01', 'clinic-1');
       expect(result).toEqual(mockAvailability);
     });
   });
@@ -119,9 +128,9 @@ describe('AppointmentSchedulingResolver', () => {
       ];
       mockService.findProfessionals.mockResolvedValue(professionals);
 
-      const result = await resolver.appointmentProfessionals();
+      const result = await resolver.appointmentProfessionals(mockUser);
 
-      expect(mockService.findProfessionals).toHaveBeenCalledTimes(1);
+      expect(mockService.findProfessionals).toHaveBeenCalledWith('clinic-1');
       expect(result).toEqual(professionals);
     });
   });
@@ -132,12 +141,12 @@ describe('AppointmentSchedulingResolver', () => {
       const input: CreateAppointmentInput = {
         patientId: 'p1',
         staffId: 's1',
-        startAt: '2026-08-01T09:00:00Z',
-        endAt: '2026-08-01T09:30:00Z',
+        startAt: isoDaysFromNow(1, 9, 0),
+        endAt: isoDaysFromNow(1, 9, 30),
         durationMinutes: 30,
       };
-      const result = await resolver.createAppointment(input, { sub: 'user-1', email: 'test@test.com', roles: [], permissions: [] });
-      expect(mockService.create).toHaveBeenCalledWith(input, 'user-1');
+      const result = await resolver.createAppointment(input, mockUser);
+      expect(mockService.create).toHaveBeenCalledWith(input, 'user-1', 'clinic-1');
       expect(result).toEqual(mockAppointment);
     });
   });
@@ -146,23 +155,23 @@ describe('AppointmentSchedulingResolver', () => {
     it('delegates to service with id and input', async () => {
       mockService.update.mockResolvedValue({ ...mockAppointment, reason: 'Updated' });
       const input: UpdateAppointmentInput = { reason: 'Updated' };
-      const result = await resolver.updateAppointment('a1', input);
-      expect(mockService.update).toHaveBeenCalledWith('a1', input);
+      const result = await resolver.updateAppointment(mockUser, 'a1', input);
+      expect(mockService.update).toHaveBeenCalledWith('a1', input, 'clinic-1');
       expect(result.reason).toBe('Updated');
     });
   });
 
   describe('rescheduleAppointment mutation', () => {
     it('delegates to service with id and new times', async () => {
-      const rescheduled = { ...mockAppointment, startAt: new Date('2026-08-02T10:00:00Z') };
+      const rescheduled = { ...mockAppointment, startAt: daysFromNow(2, 10, 0) };
       mockService.reschedule.mockResolvedValue(rescheduled);
       const input: RescheduleAppointmentInput = {
-        startAt: '2026-08-02T10:00:00Z',
-        endAt: '2026-08-02T10:30:00Z',
+        startAt: isoDaysFromNow(2, 10, 0),
+        endAt: isoDaysFromNow(2, 10, 30),
         durationMinutes: 30,
       };
-      const result = await resolver.rescheduleAppointment('a1', input);
-      expect(mockService.reschedule).toHaveBeenCalledWith('a1', input);
+      const result = await resolver.rescheduleAppointment(mockUser, 'a1', input);
+      expect(mockService.reschedule).toHaveBeenCalledWith('a1', input, 'clinic-1');
       expect(result).toEqual(rescheduled);
     });
   });
@@ -170,8 +179,8 @@ describe('AppointmentSchedulingResolver', () => {
   describe('confirmAppointment mutation', () => {
     it('delegates to service', async () => {
       mockService.confirm.mockResolvedValue({ ...mockAppointment, status: 'CONFIRMED' });
-      const result = await resolver.confirmAppointment('a1');
-      expect(mockService.confirm).toHaveBeenCalledWith('a1');
+      const result = await resolver.confirmAppointment(mockUser, 'a1');
+      expect(mockService.confirm).toHaveBeenCalledWith('a1', 'clinic-1');
       expect(result.status).toBe('CONFIRMED');
     });
   });
@@ -179,8 +188,8 @@ describe('AppointmentSchedulingResolver', () => {
   describe('completeAppointment mutation', () => {
     it('delegates to service', async () => {
       mockService.complete.mockResolvedValue({ ...mockAppointment, status: 'COMPLETED' });
-      const result = await resolver.completeAppointment('a1');
-      expect(mockService.complete).toHaveBeenCalledWith('a1');
+      const result = await resolver.completeAppointment(mockUser, 'a1');
+      expect(mockService.complete).toHaveBeenCalledWith('a1', 'clinic-1');
       expect(result.status).toBe('COMPLETED');
     });
   });
@@ -189,15 +198,15 @@ describe('AppointmentSchedulingResolver', () => {
     it('delegates to service with optional reason', async () => {
       mockService.cancel.mockResolvedValue({ ...mockAppointment, status: 'CANCELLED', cancellationReason: 'Patient request' });
       const input: CancelAppointmentInput = { cancellationReason: 'Patient request' };
-      const result = await resolver.cancelAppointment('a1', input);
-      expect(mockService.cancel).toHaveBeenCalledWith('a1', input);
+      const result = await resolver.cancelAppointment(mockUser, 'a1', input);
+      expect(mockService.cancel).toHaveBeenCalledWith('a1', input, 'clinic-1');
       expect(result.status).toBe('CANCELLED');
     });
 
     it('delegates without reason', async () => {
       mockService.cancel.mockResolvedValue({ ...mockAppointment, status: 'CANCELLED' });
-      const result = await resolver.cancelAppointment('a1');
-      expect(mockService.cancel).toHaveBeenCalledWith('a1', undefined);
+      const result = await resolver.cancelAppointment(mockUser, 'a1');
+      expect(mockService.cancel).toHaveBeenCalledWith('a1', undefined, 'clinic-1');
       expect(result.status).toBe('CANCELLED');
     });
   });
@@ -205,8 +214,8 @@ describe('AppointmentSchedulingResolver', () => {
   describe('markAppointmentNoShow mutation', () => {
     it('delegates to service', async () => {
       mockService.markNoShow.mockResolvedValue({ ...mockAppointment, status: 'NO_SHOW' });
-      const result = await resolver.markAppointmentNoShow('a1');
-      expect(mockService.markNoShow).toHaveBeenCalledWith('a1');
+      const result = await resolver.markAppointmentNoShow(mockUser, 'a1');
+      expect(mockService.markNoShow).toHaveBeenCalledWith('a1', 'clinic-1');
       expect(result.status).toBe('NO_SHOW');
     });
   });

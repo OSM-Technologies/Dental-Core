@@ -119,6 +119,7 @@ function PatientCard({
           </div>
         </div>
         <div className="flex flex-wrap gap-1 sm:ml-auto sm:shrink-0 sm:justify-end">
+          <Link to={`/patients/${patient.id}`} className={buttonVariants({ variant: 'outline', className: 'text-xs h-7 px-2' })}>Perfil</Link>
           {canReadRecord && <Link to={`/patients/${patient.id}/records`} className={buttonVariants({ variant: 'secondary', className: 'text-xs h-7 px-2' })}>Expediente</Link>}
           {canReadPlans && <Link to={`/patients/${patient.id}/treatment-plans`} className={buttonVariants({ variant: 'secondary', className: 'text-xs h-7 px-2' })}>Planes</Link>}
           {canReadLab && <Link to={`/lab?patientId=${patient.id}`} className={buttonVariants({ variant: 'secondary', size: 'xs' })}>Lab</Link>}
@@ -371,7 +372,7 @@ export default function PatientDirectoryPage() {
       </div>
 
       {canCreate && <PatientDialog open={showDialog} onClose={() => setShowDialog(false)} onSave={handleSave} />}
-      {canUpdate && <PatientDialog open={!!editing} patient={editing} onClose={() => setEditing(undefined)} onSave={handleSave} />}
+      {canUpdate && <PatientDialog key={editing?.id || 'create'} open={!!editing} patient={editing} onClose={() => setEditing(undefined)} onSave={handleSave} />}
       <ConfirmDialog
         open={!!deactivateTarget}
         title="Deactivate Patient"

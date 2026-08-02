@@ -47,6 +47,14 @@ const mockService = {
   reactivate: jest.fn(),
 };
 
+const mockUser = {
+  sub: 'user-1',
+  email: 'user@test.com',
+  roles: ['RECEPTIONIST'],
+  permissions: ['patient.read'],
+  clinicId: 'clinic-1',
+};
+
 describe('PatientManagementResolver', () => {
   let resolver: PatientManagementResolver;
   let service: typeof mockService;
@@ -70,7 +78,7 @@ describe('PatientManagementResolver', () => {
   describe('patients', () => {
     it('returns paginated patients', async () => {
       service.findAll.mockResolvedValue(mockPage);
-      const result = await resolver.patients();
+      const result = await resolver.patients(mockUser);
       expect(result.items).toHaveLength(1);
       expect(result.total).toBe(1);
     });
@@ -78,8 +86,8 @@ describe('PatientManagementResolver', () => {
     it('passes filter and pagination to service', async () => {
       service.findAll.mockResolvedValue({ ...mockPage, items: [] });
       const filter: PatientFilterInput = { search: 'Elena', isActive: true };
-      await resolver.patients(filter, 10, 50);
-      expect(service.findAll).toHaveBeenCalledWith(filter, 10, 50);
+      await resolver.patients(mockUser, filter, 10, 50);
+      expect(service.findAll).toHaveBeenCalledWith('clinic-1', filter, 10, 50);
     });
 
     it('returns empty page when no results', async () => {
@@ -89,7 +97,7 @@ describe('PatientManagementResolver', () => {
         skip: 0,
         take: 20,
       });
-      const result = await resolver.patients();
+      const result = await resolver.patients(mockUser);
       expect(result.items).toHaveLength(0);
       expect(result.total).toBe(0);
     });
@@ -98,13 +106,13 @@ describe('PatientManagementResolver', () => {
   describe('patientById', () => {
     it('returns a single patient', async () => {
       service.findOne.mockResolvedValue(mockPatient);
-      const result = await resolver.patientById('p1');
+      const result = await resolver.patientById(mockUser, 'p1');
       expect(result.id).toBe('p1');
     });
 
     it('propagates not found error', async () => {
       service.findOne.mockRejectedValue(new Error('Patient not found'));
-      await expect(resolver.patientById('bad')).rejects.toThrow(
+      await expect(resolver.patientById(mockUser, 'bad')).rejects.toThrow(
         'Patient not found',
       );
     });
@@ -121,7 +129,7 @@ describe('PatientManagementResolver', () => {
         emergencyContactPhone: '+525559876543',
       };
       service.create.mockResolvedValue(mockPatient);
-      const result = await resolver.createPatient(input);
+      const result = await resolver.createPatient(mockUser, input);
       expect(result.firstName).toBe('Elena');
     });
 
@@ -138,7 +146,7 @@ describe('PatientManagementResolver', () => {
         emergencyContactName: 'Carlos',
         emergencyContactPhone: '+525559876543',
       };
-      await expect(resolver.createPatient(input)).rejects.toThrow(
+      await expect(resolver.createPatient(mockUser, input)).rejects.toThrow(
         'A patient with this email already exists',
       );
     });
@@ -151,7 +159,7 @@ describe('PatientManagementResolver', () => {
         ...mockPatient,
         firstName: 'Elena Maria',
       });
-      const result = await resolver.updatePatient('p1', input);
+      const result = await resolver.updatePatient(mockUser, 'p1', input);
       expect(result.firstName).toBe('Elena Maria');
     });
 
@@ -159,7 +167,7 @@ describe('PatientManagementResolver', () => {
       service.update.mockRejectedValue(
         new Error('Cannot update a deactivated patient'),
       );
-      await expect(resolver.updatePatient('p1', {})).rejects.toThrow(
+      await expect(resolver.updatePatient(mockUser, 'p1', {})).rejects.toThrow(
         'Cannot update a deactivated patient',
       );
     });
@@ -168,13 +176,13 @@ describe('PatientManagementResolver', () => {
   describe('deactivatePatient', () => {
     it('deactivates a patient', async () => {
       service.deactivate.mockResolvedValue({ ...mockPatient, isActive: false });
-      const result = await resolver.deactivatePatient('p1');
+      const result = await resolver.deactivatePatient(mockUser, 'p1');
       expect(result.isActive).toBe(false);
     });
 
     it('propagates not found error', async () => {
       service.deactivate.mockRejectedValue(new Error('Patient not found'));
-      await expect(resolver.deactivatePatient('bad')).rejects.toThrow(
+      await expect(resolver.deactivatePatient(mockUser, 'bad')).rejects.toThrow(
         'Patient not found',
       );
     });
@@ -183,13 +191,13 @@ describe('PatientManagementResolver', () => {
   describe('reactivatePatient', () => {
     it('reactivates a patient', async () => {
       service.reactivate.mockResolvedValue({ ...mockPatient, isActive: true });
-      const result = await resolver.reactivatePatient('p1');
+      const result = await resolver.reactivatePatient(mockUser, 'p1');
       expect(result.isActive).toBe(true);
     });
 
     it('propagates not found error', async () => {
       service.reactivate.mockRejectedValue(new Error('Patient not found'));
-      await expect(resolver.reactivatePatient('bad')).rejects.toThrow(
+      await expect(resolver.reactivatePatient(mockUser, 'bad')).rejects.toThrow(
         'Patient not found',
       );
     });

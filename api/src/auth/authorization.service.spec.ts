@@ -41,6 +41,7 @@ function user(overrides: Record<string, unknown> = {}) {
       },
     ],
     directPermissions: [],
+    staffMembers: [{ clinicId: 'clinic-1' }],
     ...overrides,
   };
 }

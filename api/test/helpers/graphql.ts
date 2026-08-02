@@ -7,10 +7,15 @@ interface GraphqlRequestOptions {
   token?: string;
 }
 
+interface GraphqlResponse<T> {
+  status: number;
+  body: { data?: T; errors?: Array<{ message: string }> };
+}
+
 export async function graphqlRequest<T = Record<string, unknown>>(
   app: INestApplication,
   { query, variables, token }: GraphqlRequestOptions,
-) {
+): Promise<GraphqlResponse<T>> {
   const req = request(app.getHttpServer())
     .post('/graphql')
     .set('Content-Type', 'application/json');
@@ -18,8 +23,9 @@ export async function graphqlRequest<T = Record<string, unknown>>(
   if (token) req.set('Authorization', `Bearer ${token}`);
 
   const response = await req.send({ query, variables });
-  return response as typeof response & {
-    body: { data?: T; errors?: Array<{ message: string }> };
+  return {
+    status: response.status,
+    body: response.body as GraphqlResponse<T>['body'],
   };
 }
 

@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { ErrorAlert } from '@/components/shared/ErrorAlert';
+import { notifySuccess } from '@/lib/toast';
 import { hasAllPermissions, hasPermission } from '@/lib/auth';
 
 interface Permission {
@@ -267,12 +268,14 @@ export default function AccessControlPage() {
     action: string,
     operation: () => Promise<unknown>,
     failureMessage: string,
+    successMessage?: string,
   ) {
     if (pendingAction) return;
     setPendingAction(action);
     setActionError('');
     try {
       await operation();
+      if (successMessage) notifySuccess(successMessage);
     } catch {
       setActionError(failureMessage);
     } finally {
@@ -298,6 +301,7 @@ export default function AccessControlPage() {
         await refetch();
       },
       'No se pudo crear el rol. Intenta nuevamente.',
+      'Rol creado',
     );
   }
 
@@ -325,6 +329,7 @@ export default function AccessControlPage() {
         await refetchAccess();
       },
       'No se pudo asignar el permiso al rol. Intenta nuevamente.',
+      'Permiso asignado al rol',
     );
   }
 
@@ -345,6 +350,7 @@ export default function AccessControlPage() {
         await refetchAccess();
       },
       'No se pudo asignar el rol. Intenta nuevamente.',
+      'Rol asignado al usuario',
     );
   }
 
@@ -378,6 +384,7 @@ export default function AccessControlPage() {
         await refetchAccess();
       },
       'No se pudo guardar el permiso directo. Intenta nuevamente.',
+      'Permiso directo guardado',
     );
   }
 
@@ -425,6 +432,7 @@ export default function AccessControlPage() {
       });
     }
     await refetchAccess();
+    notifySuccess('Acceso actualizado');
   }
 
   if (loading) return <div className="p-6 text-sm text-muted-foreground">Cargando accesos...</div>;
