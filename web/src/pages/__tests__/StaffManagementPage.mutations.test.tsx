@@ -6,7 +6,9 @@ import { clearTestSession, seedTestSession } from '@/test-utils/auth';
 
 const staffMocks = vi.hoisted(() => ({
   create: vi.fn(),
+  createUser: vi.fn(),
   update: vi.fn(),
+  updatePassword: vi.fn(),
   deactivate: vi.fn(),
 }));
 
@@ -24,10 +26,16 @@ vi.mock('@/hooks/useStaff', () => ({
         isActive: true,
       },
     ],
+    roles: [
+      { id: 'role-admin', code: 'ADMIN', name: 'Administrador', isActive: true },
+      { id: 'role-dentist', code: 'DENTIST', name: 'Odontologo', isActive: true },
+    ],
     loading: false,
     error: null,
     create: staffMocks.create,
+    createUser: staffMocks.createUser,
     update: staffMocks.update,
+    updatePassword: staffMocks.updatePassword,
     deactivate: staffMocks.deactivate,
   })),
 }));
@@ -61,16 +69,18 @@ describe('StaffManagementPage mutation safety', () => {
 
   it('keeps the add dialog open with entered values when creation fails', async () => {
     const user = userEvent.setup();
-    staffMocks.create.mockRejectedValueOnce(new Error('internal detail'));
+    staffMocks.createUser.mockRejectedValueOnce(new Error('internal detail'));
     renderPage();
 
     await user.click(screen.getByRole('button', { name: 'Add Member' }));
-    await user.type(screen.getByPlaceholderText('UUID del usuario'), 'user-2');
-    await user.type(screen.getByPlaceholderText(/SENIOR_DENTIST/), 'DENTIST');
+    await user.type(screen.getByLabelText('Nombre *'), 'Bruno');
+    await user.type(screen.getByLabelText('Apellidos *'), 'Lopez');
+    await user.type(screen.getByLabelText('Correo electrónico *'), 'bruno@example.com');
+    await user.selectOptions(screen.getByLabelText('Rol *'), 'DENTIST');
     await user.click(screen.getByRole('button', { name: 'Add' }));
 
     expect(await screen.findByText('No se pudo guardar el miembro del personal.')).toBeVisible();
-    expect(screen.getByPlaceholderText('UUID del usuario')).toHaveValue('user-2');
+    expect(screen.getByLabelText('Nombre *')).toHaveValue('Bruno');
     expect(screen.getByRole('dialog')).toBeVisible();
   });
 
@@ -79,15 +89,21 @@ describe('StaffManagementPage mutation safety', () => {
     renderPage();
 
     await user.click(screen.getByRole('button', { name: 'Add Member' }));
-    const userId = screen.getByLabelText('User ID');
-    const role = screen.getByLabelText('Role');
+    const firstName = screen.getByLabelText('Nombre *');
+    const lastName = screen.getByLabelText('Apellidos *');
+    const email = screen.getByLabelText('Correo electrónico *');
+    const role = screen.getByLabelText('Rol *');
     await user.click(screen.getByRole('button', { name: 'Add' }));
 
-    expect(userId).toHaveAttribute('aria-invalid', 'true');
-    expect(userId).toHaveAttribute('aria-describedby', 'staff-user-id-error');
+    expect(firstName).toHaveAttribute('aria-invalid', 'true');
+    expect(firstName).toHaveAttribute('aria-describedby', 'staff-first-name-error');
+    expect(lastName).toHaveAttribute('aria-invalid', 'true');
+    expect(lastName).toHaveAttribute('aria-describedby', 'staff-last-name-error');
+    expect(email).toHaveAttribute('aria-invalid', 'true');
+    expect(email).toHaveAttribute('aria-describedby', 'staff-email-error');
     expect(role).toHaveAttribute('aria-invalid', 'true');
     expect(role).toHaveAttribute('aria-describedby', 'staff-role-error');
-    expect(document.querySelector('#staff-user-id-error')).not.toBeNull();
+    expect(document.querySelector('#staff-first-name-error')).not.toBeNull();
     expect(document.querySelector('#staff-role-error')).not.toBeNull();
   });
 
@@ -113,5 +129,86 @@ describe('StaffManagementPage mutation safety', () => {
     expect(screen.queryByRole('button', { name: 'Add Member' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Deact' })).toBeNull();
+  });
+
+  it('creates a staff user with a generated password and shows credentials once', async () => {
+    const user = userEvent.setup();
+    staffMocks.createUser.mockResolvedValue({
+      data: {
+        createStaffUser: {
+          staff: {
+            id: 'staff-2',
+            userId: 'user-2',
+            userName: 'Bruno Lopez',
+            userEmail: 'bruno@example.com',
+            role: 'DENTIST',
+            specialty: null,
+            status: 'ACTIVE',
+            isActive: true,
+          },
+          temporaryPassword: 'Gx7!kP9mQw2zA1',
+        },
+      },
+    });
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: 'Add Member' }));
+    await user.type(screen.getByLabelText('Nombre *'), 'Bruno');
+    await user.type(screen.getByLabelText('Apellidos *'), 'Lopez');
+    await user.type(screen.getByLabelText('Correo electrónico *'), 'bruno@example.com');
+    await user.selectOptions(screen.getByLabelText('Rol *'), 'DENTIST');
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+
+    expect(await screen.findByText('Miembro creado')).toBeVisible();
+    expect(screen.getByText('Gx7!kP9mQw2zA1')).toBeVisible();
+    expect(staffMocks.createUser).toHaveBeenCalledWith({
+      firstName: 'Bruno',
+      lastName: 'Lopez',
+      email: 'bruno@example.com',
+      roleCode: 'DENTIST',
+      specialty: undefined,
+      password: undefined,
+    });
+  });
+
+  it('generates a password when the admin clicks the generate button', async () => {
+    const user = userEvent.setup();
+    staffMocks.createUser.mockResolvedValue({
+      data: {
+        createStaffUser: {
+          staff: {
+            id: 'staff-3',
+            userId: 'user-3',
+            userName: 'Clara Diaz',
+            userEmail: 'clara@example.com',
+            role: 'ASSISTANT',
+            specialty: null,
+            status: 'ACTIVE',
+            isActive: true,
+          },
+          temporaryPassword: 'Hj8!lQ2mXw4zB1',
+        },
+      },
+    });
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: 'Add Member' }));
+    await user.click(screen.getByRole('button', { name: 'Generar contraseña' }));
+
+    const passwordInput = screen.getByLabelText('Contraseña (opcional)') as HTMLInputElement;
+    expect(passwordInput.value).toMatch(/^.{10,}$/);
+  });
+
+  it('resets a staff member password from the card', async () => {
+    const user = userEvent.setup();
+    staffMocks.updatePassword.mockResolvedValue({ data: { updateStaffPassword: true } });
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: /password/i }));
+    await user.type(screen.getByLabelText('Nueva contraseña'), 'NewPass123!');
+    await user.click(screen.getByRole('button', { name: 'Cambiar contraseña' }));
+
+    expect(await screen.findByText('Ana Martinez')).toBeVisible();
+    expect(staffMocks.updatePassword).toHaveBeenCalledWith('user-1', 'NewPass123!');
   });
 });

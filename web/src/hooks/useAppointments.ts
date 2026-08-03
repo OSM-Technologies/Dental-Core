@@ -1,5 +1,8 @@
 import { gql } from '@apollo/client';
 import { useQuery, useMutation } from '@apollo/client/react';
+import { notifySuccess } from '@/lib/toast';
+import { notifyMutationError } from '@/lib/mutationErrors';
+import { apolloClient } from '@/lib/apollo';
 
 export interface Appointment {
   id: string; patientId: string; staffId: string; treatmentId?: string;
@@ -88,25 +91,48 @@ const COMPLETE_MUTATION = gql`mutation CompleteAppointment($id: String!) { compl
 const CANCEL_MUTATION = gql`mutation CancelAppointment($id: String!, $input: CancelAppointmentInput) { cancelAppointment(id: $id, input: $input) { id status } }`;
 const NO_SHOW_MUTATION = gql`mutation MarkAppointmentNoShow($id: String!) { markAppointmentNoShow(id: $id) { id status } }`;
 
+interface AppointmentMutationShape {
+  updateAppointment?: AppointmentMutationResult | null;
+  confirmAppointment?: AppointmentMutationResult | null;
+  completeAppointment?: AppointmentMutationResult | null;
+  cancelAppointment?: AppointmentMutationResult | null;
+  markAppointmentNoShow?: AppointmentMutationResult | null;
+}
+
 export function useAppointments(filter?: AppointmentFilter) {
   const { data, loading, error, refetch } = useQuery<AppointmentsQueryData>(APPOINTMENTS_QUERY, { variables: { filter } });
-  const [createM] = useMutation<AppointmentMutationResult>(CREATE_MUTATION); const [updateM] = useMutation<AppointmentMutationResult>(UPDATE_MUTATION);
-  const [rescheduleM] = useMutation<AppointmentMutationResult>(RESCHEDULE_MUTATION); const [confirmM] = useMutation<AppointmentMutationResult>(CONFIRM_MUTATION);
-  const [completeM] = useMutation<AppointmentMutationResult>(COMPLETE_MUTATION); const [cancelM] = useMutation<AppointmentMutationResult>(CANCEL_MUTATION);
-  const [noShowM] = useMutation<AppointmentMutationResult>(NO_SHOW_MUTATION);
+  const [createM] = useMutation<AppointmentMutationResult>(CREATE_MUTATION); const [updateM] = useMutation<AppointmentMutationShape>(UPDATE_MUTATION);
+  const [rescheduleM] = useMutation<AppointmentMutationResult>(RESCHEDULE_MUTATION); const [confirmM] = useMutation<AppointmentMutationShape>(CONFIRM_MUTATION);
+  const [completeM] = useMutation<AppointmentMutationShape>(COMPLETE_MUTATION); const [cancelM] = useMutation<AppointmentMutationShape>(CANCEL_MUTATION);
+  const [noShowM] = useMutation<AppointmentMutationShape>(NO_SHOW_MUTATION);
 
   const ref = () => refetch();
   return {
     appointments: data?.appointments ?? [],
     loading, error: error?.message || null,
-    create: (i: AppointmentInput) => createM({ variables: { input: i } }).then(ref),
-    update: (id: string, i: AppointmentUpdateInput) => updateM({ variables: { id, input: i } }).then(ref),
-    reschedule: (id: string, i: AppointmentRescheduleInput) => rescheduleM({ variables: { id, input: i } }).then(ref),
-    confirm: (id: string) => confirmM({ variables: { id } }).then(ref),
-    complete: (id: string) => completeM({ variables: { id } }).then(ref),
-    cancel: (id: string, reason?: string) => cancelM({ variables: { id, input: reason ? { cancellationReason: reason } : undefined } }).then(ref),
-    noShow: (id: string) => noShowM({ variables: { id } }).then(ref),
+    create: (i: AppointmentInput) => createM({ variables: { input: i } }).then(() => { notifySuccess('Cita agendada'); ref(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo agendar la cita.'); }),
+    update: (id: string, i: AppointmentUpdateInput) => updateM({ variables: { id, input: i } }).then(() => { notifySuccess('Cita actualizada'); ref(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo actualizar la cita.'); }),
+    reschedule: (id: string, i: AppointmentRescheduleInput) => rescheduleM({ variables: { id, input: i } }).then(() => { notifySuccess('Cita reprogramada'); ref(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo reprogramar la cita.'); }),
+    confirm: (id: string) => confirmM({ variables: { id } }).then(({ data }) => { notifySuccess('Cita confirmada'); writeAppointmentStatus(data?.confirmAppointment); }).catch((e) => { throw notifyMutationError(e, 'No se pudo confirmar la cita.'); }),
+    complete: (id: string) => completeM({ variables: { id } }).then(({ data }) => { notifySuccess('Cita completada'); writeAppointmentStatus(data?.completeAppointment); }).catch((e) => { throw notifyMutationError(e, 'No se pudo completar la cita.'); }),
+    cancel: (id: string, reason?: string) => cancelM({ variables: { id, input: reason ? { cancellationReason: reason } : undefined } }).then(({ data }) => { notifySuccess('Cita cancelada'); writeAppointmentStatus(data?.cancelAppointment); }).catch((e) => { throw notifyMutationError(e, 'No se pudo cancelar la cita.'); }),
+    noShow: (id: string) => noShowM({ variables: { id } }).then(({ data }) => { notifySuccess('Cita marcada como no asistida'); writeAppointmentStatus(data?.markAppointmentNoShow); }).catch((e) => { throw notifyMutationError(e, 'No se pudo marcar la cita como no asistida.'); }),
   };
+
+  function writeAppointmentStatus(
+    appointment: AppointmentMutationResult | undefined | null,
+  ) {
+    if (!appointment?.id) {
+      ref();
+      return;
+    }
+    apolloClient.cache.modify({
+      id: `Appointment:${appointment.id}`,
+      fields: {
+        status: () => appointment.status ?? 'CANCELLED',
+      },
+    });
+  }
 }
 
 export function useAppointmentProfessionals() {

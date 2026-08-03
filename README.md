@@ -14,10 +14,7 @@ Asegúrate de tener instalados los siguientes componentes:
 - **Node.js** (v26 o superior) _(opcional, solo para desarrollo local fuera de Docker)_
 
 ### ⚙️ Configuración Inicial
-Copia el archivo de variables de entorno de ejemplo en la raíz del proyecto y ajusta los valores necesarios:
-```bash
-cp .env.example .env
-```
+Crea el archivo `.env` en la raíz del proyecto con las variables de entorno requeridas por Docker Compose (`POSTGRES_USERNAME`, `POSTGRES_PASSWORD`, `POSTGRES_DATABASE`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`). Las variables obligatorias se validan al levantar los contenedores.
 
 ---
 
@@ -92,6 +89,24 @@ Si necesitas ejecutar comandos de Prisma de forma manual, puedes hacerlo entrand
   ```bash
   docker compose exec api npx prisma studio
   ```
+
+### 🗄️ Backups y Estrategia de Rollback
+
+La base de datos se respalda automáticamente cada noche a las 02:00 (servicio `backup` de `docker-compose.prod.yml`) en formato `pg_dump` custom (`postgres_backups`), con retención de 14 días.
+
+- **Backup manual (host):**
+  ```bash
+  DB_CONTAINER=dental-core-postgres_database-1 scripts/backup.sh
+  ```
+- **Restaurar un backup** (con confirmación explícita, reemplaza la base actual):
+  ```bash
+  scripts/restore.sh /opt/dental-core/backups/dental-core_<timestamp>.dump
+  ```
+- **Rollback de una migración fallida:** restaurar el último backup bueno con `restore.sh` y, si la migración quedó marcada como aplicada en `_prisma_migrations`, usar:
+  ```bash
+  docker compose exec api npx prisma migrate resolve --rolled-back <nombre_migracion>
+  ```
+  Luego corregir el código y re-desplegar (`docker compose up -d --build`).
 
 ---
 

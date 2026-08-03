@@ -22,6 +22,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/shared/DatePicker';
 import { NativeSelect } from '@/components/ui/select';
 import {
   Sheet,
@@ -147,17 +148,21 @@ function FilterControls({
         onChange={(event) => onChange('userId', event.target.value)}
       />
       <div className="grid grid-cols-2 gap-2">
-        <Input
-          aria-label="Desde"
-          type="date"
-          value={fromDate}
-          onChange={(event) => onChange('fromDate', event.target.value)}
+        <DatePicker
+          ariaLabel="Desde"
+          value={fromDate ? new Date(`${fromDate}T00:00:00`) : null}
+          onChange={(date) =>
+            onChange('fromDate', `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`)
+          }
+          placeholder="Seleccionar fecha"
         />
-        <Input
-          aria-label="Hasta"
-          type="date"
-          value={toDate}
-          onChange={(event) => onChange('toDate', event.target.value)}
+        <DatePicker
+          ariaLabel="Hasta"
+          value={toDate ? new Date(`${toDate}T00:00:00`) : null}
+          onChange={(date) =>
+            onChange('toDate', `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`)
+          }
+          placeholder="Seleccionar fecha"
         />
       </div>
         <Button type="button" variant="outline" onClick={onClear}>

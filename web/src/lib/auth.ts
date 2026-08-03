@@ -1,4 +1,5 @@
 import { Fragment, createElement, type ReactNode } from 'react';
+import { getApiUrl } from './env';
 
 export interface StoredUser {
   id: string;
@@ -15,9 +16,11 @@ export interface SessionData {
   user: StoredUser;
 }
 
+export type SessionEvent = 'logged-in' | 'logged-out';
+
 const REFRESH_MUTATION = `
-  mutation Refresh($input: RefreshInput!) {
-    refresh(input: $input) {
+  mutation Refresh {
+    refresh(input: {}) {
       accessToken
       refreshToken
       user {
@@ -32,60 +35,62 @@ const REFRESH_MUTATION = `
   }
 `;
 
-function readToken(key: 'accessToken' | 'refreshToken'): string | null {
-  const token = localStorage.getItem(key);
-  return token || null;
+let memoryAccessToken: string | null = null;
+let memoryRefreshToken: string | null = null;
+let memoryUser: StoredUser | null = null;
+
+const SESSION_CHANNEL_NAME = 'dentalcore-auth';
+
+function bootstrapFromWindow(): void {
+  if (memoryAccessToken || memoryUser) return;
+  const initial = (window as unknown as { __INITIAL_SESSION__?: SessionData })
+    .__INITIAL_SESSION__;
+  if (initial?.accessToken && initial.user) {
+    memoryAccessToken = initial.accessToken;
+    memoryRefreshToken = initial.refreshToken ?? null;
+    memoryUser = initial.user;
+  }
 }
 
 export function setSession(session: SessionData): void {
-  // TODO: Consider migrating from localStorage to httpOnly cookies for token
-  // storage. This requires backend Set-Cookie support and CSRF protection.
-  localStorage.setItem('accessToken', session.accessToken);
-  localStorage.setItem('refreshToken', session.refreshToken);
-  localStorage.setItem('user', JSON.stringify(session.user));
+  bootstrapFromWindow();
+  memoryAccessToken = session.accessToken;
+  memoryRefreshToken = session.refreshToken;
+  memoryUser = session.user;
+  broadcastSessionEvent('logged-in');
 }
 
 export function clearSession(): void {
-  localStorage.removeItem('accessToken');
-  localStorage.removeItem('refreshToken');
-  localStorage.removeItem('user');
+  const hadSession = !!memoryAccessToken || !!memoryUser;
+  memoryAccessToken = null;
+  memoryRefreshToken = null;
+  memoryUser = null;
+  if (hadSession) broadcastSessionEvent('logged-out');
 }
 
 export function getAccessToken(): string | null {
-  return readToken('accessToken');
+  bootstrapFromWindow();
+  return memoryAccessToken;
 }
 
 export function getRefreshToken(): string | null {
-  return readToken('refreshToken');
+  bootstrapFromWindow();
+  return memoryRefreshToken;
 }
 
 export function getStoredUser(): StoredUser | null {
-  const raw = localStorage.getItem('user');
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as StoredUser;
-  } catch {
-    localStorage.removeItem('user');
-    return null;
-  }
+  bootstrapFromWindow();
+  return memoryUser;
 }
 
 export async function refreshSession(): Promise<SessionData> {
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) {
-    clearSession();
-    throw new Error('No refresh token available');
-  }
-
   try {
-    const API_URL =
-      import.meta.env.VITE_API_URL || 'http://localhost:3000/graphql';
-    const response = await fetch(API_URL, {
+    const response = await fetch(getApiUrl(), {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         query: REFRESH_MUTATION,
-        variables: { input: { refreshToken } },
       }),
     });
     const json = await response.json();
@@ -168,4 +173,26 @@ export function Can({
   return checkPermissions({ permission, anyPermissions, allPermissions })
     ? createElement(Fragment, null, children)
     : fallback;
+}
+
+function broadcastSessionEvent(event: SessionEvent): void {
+  if (typeof BroadcastChannel === 'undefined') return;
+  try {
+    new BroadcastChannel(SESSION_CHANNEL_NAME).postMessage(event);
+  } catch {
+    // Channel closed or unavailable — sync is best-effort.
+  }
+}
+
+export function onSessionEvent(callback: (event: SessionEvent) => void): () => void {
+  if (typeof BroadcastChannel === 'undefined') return () => undefined;
+
+  const channel = new BroadcastChannel(SESSION_CHANNEL_NAME);
+  channel.onmessage = (message: MessageEvent) => {
+    if (message.data === 'logged-in' || message.data === 'logged-out') {
+      callback(message.data as SessionEvent);
+    }
+  };
+
+  return () => channel.close();
 }

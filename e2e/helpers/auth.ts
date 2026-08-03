@@ -56,8 +56,8 @@ function createTestAccessToken(payload: Record<string, unknown>): string {
 export async function loginByRole(page: Page, role: E2ERole): Promise<void> {
   const credentials = E2E_CREDENTIALS[role];
   await page.goto('/login');
-  await page.getByPlaceholder('Ingresa tu correo').fill(credentials.email);
-  await page.getByPlaceholder('••••••••').fill(credentials.password);
+  await page.getByLabel('Correo electrónico').fill(credentials.email);
+  await page.getByLabel('Contraseña', { exact: true }).fill(credentials.password);
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
   await page.waitForURL('**/dashboard', { timeout: 15000 });
 }
@@ -98,9 +98,11 @@ export async function seedRoleSession(
 
   await page.addInitScript(
     ({ token, storedUser }) => {
-      window.localStorage.setItem('accessToken', token);
-      window.localStorage.setItem('refreshToken', 'e2e-unused-refresh-token');
-      window.localStorage.setItem('user', JSON.stringify(storedUser));
+      window.__INITIAL_SESSION__ = {
+        accessToken: token,
+        refreshToken: 'e2e-unused-refresh-token',
+        user: storedUser,
+      };
     },
     { token: accessToken, storedUser: user },
   );
@@ -111,18 +113,17 @@ export async function seedLocalSession(
   permissions: string[],
 ): Promise<void> {
   await page.addInitScript((storedPermissions) => {
-    window.localStorage.setItem('accessToken', 'e2e-access-token');
-    window.localStorage.setItem('refreshToken', 'e2e-refresh-token');
-    window.localStorage.setItem(
-      'user',
-      JSON.stringify({
+    window.__INITIAL_SESSION__ = {
+      accessToken: 'e2e-access-token',
+      refreshToken: 'e2e-refresh-token',
+      user: {
         id: '00000000-0000-4000-8000-000000000019',
         email: 'noaccess@dentalcore.test',
         firstName: 'Nora',
         lastName: 'SinPermisos',
         roles: [],
         permissions: storedPermissions,
-      }),
-    );
+      },
+    };
   }, permissions);
 }

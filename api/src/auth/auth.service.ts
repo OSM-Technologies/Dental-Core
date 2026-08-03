@@ -97,6 +97,7 @@ export class AuthService {
         access.roles,
         access.permissions,
         tx,
+        access.clinicId,
       );
 
       await tx.user.update({
@@ -111,17 +112,18 @@ export class AuthService {
         data: { userId: user.id, action: 'LOGIN_SUCCESS' },
       });
 
-      return tokens;
+      return { tokens, mustChangePassword: user.credential?.mustChangePassword === true };
     });
 
-    return this.buildPayload(result, access);
+    return this.buildPayload(result.tokens, access, result.mustChangePassword);
   }
 
   async refresh(input: RefreshInput): Promise<AuthPayload> {
+    const refreshToken = input.refreshToken ?? '';
     const result = await this.prisma.$transaction<RefreshResult>(async (tx) => {
       let payload: RefreshTokenPayload;
       try {
-        payload = await this.jwtService.verifyAsync(input.refreshToken, {
+        payload = await this.jwtService.verifyAsync(refreshToken, {
           secret: this.jwtRefreshSecret,
         });
       } catch {
@@ -160,7 +162,7 @@ export class AuthService {
       }
 
       const valid = await bcrypt.compare(
-        input.refreshToken,
+        refreshToken,
         session.refreshTokenHash,
       );
       if (!valid) {
@@ -191,6 +193,7 @@ export class AuthService {
         access.roles,
         access.permissions,
         tx,
+        access.clinicId,
       );
 
       return { authPayload: this.buildPayload(tokens, access) };
@@ -218,7 +221,63 @@ export class AuthService {
       lastName: access.lastName,
       roles: access.roles,
       permissions: access.permissions,
+      clinicId: access.clinicId,
     };
+  }
+
+  async changeMyPassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<boolean> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { credential: true },
+    });
+    if (!user)
+      throw new UnauthorizedException('Invalid credentials');
+
+    if (!user.credential) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
+    const currentValid = await bcrypt.compare(
+      currentPassword,
+      user.credential.passwordHash,
+    );
+    if (!currentValid) {
+      throw new UnauthorizedException('Invalid current password');
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.credential.upsert({
+        where: { userId },
+        update: {
+          passwordHash,
+          passwordChangedAt: new Date(),
+          mustChangePassword: false,
+        },
+        create: {
+          userId,
+          passwordHash,
+          passwordChangedAt: new Date(),
+          mustChangePassword: false,
+        },
+      });
+
+      await tx.session.updateMany({
+        where: { userId, status: 'ACTIVE' },
+        data: { status: 'REVOKED', revokedAt: new Date() },
+      });
+
+      await tx.auditLog.create({
+        data: { userId, action: 'PASSWORD_CHANGED' },
+      });
+    });
+
+    return true;
   }
 
   private async generateTokens(
@@ -227,6 +286,7 @@ export class AuthService {
     roles: string[],
     permissions: string[],
     client: SessionTokenClient = this.prisma,
+    clinicId?: string | null,
   ) {
     const ttlMs = this.parseDuration(this.jwtRefreshExpires);
     const session = await client.session.create({
@@ -239,7 +299,7 @@ export class AuthService {
       select: { id: true },
     });
 
-    const payload = { sub: userId, email, roles, permissions };
+    const payload = { sub: userId, email, roles, permissions, clinicId };
 
     const accessToken = await this.jwtService.signAsync(payload, {
       secret: this.jwtAccessSecret,
@@ -268,6 +328,7 @@ export class AuthService {
   private buildPayload(
     tokens: { accessToken: string; refreshToken: string },
     access: EffectiveAccess,
+    mustChangePassword = false,
   ): AuthPayload {
     return {
       accessToken: tokens.accessToken,
@@ -279,7 +340,9 @@ export class AuthService {
         lastName: access.lastName,
         roles: access.roles,
         permissions: access.permissions,
+        clinicId: access.clinicId,
       },
+      mustChangePassword,
     };
   }
 

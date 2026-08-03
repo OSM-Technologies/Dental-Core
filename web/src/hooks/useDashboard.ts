@@ -9,7 +9,7 @@ const DASHBOARD_QUERY = gql`
       estimatedRevenue confirmedRevenue
       dentistOccupancy { staffId staffName occupancyPercent occupiedMinutes availableMinutes }
       mostUsedTreatments { treatmentName count revenue }
-      upcomingAppointments { id patientName staffName treatmentName startAt endAt status }
+      upcomingAppointments { id patientId patientName staffName treatmentName startAt endAt status }
     }
   }
 `;
@@ -20,7 +20,7 @@ export interface DashboardData {
   cancelledAppointments: number; estimatedRevenue: number; confirmedRevenue: number;
   dentistOccupancy: { staffId: string; staffName: string; occupancyPercent: number; occupiedMinutes: number; availableMinutes: number }[];
   mostUsedTreatments: { treatmentName: string; count: number; revenue: number }[];
-  upcomingAppointments: { id: string; patientName: string; staffName: string; treatmentName?: string; startAt: string; endAt: string; status: string }[];
+  upcomingAppointments: { id: string; patientId: string; patientName: string; staffName: string; treatmentName?: string; startAt: string; endAt: string; status: string }[];
 }
 
 interface DashboardQueryData {
@@ -30,6 +30,7 @@ interface DashboardQueryData {
 export function useDashboard(startDate: string, endDate: string) {
   const { data, loading, error, refetch } = useQuery<DashboardQueryData>(DASHBOARD_QUERY, {
     variables: { input: { startDate, endDate } },
+    fetchPolicy: 'cache-and-network',
   });
   return {
     dashboard: data?.dashboardSummary ?? undefined,

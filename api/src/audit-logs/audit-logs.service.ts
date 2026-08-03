@@ -44,12 +44,13 @@ export class AuditLogsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async listAuditLogs(
+    clinicId: string,
     filter?: AuditLogFilterInput,
     skip = 0,
     take = DEFAULT_TAKE,
   ): Promise<AuditLogPagePayload> {
     const pagination = this.normalizePagination(skip, take);
-    const where = this.buildWhere(filter);
+    const where = this.buildWhere(filter, clinicId);
     const [items, total] = await Promise.all([
       this.prisma.auditLog.findMany({
         where,
@@ -69,18 +70,21 @@ export class AuditLogsService {
     };
   }
 
-  async findAuditLogById(id: string): Promise<AuditLogPayload> {
+  async findAuditLogById(id: string, clinicId: string): Promise<AuditLogPayload> {
     this.assertUuid(id, 'id');
-    const auditLog = await this.prisma.auditLog.findUnique({
-      where: { id },
+    const auditLog = await this.prisma.auditLog.findFirst({
+      where: { id, clinicId },
       include: { user: { select: USER_SELECT } },
     });
     if (!auditLog) throw new NotFoundException('Audit log not found');
     return this.mapAuditLog(auditLog);
   }
 
-  private buildWhere(filter?: AuditLogFilterInput): Prisma.AuditLogWhereInput {
-    const where: Prisma.AuditLogWhereInput = {};
+  private buildWhere(
+    filter: AuditLogFilterInput | undefined,
+    clinicId: string,
+  ): Prisma.AuditLogWhereInput {
+    const where: Prisma.AuditLogWhereInput = { clinicId };
     if (!filter) return where;
 
     const userId = this.normalizeString(filter.userId, 'userId', 36);

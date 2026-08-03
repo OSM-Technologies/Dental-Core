@@ -1,5 +1,7 @@
 import { gql } from '@apollo/client';
 import { useQuery, useMutation } from '@apollo/client/react';
+import { notifySuccess } from '@/lib/toast';
+import { notifyMutationError } from '@/lib/mutationErrors';
 import type { ToothData } from '../useClinicalRecord';
 
 interface OdontogramPayload {
@@ -36,7 +38,7 @@ export function useOdontogram(clinicalRecordId?: string) {
     loading: query.loading,
     error: query.error?.message ?? null,
     updateTooth: (rid: string, input: { toothNumber: number; condition: string; notes?: string }) =>
-      updateTooth({ variables: { clinicalRecordId: rid, input } }).then(() => query.refetch()),
+      updateTooth({ variables: { clinicalRecordId: rid, input } }).then(() => { notifySuccess('Odontograma actualizado'); query.refetch(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo actualizar el odontograma.'); }),
     refetch: () => query.refetch(),
   };
 }

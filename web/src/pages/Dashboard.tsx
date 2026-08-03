@@ -1,19 +1,21 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDashboard } from '@/hooks/useDashboard';
+import { useClinicSettings } from '@/hooks/useClinicSettings';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/shared/DatePicker';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Users, UserPlus, CalendarCheck2, CheckCircle2, XCircle, ArrowUpRight, ArrowDownRight, Stethoscope, Clock, type LucideIcon } from 'lucide-react';
 import { Can, hasPermission } from '@/lib/auth';
-import { toLocalDateInputValue } from '@/lib/date';
+import { startOfDayInTz, startOfDateInTz, endOfDayInTz, wallDayInTz, toLocalDateInputValue } from '@/lib/date';
+import { formatCurrencyMXN } from '@/lib/formatters';
+import { DEFAULT_TIMEZONE } from '@/components/clinic-settings/timezones';
 
 function fmtStatus(s: string) { return s.charAt(0) + s.slice(1).toLowerCase(); }
 function fmtTime(iso: string) { return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
-function fmtCurrency(n: number) { return `$${n.toLocaleString('es-MX', { minimumFractionDigits: 2 })}`; }
 
 function dateRange(days: number): [string, string] {
   const end = new Date(); const start = new Date();
@@ -21,16 +23,15 @@ function dateRange(days: number): [string, string] {
   return [start.toISOString(), end.toISOString()];
 }
 
-function todayRange(): [string, string] {
-  const s = new Date(); s.setHours(0, 0, 0, 0);
-  const e = new Date(); e.setHours(23, 59, 59, 999);
-  return [s.toISOString(), e.toISOString()];
+function todayRange(timezone: string): [string, string] {
+  const now = new Date();
+  return [startOfDayInTz(now, timezone).toISOString(), endOfDayInTz(now, timezone).toISOString()];
 }
 
-function monthRange(): [string, string] {
-  const s = new Date(); s.setDate(1); s.setHours(0, 0, 0, 0);
-  const e = new Date(); e.setHours(23, 59, 59, 999);
-  return [s.toISOString(), e.toISOString()];
+function monthRange(timezone: string): [string, string] {
+  const now = new Date();
+  const start = startOfDateInTz(`${wallDayInTz(now, timezone).slice(0, 7)}-01`, timezone);
+  return [start.toISOString(), endOfDayInTz(now, timezone).toISOString()];
 }
 
 const PERIODS = ['today', '7d', '30d', 'month', 'custom'] as const;
@@ -62,7 +63,7 @@ interface KpiDefinition {
 const KPIS: KpiDefinition[] = [
   { key: 'totalPatients', label: 'Total Patients', icon: Users },
   { key: 'newPatients', label: 'New Patients', icon: UserPlus },
-  { key: 'todayAppointments', label: "Today's Appts", icon: CalendarCheck2 },
+  { key: 'todayAppointments', label: 'Appointments Today', icon: CalendarCheck2 },
   { key: 'completedAppointments', label: 'Completed', icon: CheckCircle2 },
   { key: 'cancelledAppointments', label: 'Cancelled', icon: XCircle },
   { key: 'estimatedRevenue', label: 'Est. Revenue', icon: ArrowUpRight, permission: 'dashboard.revenue.read' },
@@ -71,37 +72,63 @@ const KPIS: KpiDefinition[] = [
 
 export default function DashboardPage() {
   const navigate = useNavigate();
+  const { settings } = useClinicSettings();
+  const timezone = settings?.timezone || DEFAULT_TIMEZONE;
   const [rangeLabel, setRangeLabel] = useState<string>('today');
-  const [startDate, setStartDate] = useState(() => todayRange()[0]);
-  const [endDate, setEndDate] = useState(() => todayRange()[1]);
+  const [customStart, setCustomStart] = useState<string | null>(null);
+  const [customEnd, setCustomEnd] = useState<string | null>(null);
   const [rangeError, setRangeError] = useState('');
 
-  const { dashboard, loading, error, refetch } = useDashboard(startDate, endDate);
+  const { startDate, endDate } = useMemo<{ startDate: string; endDate: string }>(() => {
+    switch (rangeLabel) {
+      case '7d': {
+        const [s, e] = dateRange(7);
+        return { startDate: s, endDate: e };
+      }
+      case '30d': {
+        const [s, e] = dateRange(30);
+        return { startDate: s, endDate: e };
+      }
+      case 'month': {
+        const [s, e] = monthRange(timezone);
+        return { startDate: s, endDate: e };
+      }
+      case 'custom': {
+        const [s, e] = todayRange(timezone);
+        return {
+          startDate: customStart ?? s,
+          endDate: customEnd ?? e,
+        };
+      }
+      default: {
+        const [s, e] = todayRange(timezone);
+        return { startDate: s, endDate: e };
+      }
+    }
+  }, [rangeLabel, timezone, customStart, customEnd]);
+
+  const { dashboard, loading, error } = useDashboard(startDate, endDate);
   const canViewRevenue = hasPermission('dashboard.revenue.read');
 
   const applyRange = (label: string) => {
-    let [s, e]: [string, string] = ['', ''];
-    switch (label) {
-      case 'today': [s, e] = todayRange(); break;
-      case '7d': [s, e] = dateRange(7); break;
-      case '30d': [s, e] = dateRange(30); break;
-      case 'month': [s, e] = monthRange(); break;
-      case 'custom':
-        setRangeLabel('custom');
-        setRangeError('');
-        return;
+    if (label === 'custom') {
+      setRangeLabel('custom');
+      setRangeError('');
+      return;
     }
-    setRangeLabel(label); setStartDate(s); setEndDate(e); setRangeError('');
-    setTimeout(() => refetch({ input: { startDate: s, endDate: e } }), 0);
+    setRangeLabel(label);
+    setRangeError('');
   };
 
   const applyCustomRange = () => {
-    if (startDate > endDate) {
+    const [fallbackStart, fallbackEnd] = todayRange(timezone);
+    const start = customStart ?? fallbackStart;
+    const end = customEnd ?? fallbackEnd;
+    if (start > end) {
       setRangeError('Start date must be before or equal to end date.');
       return;
     }
     setRangeError('');
-    refetch({ input: { startDate, endDate } });
   };
 
   if (loading) {
@@ -127,8 +154,8 @@ export default function DashboardPage() {
     todayAppointments: dashboard.todayAppointments,
     completedAppointments: dashboard.completedAppointments,
     cancelledAppointments: dashboard.cancelledAppointments,
-    estimatedRevenue: fmtCurrency(dashboard.estimatedRevenue),
-    confirmedRevenue: fmtCurrency(dashboard.confirmedRevenue),
+    estimatedRevenue: formatCurrencyMXN(dashboard.estimatedRevenue),
+    confirmedRevenue: formatCurrencyMXN(dashboard.confirmedRevenue),
   };
 
   return (
@@ -163,8 +190,8 @@ export default function DashboardPage() {
           </div>
           {rangeLabel === 'custom' && (
             <div className="mt-3 flex flex-col items-stretch gap-2 sm:flex-row sm:items-end">
-              <Input aria-label="Start date" type="date" className="w-full sm:w-40" value={toLocalDateInputValue(new Date(startDate))} onChange={e => { setStartDate(new Date(`${e.target.value}T00:00:00`).toISOString()); setRangeLabel('custom'); setRangeError(''); }} aria-invalid={!!rangeError} aria-describedby={rangeError ? 'dashboard-date-range-error' : undefined} />
-              <Input aria-label="End date" type="date" className="w-full sm:w-40" value={toLocalDateInputValue(new Date(endDate))} onChange={e => { setEndDate(new Date(`${e.target.value}T23:59:59.999`).toISOString()); setRangeLabel('custom'); setRangeError(''); }} aria-invalid={!!rangeError} aria-describedby={rangeError ? 'dashboard-date-range-error' : undefined} />
+              <DatePicker ariaLabel="Start date" className="w-full sm:w-40" value={customStart ? new Date(customStart) : null} onChange={(date) => { setCustomStart(new Date(`${toLocalDateInputValue(date)}T00:00:00`).toISOString()); setRangeLabel('custom'); setRangeError(''); }} ariaInvalid={!!rangeError} ariaDescribedby={rangeError ? 'dashboard-date-range-error' : undefined} />
+              <DatePicker ariaLabel="End date" className="w-full sm:w-40" value={customEnd ? new Date(customEnd) : null} onChange={(date) => { setCustomEnd(new Date(`${toLocalDateInputValue(date)}T23:59:59.999`).toISOString()); setRangeLabel('custom'); setRangeError(''); }} ariaInvalid={!!rangeError} ariaDescribedby={rangeError ? 'dashboard-date-range-error' : undefined} />
               <Button variant="secondary" size="sm" onClick={applyCustomRange}>Apply</Button>
               {rangeError && <p id="dashboard-date-range-error" role="alert" className="text-sm text-destructive sm:col-span-full">{rangeError}</p>}
             </div>
@@ -193,7 +220,13 @@ export default function DashboardPage() {
                   <div className="text-sm font-bold">{fmtTime(a.startAt)}</div>
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="font-semibold text-sm">{a.patientName}</div>
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/patients/${a.patientId}`)}
+                    className="text-sm font-semibold text-foreground text-left hover:underline"
+                  >
+                    {a.patientName}
+                  </button>
                   <div className="text-xs text-muted-foreground">{a.staffName}{a.treatmentName ? ` \u00b7 ${a.treatmentName}` : ''}</div>
                 </div>
                 <Badge variant={STATUS_VARIANTS[a.status] || 'outline'}>{fmtStatus(a.status)}</Badge>
@@ -232,7 +265,7 @@ export default function DashboardPage() {
                     <div className="text-sm font-medium">{t.treatmentName}</div>
                     <div className="text-xs text-muted-foreground">{t.count} appts</div>
                   </div>
-                  {canViewRevenue && <span className="text-sm font-semibold text-secondary">{fmtCurrency(t.revenue)}</span>}
+                  {canViewRevenue && <span className="text-sm font-semibold text-secondary">{formatCurrencyMXN(t.revenue)}</span>}
                 </div>
               ))}
               {dashboard.mostUsedTreatments.length === 0 && <p className="text-sm text-muted-foreground">No treatment data in this period</p>}

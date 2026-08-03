@@ -36,6 +36,7 @@ describe('LaboratoryOrdersResolver', () => {
 
   const user = {
     sub: 'u1',
+    clinicId: 'clinic-1',
     email: 'admin@test.com',
     roles: ['ADMIN'],
     permissions: ['laboratory_order.create', 'laboratory_order.cost.read'],
@@ -75,6 +76,7 @@ describe('LaboratoryOrdersResolver', () => {
     expect(service.createLaboratoryOrder).toHaveBeenCalledWith(
       input,
       'u1',
+      'clinic-1',
       true,
     );
   });
@@ -86,7 +88,7 @@ describe('LaboratoryOrdersResolver', () => {
       permissions: ['laboratory_order.read'],
     });
 
-    expect(service.listOrders).toHaveBeenCalledWith({}, 0, 20, false);
+    expect(service.listOrders).toHaveBeenCalledWith('clinic-1', {}, 0, 20, false);
   });
 
   it('sets PBAC metadata on create order mutation', () => {

@@ -1,6 +1,7 @@
 import { Resolver, Query, Args } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { DashboardService } from './dashboard.service';
+import { requireClinicId } from '../shared/utils/clinic-context.util';
 import { DashboardFilterInput } from './dto/dashboard.input';
 import { DashboardSummary } from './dto/dashboard.payload';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -20,18 +21,21 @@ export class DashboardResolver {
     @Args('input') input: DashboardFilterInput,
     @CurrentUser() user?: JwtPayload,
   ): Promise<DashboardSummary> {
-    return this.service.getSummary(input).then((summary) => {
-      if (!user) return summary;
-      if (user?.permissions.includes('dashboard.revenue.read')) return summary;
-      return {
-        ...summary,
-        estimatedRevenue: 0,
-        confirmedRevenue: 0,
-        mostUsedTreatments: summary.mostUsedTreatments.map((treatment) => ({
-          ...treatment,
-          revenue: 0,
-        })),
-      };
-    });
+    return this.service
+      .getSummary(input, requireClinicId(user))
+      .then((summary) => {
+        if (!user) return summary;
+        if (user?.permissions.includes('dashboard.revenue.read'))
+          return summary;
+        return {
+          ...summary,
+          estimatedRevenue: 0,
+          confirmedRevenue: 0,
+          mostUsedTreatments: summary.mostUsedTreatments.map((treatment) => ({
+            ...treatment,
+            revenue: 0,
+          })),
+        };
+      });
   }
 }

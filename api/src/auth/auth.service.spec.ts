@@ -24,6 +24,9 @@ const mockPrisma = {
     findUnique: jest.fn(),
     update: jest.fn(),
   },
+  credential: {
+    upsert: jest.fn(),
+  },
   session: {
     findUnique: jest.fn(),
     findFirst: jest.fn(),
@@ -549,6 +552,77 @@ describe('AuthService', () => {
       expect(prisma.auditLog.create).toHaveBeenCalledWith({
         data: { userId: 'user-1', action: 'LOGOUT' },
       });
+    });
+  });
+
+  // ══════════════════════════════════════════════════════════
+  // CHANGE PASSWORD
+  // ══════════════════════════════════════════════════════════
+
+  describe('changeMyPassword', () => {
+    const NEW_PASSWORD = 'NewPass123!';
+
+    beforeEach(() => {
+      prisma.credential.upsert.mockResolvedValue({});
+      prisma.session.updateMany.mockResolvedValue({});
+      prisma.auditLog.create.mockResolvedValue({});
+    });
+
+    it('changes the password when the current password is valid', async () => {
+      prisma.user.findUnique.mockResolvedValue(
+        mockUser({ credential: { passwordHash: bcrypt.hashSync('Current123!', 4) } }),
+      );
+
+      const result = await service.changeMyPassword('user-1', 'Current123!', NEW_PASSWORD);
+
+      expect(result).toBe(true);
+      expect(prisma.credential.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          update: expect.objectContaining({
+            passwordHash: expect.any(String),
+            mustChangePassword: false,
+          }),
+        }),
+      );
+      expect(prisma.session.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { userId: 'user-1', status: 'ACTIVE' },
+        }),
+      );
+      expect(prisma.auditLog.create).toHaveBeenCalledWith({
+        data: { userId: 'user-1', action: 'PASSWORD_CHANGED' },
+      });
+    });
+
+    it('throws when the current password is wrong', async () => {
+      prisma.user.findUnique.mockResolvedValue(
+        mockUser({ credential: { passwordHash: bcrypt.hashSync('Different123!', 4) } }),
+      );
+
+      await expect(
+        service.changeMyPassword('user-1', 'WrongCurrent!', NEW_PASSWORD),
+      ).rejects.toThrow('Invalid current password');
+
+      expect(prisma.credential.upsert).not.toHaveBeenCalled();
+      expect(prisma.session.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('throws "Invalid credentials" when the user has no credential', async () => {
+      prisma.user.findUnique.mockResolvedValue(
+        mockUser({ credential: null }),
+      );
+
+      await expect(
+        service.changeMyPassword('user-1', 'Whatever123!', NEW_PASSWORD),
+      ).rejects.toThrow('Invalid credentials');
+    });
+
+    it('throws "Invalid credentials" for unknown user', async () => {
+      prisma.user.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.changeMyPassword('ghost', 'Whatever123!', NEW_PASSWORD),
+      ).rejects.toThrow('Invalid credentials');
     });
   });
 

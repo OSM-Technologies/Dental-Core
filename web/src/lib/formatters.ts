@@ -21,3 +21,11 @@ export function formatTime(iso: string): string {
     minute: '2-digit',
   });
 }
+
+export function formatCurrencyMXN(value?: number | null): string {
+  if (value == null) return '$0.00 MXN';
+  return `${new Intl.NumberFormat(LOCALE, {
+    style: 'currency',
+    currency: 'MXN',
+  }).format(value)} MXN`;
+}

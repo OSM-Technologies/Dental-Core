@@ -4,7 +4,7 @@ import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 import depthLimit from 'graphql-depth-limit';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { GqlThrottlerGuard } from './auth/guards/gql-throttler.guard';
 
 import { ConfigModule } from './config/config.module';
@@ -16,12 +16,14 @@ import { TreatmentCatalogModule } from './treatment-catalog/treatment-catalog.mo
 import { PatientManagementModule } from './patient-management/patient-management.module';
 import { AppointmentSchedulingModule } from './appointment-scheduling/appointment-scheduling.module';
 import { DashboardModule } from './dashboard/dashboard.module';
+import { ReportsModule } from './reports/reports.module';
 import { ClinicalRecordsModule } from './clinical-records/clinical-records.module';
 import { TreatmentPlansModule } from './treatment-plans/treatment-plans.module';
 import { InventoryModule } from './inventory/inventory.module';
 import { LaboratoryOrdersModule } from './laboratory-orders/laboratory-orders.module';
 import { PbacModule } from './pbac/pbac.module';
 import { AuditLogsModule } from './audit-logs/audit-logs.module';
+import { PatientDetailModule } from './patient-detail/patient-detail.module';
 import { HealthController } from './health.controller';
 
 const isProduction = process.env.NODE_ENV === 'production';
@@ -38,12 +40,14 @@ const isProduction = process.env.NODE_ENV === 'production';
     PatientManagementModule,
     AppointmentSchedulingModule,
     DashboardModule,
+    ReportsModule,
     ClinicalRecordsModule,
     TreatmentPlansModule,
     InventoryModule,
     LaboratoryOrdersModule,
     PbacModule,
     AuditLogsModule,
+    PatientDetailModule,
     GraphQLModule.forRoot<ApolloDriverConfig>({
       driver: ApolloDriver,
       autoSchemaFile: true,
@@ -51,7 +55,10 @@ const isProduction = process.env.NODE_ENV === 'production';
       playground: false,
       introspection: false,
       validationRules: [depthLimit(7)],
-      context: ({ req }: { req: Request }) => ({ req }),
+      context: ({ req, res }: { req: Request; res: Response }) => ({
+        req,
+        res,
+      }),
       formatError: (formattedError) => {
         if (isProduction) {
           const { extensions, ...rest } = formattedError;

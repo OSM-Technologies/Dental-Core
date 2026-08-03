@@ -1,7 +1,7 @@
 import { PrismaPg } from '@prisma/adapter-pg';
 
 export async function createTestPrismaClient() {
-  const { PrismaClient } = await import('../../src/generated/prisma/client');
+  const { PrismaClient } = await import('../../src/generated/prisma/client.js');
   const adapter = new PrismaPg({
     host: process.env.POSTGRES_HOST!,
     port: Number(process.env.POSTGRES_PORT) || 5432,

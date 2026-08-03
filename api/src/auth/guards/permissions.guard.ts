@@ -61,6 +61,7 @@ export class PermissionsGuard implements CanActivate {
 
     user.roles = access.roles;
     user.permissions = access.permissions;
+    user.clinicId = access.clinicId;
 
     const hasAll = requiredAll.every((perm) =>
       access.permissions.includes(perm),

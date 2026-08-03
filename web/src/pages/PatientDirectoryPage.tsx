@@ -69,9 +69,6 @@ function buildPatientPayload(form: PatientInput): PatientInput {
   const address = normalizeOptional(form.address);
   if (address) payload.address = address;
 
-  const allergies = normalizeOptional(form.allergies);
-  if (allergies) payload.allergies = allergies;
-
   const emergencyContactRelationship = normalizeOptional(form.emergencyContactRelationship);
   if (emergencyContactRelationship) payload.emergencyContactRelationship = emergencyContactRelationship;
 
@@ -119,6 +116,7 @@ function PatientCard({
           </div>
         </div>
         <div className="flex flex-wrap gap-1 sm:ml-auto sm:shrink-0 sm:justify-end">
+          <Link to={`/patients/${patient.id}`} className={buttonVariants({ variant: 'secondary', size: 'xs' })}>Perfil</Link>
           {canReadRecord && <Link to={`/patients/${patient.id}/records`} className={buttonVariants({ variant: 'secondary', className: 'text-xs h-7 px-2' })}>Expediente</Link>}
           {canReadPlans && <Link to={`/patients/${patient.id}/treatment-plans`} className={buttonVariants({ variant: 'secondary', className: 'text-xs h-7 px-2' })}>Planes</Link>}
           {canReadLab && <Link to={`/lab?patientId=${patient.id}`} className={buttonVariants({ variant: 'secondary', size: 'xs' })}>Lab</Link>}
@@ -142,7 +140,6 @@ function PatientDialog({ open, patient, onClose, onSave }: {
     email: patient?.email || '', phone: patient?.phone || '',
     dateOfBirth: patient?.dateOfBirth?.split('T')[0] || '',
     gender: patient?.gender || '', address: patient?.address || '',
-    allergies: patient?.allergies || '',
     emergencyContactName: patient?.emergencyContactName || '',
     emergencyContactPhone: patient?.emergencyContactPhone || '',
     emergencyContactRelationship: patient?.emergencyContactRelationship || '',
@@ -245,7 +242,6 @@ function PatientDialog({ open, patient, onClose, onSave }: {
             </FormField>
           </div>
           <FormField><Label htmlFor="patient-address">Address</Label><Input id="patient-address" value={form.address} onChange={(e) => set('address', e.target.value)} /></FormField>
-          <FormField><Label htmlFor="patient-allergies">Allergies</Label><Input id="patient-allergies" value={form.allergies} onChange={(e) => set('allergies', e.target.value)} /></FormField>
           <hr className="border-border" />
           <p className="text-sm font-semibold text-foreground">Emergency Contact</p>
           <FormField data-invalid={!!errors.emergencyContactName}>
@@ -371,7 +367,7 @@ export default function PatientDirectoryPage() {
       </div>
 
       {canCreate && <PatientDialog open={showDialog} onClose={() => setShowDialog(false)} onSave={handleSave} />}
-      {canUpdate && <PatientDialog open={!!editing} patient={editing} onClose={() => setEditing(undefined)} onSave={handleSave} />}
+      {canUpdate && <PatientDialog key={editing?.id || 'create'} open={!!editing} patient={editing} onClose={() => setEditing(undefined)} onSave={handleSave} />}
       <ConfirmDialog
         open={!!deactivateTarget}
         title="Deactivate Patient"

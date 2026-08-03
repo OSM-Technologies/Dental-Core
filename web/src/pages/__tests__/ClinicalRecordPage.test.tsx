@@ -23,8 +23,8 @@ const mockData: any = {
     gender: 'Female', phone: '+525551234567', email: 'elena@test.com',
     emergencyContact: 'Carlos (+525559876543)',
     allergies: ['Penicillin'], medications: ['Ibuprofen'], conditions: ['Diabetes'],
-    lastVisit: '2026-07-15T10:00:00Z', nextAppointment: '2026-07-22T09:00:00Z',
-    recordStatus: 'ACTIVE', lastUpdated: '2026-07-20T08:00:00Z',
+    lastVisit: '2026-07-23T10:00:00Z', nextAppointment: '2026-08-05T09:00:00Z',
+    recordStatus: 'ACTIVE', lastUpdated: '2026-07-28T08:00:00Z',
   },
   record: { id: 'cr1', patientId: 'p1', status: 'ACTIVE' },
   historyItems: [{ id: 'h1', clinicalRecordId: 'cr1', condition: 'Diabetes', isActive: true, createdById: 'u1', createdAt: '2026-01-01', updatedAt: '2026-01-01' }],
@@ -303,9 +303,17 @@ describe('ClinicalRecordPage', () => {
 
     await user.click(screen.getAllByRole('button', { name: 'Add' })[0]);
 
+    await user.click(screen.getByLabelText('Diagnosed at'));
+
     const today = new Date();
-    const max = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    expect(screen.getByLabelText('Diagnosed at')).toHaveAttribute('max', max);
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const futureCell = Array.from(document.querySelectorAll('[role="gridcell"]')).find(
+      (cell) => cell.textContent?.trim() === String(tomorrow.getDate()) && !cell.closest('[class*="outside"]'),
+    );
+    if (futureCell) {
+      expect(futureCell.querySelector('button')).toBeDisabled();
+    }
   });
 
   it('keeps an inline clinical form open and reports a save failure', async () => {

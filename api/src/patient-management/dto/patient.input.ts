@@ -56,11 +56,6 @@ export class CreatePatientInput {
   @IsOptional()
   address?: string;
 
-  @Field({ nullable: true })
-  @IsString()
-  @IsOptional()
-  allergies?: string;
-
   @Field()
   @IsString()
   @MinLength(1)
@@ -129,11 +124,6 @@ export class UpdatePatientInput {
   @IsString()
   @IsOptional()
   address?: string;
-
-  @Field({ nullable: true })
-  @IsString()
-  @IsOptional()
-  allergies?: string;
 
   @Field({ nullable: true })
   @IsString()

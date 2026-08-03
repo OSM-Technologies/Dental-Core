@@ -8,7 +8,7 @@ import { gql } from '@apollo/client';
 const TREATMENTS_QUERY = gql`
   query Treatments($search: String) {
     treatments(search: $search) {
-      id name description price estimatedDuration isActive createdAt updatedAt
+      id name description price estimatedDuration isActive usageCount confirmedRevenue createdAt updatedAt
     }
   }
 `;
@@ -16,7 +16,7 @@ const TREATMENTS_QUERY = gql`
 const UPDATE_MUTATION = gql`
   mutation UpdateTreatment($id: String!, $input: UpdateTreatmentInput!) {
     updateTreatment(id: $id, input: $input) {
-      id name description price estimatedDuration isActive createdAt updatedAt
+      id name description price estimatedDuration isActive usageCount confirmedRevenue createdAt updatedAt
     }
   }
 `;
@@ -24,6 +24,14 @@ const UPDATE_MUTATION = gql`
 const DEACTIVATE_MUTATION = gql`
   mutation DeactivateTreatment($id: String!) {
     deactivateTreatment(id: $id) {
+      id isActive
+    }
+  }
+`;
+
+const REACTIVATE_MUTATION = gql`
+  mutation ReactivateTreatment($id: String!) {
+    reactivateTreatment(id: $id) {
       id isActive
     }
   }
@@ -39,9 +47,17 @@ vi.mock('@/lib/auth', () => ({
 
 import TreatmentCatalogPage from '../../pages/TreatmentCatalogPage';
 
+const baseTreatment = {
+  description: 'Routine cleaning',
+  estimatedDuration: 45,
+  isActive: true,
+  createdAt: '2024-01-01T00:00:00.000Z',
+  updatedAt: '2024-01-01T00:00:00.000Z',
+};
+
 const twoTreatments = [
-  { id: '1', name: 'Prophylaxis Cleaning', description: 'Routine cleaning', price: 120, estimatedDuration: 45, isActive: true, createdAt: '2024-01-01T00:00:00.000Z', updatedAt: '2024-01-01T00:00:00.000Z' },
-  { id: '2', name: 'Teeth Whitening', description: 'Cosmetic whitening', price: 250, estimatedDuration: 60, isActive: true, createdAt: '2024-01-01T00:00:00.000Z', updatedAt: '2024-01-01T00:00:00.000Z' },
+  { id: '1', name: 'Prophylaxis Cleaning', price: 120, usageCount: 5, confirmedRevenue: 360, ...baseTreatment },
+  { id: '2', name: 'Teeth Whitening', price: 250, usageCount: 2, confirmedRevenue: 500, ...baseTreatment },
 ];
 
 function dataMock() {
@@ -54,6 +70,17 @@ function emptyMock() {
 
 function errorMock() {
   return { request: { query: TREATMENTS_QUERY }, error: new Error('Failed to fetch') };
+}
+
+function withInactiveMock() {
+  const active = { id: '1', name: 'Prophylaxis Cleaning', price: 120, ...baseTreatment };
+  const inactive = { ...active, id: '2', name: 'Teeth Whitening', price: 250, isActive: false, usageCount: 0, confirmedRevenue: 0 };
+  return { request: { query: TREATMENTS_QUERY }, result: { data: { treatments: [inactive, active] } } };
+}
+
+function activeOnlyMock() {
+  const active = { id: '1', name: 'Prophylaxis Cleaning', price: 120, ...baseTreatment };
+  return { request: { query: TREATMENTS_QUERY }, result: { data: { treatments: [active] } } };
 }
 
 describe('TreatmentCatalogPage', () => {
@@ -75,6 +102,42 @@ describe('TreatmentCatalogPage', () => {
       );
       expect(await screen.findByText('Prophylaxis Cleaning')).toBeDefined();
       expect(screen.getByText('Teeth Whitening')).toBeDefined();
+    });
+
+    it('formats prices in MXN', async () => {
+      render(
+        <MockedProvider mocks={[dataMock()]}>
+          <MemoryRouter><TreatmentCatalogPage /></MemoryRouter>
+        </MockedProvider>,
+      );
+      await screen.findByText('Prophylaxis Cleaning');
+      expect(screen.getByText(/\$120\.00\s*MXN/)).toBeDefined();
+      expect(screen.getByText(/\$250\.00\s*MXN/)).toBeDefined();
+    });
+
+    it('shows usage count and revenue', async () => {
+      render(
+        <MockedProvider mocks={[dataMock()]}>
+          <MemoryRouter><TreatmentCatalogPage /></MemoryRouter>
+        </MockedProvider>,
+      );
+      await screen.findByText('Prophylaxis Cleaning');
+      expect(screen.getByText('5 citas')).toBeDefined();
+      expect(screen.getByText(/\$360\.00\s*MXN\s*ingresos/)).toBeDefined();
+    });
+
+    it('hides revenue without dashboard.revenue.read permission', async () => {
+      mockPermissions.hasPermission.mockImplementation(
+        (p: string) => p !== 'dashboard.revenue.read',
+      );
+      render(
+        <MockedProvider mocks={[dataMock()]}>
+          <MemoryRouter><TreatmentCatalogPage /></MemoryRouter>
+        </MockedProvider>,
+      );
+      await screen.findByText('Prophylaxis Cleaning');
+      expect(screen.getByText('5 citas')).toBeDefined();
+      expect(screen.queryByText(/ingresos/)).toBeNull();
     });
 
     it('shows empty state', async () => {
@@ -117,6 +180,96 @@ describe('TreatmentCatalogPage', () => {
 
       await screen.findByText('Prophylaxis Cleaning');
       expect(screen.queryByText('+ Nuevo Tratamiento')).toBeNull();
+    });
+  });
+
+  describe('inactive treatments', () => {
+    it('hides inactive treatments by default', async () => {
+      render(
+        <MockedProvider mocks={[withInactiveMock()]}>
+          <MemoryRouter><TreatmentCatalogPage /></MemoryRouter>
+        </MockedProvider>,
+      );
+      await screen.findByText('Prophylaxis Cleaning');
+      expect(screen.queryByText('Teeth Whitening')).toBeNull();
+    });
+
+    it('shows inactive treatments with a badge when toggled', async () => {
+      const user = userEvent.setup();
+      render(
+        <MockedProvider mocks={[withInactiveMock()]}>
+          <MemoryRouter><TreatmentCatalogPage /></MemoryRouter>
+        </MockedProvider>,
+      );
+      await screen.findByText('Prophylaxis Cleaning');
+      await user.click(screen.getByLabelText('Mostrar inactivos'));
+      expect(screen.getByText('Teeth Whitening')).toBeDefined();
+      expect(screen.getAllByText('Inactivo').length).toBeGreaterThan(0);
+    });
+
+    it('reactivates from the card', async () => {
+      const reactivateMock = { request: { query: REACTIVATE_MUTATION, variables: { id: '2' } }, result: { data: { reactivateTreatment: { id: '2', isActive: true } } } };
+      const user = userEvent.setup();
+      render(
+        <MockedProvider mocks={[withInactiveMock(), reactivateMock, activeOnlyMock()]}>
+          <MemoryRouter><TreatmentCatalogPage /></MemoryRouter>
+        </MockedProvider>,
+      );
+      await screen.findByText('Prophylaxis Cleaning');
+      await user.click(screen.getByLabelText('Mostrar inactivos'));
+      await user.click(screen.getAllByRole('button', { name: /reactivar/i })[0]);
+
+      await waitFor(() => {
+        expect(screen.queryByRole('button', { name: /reactivar/i })).toBeNull();
+      });
+    });
+
+    it('hides Reactivar without treatment.reactivate permission', async () => {
+      mockPermissions.hasPermission.mockImplementation(
+        (p: string) => p !== 'treatment.reactivate',
+      );
+      const user = userEvent.setup();
+      render(
+        <MockedProvider mocks={[withInactiveMock()]}>
+          <MemoryRouter><TreatmentCatalogPage /></MemoryRouter>
+        </MockedProvider>,
+      );
+      await screen.findByText('Prophylaxis Cleaning');
+      await user.click(screen.getByLabelText('Mostrar inactivos'));
+      expect(screen.queryByRole('button', { name: /reactivar/i })).toBeNull();
+    });
+
+    it('shows Reactivar tratamiento in the edit dialog for inactive treatments', async () => {
+      const user = userEvent.setup();
+      render(
+        <MockedProvider mocks={[withInactiveMock()]}>
+          <MemoryRouter><TreatmentCatalogPage /></MemoryRouter>
+        </MockedProvider>,
+      );
+      await screen.findByText('Prophylaxis Cleaning');
+      await user.click(screen.getByLabelText('Mostrar inactivos'));
+      await user.click(screen.getAllByText('Editar')[0]);
+      expect(screen.getByText('Reactivar tratamiento')).toBeDefined();
+    });
+  });
+
+  describe('sorting', () => {
+    it('sorts by name when selected', async () => {
+      const reversed = [twoTreatments[1], twoTreatments[0]];
+      const mock = { request: { query: TREATMENTS_QUERY }, result: { data: { treatments: reversed } } };
+      const user = userEvent.setup();
+      render(
+        <MockedProvider mocks={[mock]}>
+          <MemoryRouter><TreatmentCatalogPage /></MemoryRouter>
+        </MockedProvider>,
+      );
+      await screen.findByText('Prophylaxis Cleaning');
+
+      await user.selectOptions(screen.getByLabelText('Ordenar tratamientos'), 'Nombre A-Z');
+
+      const headings = screen.getAllByRole('heading', { level: 3 });
+      expect(headings[0].textContent).toBe('Prophylaxis Cleaning');
+      expect(headings[1].textContent).toBe('Teeth Whitening');
     });
   });
 
@@ -188,7 +341,7 @@ describe('TreatmentCatalogPage', () => {
       nameInput = screen.getByLabelText('Nombre') as HTMLInputElement;
       expect(nameInput.value).toBe('Teeth Whitening');
       const descInput = screen.getByLabelText('Descripcion') as HTMLTextAreaElement;
-      expect(descInput.value).toBe('Cosmetic whitening');
+      expect(descInput.value).toBe('Routine cleaning');
       const priceInput = screen.getByLabelText('Precio ($)') as HTMLInputElement;
       expect(priceInput.value).toBe('250');
     });
@@ -216,7 +369,7 @@ describe('TreatmentCatalogPage', () => {
     });
 
     it('save calls update with correct id and values', async () => {
-      const updateMock = { request: { query: UPDATE_MUTATION, variables: { id: '1', input: { name: 'Updated', description: 'Desc', price: 200, estimatedDuration: 30 } } }, result: { data: { updateTreatment: { id: '1', name: 'Updated', description: 'Desc', price: 200, estimatedDuration: 30, isActive: true, createdAt: '', updatedAt: '' } } } };
+      const updateMock = { request: { query: UPDATE_MUTATION, variables: { id: '1', input: { name: 'Updated', description: 'Desc', price: 200, estimatedDuration: 30 } } }, result: { data: { updateTreatment: { id: '1', name: 'Updated', description: 'Desc', price: 200, estimatedDuration: 30, isActive: true, usageCount: 0, confirmedRevenue: 0, createdAt: '', updatedAt: '' } } } };
       const user = userEvent.setup();
       render(
         <MockedProvider mocks={[dataMock(), updateMock, dataMock()]}>

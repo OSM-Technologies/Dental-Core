@@ -6,9 +6,10 @@ export async function seedClinicalRecords(
   data: {
     patientIds: string[];
     activeDentistUserIds: string[];
+    clinicId: string;
   },
 ): Promise<{ recordCount: number; noteCount: number }> {
-  const { patientIds } = data;
+  const { patientIds, clinicId } = data;
   const today = startOfToday();
   const dentistId = data.activeDentistUserIds[0] ?? USER_IDS.dentistA;
   let noteCount = 0;
@@ -21,6 +22,7 @@ export async function seedClinicalRecords(
       update: {},
       create: {
         patientId: patientIds[1],
+        clinicId,
         status: 'ACTIVE',
         bloodType: 'O+',
         generalNotes:
@@ -209,6 +211,7 @@ export async function seedClinicalRecords(
       const plan = await prisma.treatmentPlan.create({
         data: {
           patientId: patientIds[1],
+        clinicId,
           clinicalRecordId: record.id,
           title: 'Plan de tratamiento - Juan Perez',
           description: 'Restauracion de caries y protesis fija',
@@ -268,6 +271,7 @@ export async function seedClinicalRecords(
       update: {},
       create: {
         patientId: patientIds[5],
+        clinicId,
         status: 'ACTIVE',
         bloodType: 'A+',
         generalNotes: null,
@@ -302,6 +306,7 @@ export async function seedClinicalRecords(
       update: {},
       create: {
         patientId: patientIds[8],
+        clinicId,
         status: 'ACTIVE',
         bloodType: 'B+',
         generalNotes:
@@ -370,6 +375,7 @@ export async function seedClinicalRecords(
       update: {},
       create: {
         patientId: patientIds[0],
+        clinicId,
         status: 'ACTIVE',
         bloodType: null,
         generalNotes: null,
@@ -386,6 +392,7 @@ export async function seedClinicalRecords(
       update: {},
       create: {
         patientId: patientIds[12],
+        clinicId,
         status: 'ACTIVE',
         bloodType: 'O-',
         generalNotes: 'Paciente pediatrico (14 anos). Denticion mixta.',

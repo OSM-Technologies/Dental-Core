@@ -11,6 +11,7 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { ErrorAlert } from '@/components/shared/ErrorAlert';
 import { ArrowLeft, ClipboardList, CheckCircle, Play, XCircle, Plus, Archive } from 'lucide-react';
 import { hasPermission } from '@/lib/auth';
+import { formatCurrencyMXN } from '@/lib/formatters';
 
 const STATUS_COLORS: Record<string, string> = { PROPOSED: 'bg-gray-100 text-gray-600', APPROVED: 'bg-blue-100 text-blue-700', IN_PROGRESS: 'bg-amber-100 text-amber-700', COMPLETED: 'bg-muted text-secondary', CANCELLED: 'bg-red-100 text-red-600' };
 
@@ -112,7 +113,7 @@ export default function TreatmentPlanDetailPage() {
         <ProgressBar pct={plan.progressPercentage} />
         <div className="flex justify-between text-xs text-gray-500">
           <span>{plan.totalCompletedSessions}/{plan.totalPlannedSessions} sessions</span>
-          {canViewFinancial && <span>${plan.finalTotal?.toFixed(2)} MXN</span>}
+          {canViewFinancial && <span>{formatCurrencyMXN(plan.finalTotal)}</span>}
         </div>
       </CardContent></Card>
 
@@ -149,9 +150,9 @@ export default function TreatmentPlanDetailPage() {
           <div key={i.id} className="flex items-center justify-between p-2 rounded text-sm border-b last:border-0">
             <div>
               <p className="font-medium">{i.treatmentName || `Treatment ${i.treatmentId.slice(0,8)}`}</p>
-              <p className="text-xs text-gray-500">{i.quantity}x {canViewFinancial ? `$${i.unitPrice?.toFixed(2)} | ` : ''}{i.completedSessions}/{i.plannedSessions} sess | {i.toothNumber ? `Tooth #${i.toothNumber}` : 'General'}</p>
+              <p className="text-xs text-gray-500">{i.quantity}x {canViewFinancial ? `${formatCurrencyMXN(i.unitPrice)} | ` : ''}{i.completedSessions}/{i.plannedSessions} sess | {i.toothNumber ? `Tooth #${i.toothNumber}` : 'General'}</p>
             </div>
-            <div className="text-right">{canViewFinancial && <p className="font-semibold text-sm">${i.subtotal?.toFixed(2)}</p>}{statusAllowsItemChanges && canArchiveItem && <Button variant="destructive" size="icon-xs" className="mt-1" aria-label={`Archivar ${i.treatmentName || 'tratamiento'}`} onClick={() => setArchiveTarget({ id: i.id, name: i.treatmentName || 'tratamiento' })}><Archive /></Button>}</div>
+            <div className="text-right">{canViewFinancial && <p className="font-semibold text-sm">{formatCurrencyMXN(i.subtotal)}</p>}{statusAllowsItemChanges && canArchiveItem && <Button variant="destructive" size="icon-xs" className="mt-1" aria-label={`Archivar ${i.treatmentName || 'tratamiento'}`} onClick={() => setArchiveTarget({ id: i.id, name: i.treatmentName || 'tratamiento' })}><Archive /></Button>}</div>
           </div>
         ))}
       </CardContent></Card>
@@ -173,11 +174,11 @@ export default function TreatmentPlanDetailPage() {
       {canViewFinancial && (
         <Card><CardContent className="p-4 space-y-2 text-sm">
           <h3 className="font-semibold text-xs uppercase text-gray-500 tracking-wide">Financial Summary</h3>
-          <div className="flex justify-between"><span>Subtotal</span><span>${plan.estimatedTotal?.toFixed(2)}</span></div>
-          {plan.discountAmount ? <div className="flex justify-between"><span>Discount</span><span>-${plan.discountAmount?.toFixed(2)}</span></div> : null}
-          <div className="flex justify-between font-semibold border-t pt-1"><span>Total</span><span>${plan.finalTotal?.toFixed(2)} MXN</span></div>
-          <div className="flex justify-between text-gray-500"><span>Paid</span><span>$0.00 (not implemented)</span></div>
-          <div className="flex justify-between font-semibold text-secondary"><span>Balance</span><span>${plan.balance?.toFixed(2)}</span></div>
+          <div className="flex justify-between"><span>Subtotal</span><span>{formatCurrencyMXN(plan.estimatedTotal)}</span></div>
+          {plan.discountAmount ? <div className="flex justify-between"><span>Discount</span><span>-{formatCurrencyMXN(plan.discountAmount)}</span></div> : null}
+          <div className="flex justify-between font-semibold border-t pt-1"><span>Total</span><span>{formatCurrencyMXN(plan.finalTotal)}</span></div>
+          <div className="flex justify-between text-gray-500"><span>Paid</span><span>{formatCurrencyMXN(0)} (not implemented)</span></div>
+          <div className="flex justify-between font-semibold text-secondary"><span>Balance</span><span>{formatCurrencyMXN(plan.balance)}</span></div>
         </CardContent></Card>
       )}
 
@@ -189,7 +190,6 @@ export default function TreatmentPlanDetailPage() {
           title="Cancelar plan"
           label="Motivo de cancelación"
           description="El plan dejará de estar disponible para nuevas sesiones."
-          placeholder="Describe el motivo"
           confirmLabel="Cancelar plan"
           pendingLabel="Cancelando..."
           errorMessage="No se pudo cancelar el plan."

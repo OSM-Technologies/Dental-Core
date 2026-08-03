@@ -36,7 +36,8 @@ describe('Calendar accessibility', () => {
     expect(onSelect).toHaveBeenCalledWith(new Date(2026, 6, 18));
   });
 
-  it('localizes navigation controls and month names in Spanish', () => {
+  it('localizes navigation controls and month names in Spanish', async () => {
+    const user = userEvent.setup();
     render(
       <Calendar
         month={new Date(2026, 6, 1)}
@@ -47,18 +48,21 @@ describe('Calendar accessibility', () => {
 
     expect(screen.getByRole('button', { name: /mes anterior/i })).toBeVisible();
     expect(screen.getByRole('button', { name: /mes siguiente/i })).toBeVisible();
-    const monthSelect = screen.getByRole('combobox', { name: /mes/i });
-    expect(monthSelect).toBeVisible();
-    expect(monthSelect).toHaveValue('6');
-    expect(within(monthSelect).getByRole('option', { name: 'Julio', selected: true })).toBeDefined();
+    const monthButton = screen.getByRole('button', { name: /^julio$/i });
+    expect(monthButton).toBeVisible();
+    await user.click(monthButton);
+    expect(screen.getByRole('option', { name: 'Julio', selected: true })).toBeDefined();
   });
 
-  it('keeps the native month control above its visual label', () => {
+  it('shows the month options in a scrollable list', async () => {
+    const user = userEvent.setup();
     render(<Calendar month={new Date(2026, 6, 1)} locale="es-MX" />);
 
-    const monthSelect = screen.getByRole('combobox', { name: /mes/i });
-    expect(monthSelect).toHaveClass('z-20');
-    expect(monthSelect.nextElementSibling).toHaveClass('pointer-events-none');
+    await user.click(screen.getByRole('button', { name: /^julio$/i }));
+
+    const listbox = screen.getByRole('listbox', { name: /mes/i });
+    expect(listbox).toBeVisible();
+    expect(listbox).toHaveClass('max-h-40', 'overflow-y-auto');
   });
 
   it('disables future days when configured', () => {

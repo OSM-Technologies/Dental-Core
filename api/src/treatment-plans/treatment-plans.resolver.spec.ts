@@ -52,8 +52,14 @@ describe('TreatmentPlansResolver', () => {
       skip: 0,
       take: 20,
     });
-    const r = await resolver.treatmentPlansByPatient('p1', undefined, 0, 20);
-    expect(s.findByPatient).toHaveBeenCalledWith('p1', undefined, 0, 20);
+    const r = await resolver.treatmentPlansByPatient(
+      'p1',
+      undefined,
+      0,
+      20,
+      { sub: 'u1', email: '', roles: [], permissions: [], clinicId: 'clinic-1' },
+    );
+    expect(s.findByPatient).toHaveBeenCalledWith('clinic-1', 'p1', undefined, 0, 20);
     expect(r.total).toBe(0);
   });
 
@@ -61,11 +67,12 @@ describe('TreatmentPlansResolver', () => {
     s.create.mockResolvedValue({} as any);
     resolver.createTreatmentPlan(
       { patientId: 'p1', title: 'Plan' },
-      { sub: 'u1', email: '', roles: [], permissions: [] },
+      { sub: 'u1', email: '', roles: [], permissions: [], clinicId: 'clinic-1' },
     );
     expect(s.create).toHaveBeenCalledWith(
       { patientId: 'p1', title: 'Plan' },
       'u1',
+      'clinic-1',
     );
   });
 
@@ -89,7 +96,7 @@ describe('TreatmentPlansResolver', () => {
       archivedAt: null,
       updatedById: null,
     } as any);
-    const r = await resolver.treatmentPlanById('tp1', { sub: 'u1', email: '', roles: [], permissions: [] });
+    const r = await resolver.treatmentPlanById('tp1', { sub: 'u1', email: '', roles: [], permissions: [], clinicId: 'clinic-1' });
     expect(r.id).toBe('tp1');
   });
 });

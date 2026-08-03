@@ -91,6 +91,15 @@ export async function seedStaff(
       status: 'ACTIVE',
       isActive: true,
     },
+    {
+      id: '00000000-0000-4000-8000-000000000028',
+      clinicId: CLINIC_ID,
+      userId: USER_IDS.auditor,
+      role: 'AUDITOR',
+      specialty: null,
+      status: 'ACTIVE',
+      isActive: true,
+    },
   ];
 
   const idMap: Record<string, string> = {};

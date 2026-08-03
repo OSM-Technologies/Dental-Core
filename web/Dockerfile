@@ -13,7 +13,10 @@ COPY . .
 
 RUN npm run build
 
-FROM nginx:alpine AS production
+# nginx-unprivileged runs the master process as the nginx user (non-root).
+# Ports 80/443 are bound via the NET_BIND_SERVICE capability granted in
+# docker-compose.prod.yml, so no privileged root process is required.
+FROM nginxinc/nginx-unprivileged:alpine AS production
 
 ENV NGINX_SERVER_NAME=_
 ENV NGINX_ENABLE_HTTPS=false

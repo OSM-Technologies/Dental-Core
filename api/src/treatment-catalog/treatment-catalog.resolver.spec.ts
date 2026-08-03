@@ -21,6 +21,8 @@ const mockTreatment: TreatmentPayload = {
   isActive: true,
   createdAt: new Date(),
   updatedAt: new Date(),
+  usageCount: 0,
+  confirmedRevenue: 0,
 };
 
 const mockService = {
@@ -29,6 +31,7 @@ const mockService = {
   create: jest.fn(),
   update: jest.fn(),
   deactivate: jest.fn(),
+  reactivate: jest.fn(),
 };
 
 describe('TreatmentCatalogResolver', () => {
@@ -154,6 +157,24 @@ describe('TreatmentCatalogResolver', () => {
     it('propagates not found on deactivate', async () => {
       service.deactivate.mockRejectedValue(new Error('Treatment not found'));
       await expect(resolver.deactivateTreatment('bad-id')).rejects.toThrow(
+        'Treatment not found',
+      );
+    });
+  });
+
+  describe('reactivateTreatment', () => {
+    it('reactivates a treatment', async () => {
+      service.reactivate.mockResolvedValue({
+        ...mockTreatment,
+        isActive: true,
+      });
+      const result = await resolver.reactivateTreatment('1');
+      expect(result.isActive).toBe(true);
+    });
+
+    it('propagates not found on reactivate', async () => {
+      service.reactivate.mockRejectedValue(new Error('Treatment not found'));
+      await expect(resolver.reactivateTreatment('bad-id')).rejects.toThrow(
         'Treatment not found',
       );
     });

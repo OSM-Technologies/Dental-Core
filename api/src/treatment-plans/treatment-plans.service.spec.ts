@@ -7,9 +7,12 @@ jest.mock('../infrastructure/database/prisma/prisma.service', () => ({
   PrismaService: jest.fn(),
 }));
 
+const CLINIC_ID = 'clinic-1';
+
 const mockPrisma: any = {
   treatmentPlan: {
     findUnique: jest.fn(),
+    findFirst: jest.fn(),
     findMany: jest.fn(),
     create: jest.fn(),
     count: jest.fn(),
@@ -17,6 +20,7 @@ const mockPrisma: any = {
   },
   treatmentPlanItem: {
     findUnique: jest.fn(),
+    findFirst: jest.fn(),
     findMany: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
@@ -30,7 +34,7 @@ const mockPrisma: any = {
     update: jest.fn(),
     updateMany: jest.fn(),
   },
-  patient: { findUnique: jest.fn() },
+  patient: { findUnique: jest.fn(), findFirst: jest.fn() },
   clinicalRecord: { findUnique: jest.fn() },
   treatment: { findUnique: jest.fn() },
   auditLog: { create: jest.fn() },
@@ -55,7 +59,7 @@ describe('TreatmentPlansService', () => {
   describe('findByPatient', () => {
     it('returns paginated plans', async () => {
       mockPrisma.treatmentPlan.findMany.mockResolvedValue([]);
-      const r = await service.findByPatient('p1');
+      const r = await service.findByPatient(CLINIC_ID, 'p1');
       expect(r.items).toEqual([]);
       expect(r.total).toBe(0);
     });
@@ -82,23 +86,23 @@ describe('TreatmentPlansService', () => {
         totalAmount: 0,
         progressPercentage: 0,
       };
-      mockPrisma.treatmentPlan.findUnique.mockResolvedValue(plan);
-      const r = await service.findById('tp1');
+      mockPrisma.treatmentPlan.findFirst.mockResolvedValue(plan);
+      const r = await service.findById('tp1', CLINIC_ID);
       expect(r.id).toBe('tp1');
     });
 
     it('throws if archived', async () => {
-      mockPrisma.treatmentPlan.findUnique.mockResolvedValue({
+      mockPrisma.treatmentPlan.findFirst.mockResolvedValue({
         id: 'tp1',
         archivedAt: new Date(),
       });
-      await expect(service.findById('tp1')).rejects.toThrow(NotFoundException);
+      await expect(service.findById('tp1', CLINIC_ID)).rejects.toThrow(NotFoundException);
     });
   });
 
   describe('create', () => {
     it('creates a plan', async () => {
-      mockPrisma.patient.findUnique.mockResolvedValue({
+      mockPrisma.patient.findFirst.mockResolvedValue({
         id: 'p1',
         isActive: true,
         deletedAt: null,
@@ -123,18 +127,18 @@ describe('TreatmentPlansService', () => {
         progressPercentage: 0,
       };
       mockPrisma.treatmentPlan.create.mockResolvedValue(plan);
-      const r = await service.create({ patientId: 'p1', title: 'Plan' }, 'u1');
+      const r = await service.create({ patientId: 'p1', title: 'Plan' }, 'u1', CLINIC_ID);
       expect(r.title).toBe('Plan');
     });
 
     it('throws for inactive patient', async () => {
-      mockPrisma.patient.findUnique.mockResolvedValue({
+      mockPrisma.patient.findFirst.mockResolvedValue({
         id: 'p1',
         isActive: false,
         deletedAt: null,
       });
       await expect(
-        service.create({ patientId: 'p1', title: 'Plan' }, 'u1'),
+        service.create({ patientId: 'p1', title: 'Plan' }, 'u1', CLINIC_ID),
       ).rejects.toThrow(BadRequestException);
     });
   });
@@ -167,7 +171,7 @@ describe('TreatmentPlansService', () => {
           status: 'PROPOSED',
           items: [{ id: 'i1', archivedAt: null, plannedSessions: 1, completedSessions: 0 }],
         });
-        mockPrisma.treatmentPlan.findUnique.mockResolvedValue(plan);
+        mockPrisma.treatmentPlan.findFirst.mockResolvedValue(plan);
         mockPrisma.treatmentPlan.update.mockResolvedValue({
           ...plan,
           status: 'APPROVED',
@@ -175,7 +179,7 @@ describe('TreatmentPlansService', () => {
           approvedById: 'u1',
         });
 
-        const r = await service.approve('tp1', 'u1');
+        const r = await service.approve('tp1', 'u1', CLINIC_ID);
 
         expect(mockPrisma.treatmentPlan.update).toHaveBeenCalledWith(
           expect.objectContaining({
@@ -187,14 +191,14 @@ describe('TreatmentPlansService', () => {
 
       it('APPROVED → IN_PROGRESS', async () => {
         const plan = makePlan({ status: 'APPROVED' });
-        mockPrisma.treatmentPlan.findUnique.mockResolvedValue(plan);
+        mockPrisma.treatmentPlan.findFirst.mockResolvedValue(plan);
         mockPrisma.treatmentPlan.update.mockResolvedValue({
           ...plan,
           status: 'IN_PROGRESS',
           startedAt: new Date(),
         });
 
-        const r = await service.start('tp1', 'u1');
+        const r = await service.start('tp1', 'u1', CLINIC_ID);
 
         expect(mockPrisma.treatmentPlan.update).toHaveBeenCalledWith(
           expect.objectContaining({
@@ -227,14 +231,14 @@ describe('TreatmentPlansService', () => {
           ],
           sessions: [],
         });
-        mockPrisma.treatmentPlan.findUnique.mockResolvedValue(plan);
+        mockPrisma.treatmentPlan.findFirst.mockResolvedValue(plan);
         mockPrisma.treatmentPlan.update.mockResolvedValue({
           ...plan,
           status: 'COMPLETED',
           completedAt: new Date(),
         });
 
-        const r = await service.complete('tp1', 'u1');
+        const r = await service.complete('tp1', 'u1', CLINIC_ID);
 
         expect(mockPrisma.treatmentPlan.update).toHaveBeenCalledWith(
           expect.objectContaining({
@@ -247,32 +251,32 @@ describe('TreatmentPlansService', () => {
 
     describe('invalid transitions', () => {
       it('PROPOSED → COMPLETED throws', async () => {
-        mockPrisma.treatmentPlan.findUnique.mockResolvedValue(
+        mockPrisma.treatmentPlan.findFirst.mockResolvedValue(
           makePlan({ status: 'PROPOSED', items: [], sessions: [] }),
         );
 
-        await expect(service.complete('tp1', 'u1')).rejects.toThrow(
+        await expect(service.complete('tp1', 'u1', CLINIC_ID)).rejects.toThrow(
           BadRequestException,
         );
       });
 
       it('CANCELLED → APPROVED throws', async () => {
-        mockPrisma.treatmentPlan.findUnique.mockResolvedValue(
+        mockPrisma.treatmentPlan.findFirst.mockResolvedValue(
           makePlan({ status: 'CANCELLED' }),
         );
 
-        await expect(service.approve('tp1', 'u1')).rejects.toThrow(
+        await expect(service.approve('tp1', 'u1', CLINIC_ID)).rejects.toThrow(
           BadRequestException,
         );
       });
 
       it('COMPLETED → CANCELLED throws', async () => {
-        mockPrisma.treatmentPlan.findUnique.mockResolvedValue(
+        mockPrisma.treatmentPlan.findFirst.mockResolvedValue(
           makePlan({ status: 'COMPLETED' }),
         );
 
         await expect(
-          service.cancel('tp1', { reason: 'no longer needed' }, 'u1'),
+          service.cancel('tp1', { reason: 'no longer needed' }, 'u1', CLINIC_ID),
         ).rejects.toThrow(BadRequestException);
       });
     });
@@ -301,7 +305,7 @@ describe('TreatmentPlansService', () => {
     });
 
     it('adds item to plan', async () => {
-      mockPrisma.treatmentPlan.findUnique.mockResolvedValue(
+      mockPrisma.treatmentPlan.findFirst.mockResolvedValue(
         makePlan({ status: 'DRAFT' }),
       );
       mockPrisma.treatment.findUnique.mockResolvedValue({
@@ -323,6 +327,7 @@ describe('TreatmentPlansService', () => {
       await service.addItem(
         { treatmentPlanId: 'tp1', treatmentId: 't1' },
         'u1',
+        CLINIC_ID,
       );
 
       expect(mockPrisma.treatmentPlanItem.create).toHaveBeenCalledWith(
@@ -342,13 +347,13 @@ describe('TreatmentPlansService', () => {
         archivedAt: null,
         treatmentPlan: makePlan({ status: 'DRAFT' }),
       };
-      mockPrisma.treatmentPlanItem.findUnique.mockResolvedValue(item);
+      mockPrisma.treatmentPlanItem.findFirst.mockResolvedValue(item);
       mockPrisma.treatmentPlanItem.update.mockResolvedValue({
         ...item,
         archivedAt: new Date(),
       });
 
-      await service.archiveItem('i1', 'u1');
+      await service.archiveItem('i1', 'u1', CLINIC_ID);
 
       expect(mockPrisma.treatmentPlanItem.update).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -361,7 +366,7 @@ describe('TreatmentPlansService', () => {
 
   describe('financial calculations', () => {
     it('computes subtotal from active items', async () => {
-      mockPrisma.treatmentPlan.findUnique.mockResolvedValue({
+      mockPrisma.treatmentPlan.findFirst.mockResolvedValue({
         id: 'tp1',
         patientId: 'p1',
         title: 'Plan',
@@ -414,14 +419,14 @@ describe('TreatmentPlansService', () => {
         progressPercentage: 0,
       });
 
-      const r = await service.findById('tp1');
+      const r = await service.findById('tp1', CLINIC_ID);
 
       expect(r.estimatedTotal).toBe(500);
       expect(r.finalTotal).toBe(500);
     });
 
     it('applies discount to final total', async () => {
-      mockPrisma.treatmentPlan.findUnique.mockResolvedValue({
+      mockPrisma.treatmentPlan.findFirst.mockResolvedValue({
         id: 'tp1',
         patientId: 'p1',
         title: 'Plan',
@@ -474,14 +479,14 @@ describe('TreatmentPlansService', () => {
         progressPercentage: 0,
       });
 
-      const r = await service.findById('tp1');
+      const r = await service.findById('tp1', CLINIC_ID);
 
       expect(r.estimatedTotal).toBe(500);
       expect(r.finalTotal).toBe(450);
     });
 
     it('clamps final total to 0 when discount exceeds subtotal', async () => {
-      mockPrisma.treatmentPlan.findUnique.mockResolvedValue({
+      mockPrisma.treatmentPlan.findFirst.mockResolvedValue({
         id: 'tp1',
         patientId: 'p1',
         title: 'Plan',
@@ -518,7 +523,7 @@ describe('TreatmentPlansService', () => {
         progressPercentage: 0,
       });
 
-      const r = await service.findById('tp1');
+      const r = await service.findById('tp1', CLINIC_ID);
 
       expect(r.estimatedTotal).toBe(400);
       expect(r.finalTotal).toBe(0);

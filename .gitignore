@@ -23,9 +23,17 @@ build/
 # Archivos de entorno y configuración (Environment & Config Files)
 .env
 .env.*
-!.env.example
 !.env.test.example
 *.local
+
+# Auditorías y reportes locales (no versionar)
+AUDITORIA_DENTALCORE.md
+UI_UX_AUDIT_DENTALCORE.md
+docs/audit-log-coverage.md
+
+# Skills locales de agentes
+.agents/
+skills-lock.json
 
 # Logs
 logs/
@@ -74,3 +82,8 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
+
+# Backups de base de datos (Database Backups)
+backups/
+postgres_backups/
+*.dump

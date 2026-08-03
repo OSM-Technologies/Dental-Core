@@ -1,5 +1,7 @@
 import { gql } from '@apollo/client';
 import { useQuery, useMutation } from '@apollo/client/react';
+import { notifySuccess } from '@/lib/toast';
+import { notifyMutationError } from '@/lib/mutationErrors';
 import type { DiagnosisItem } from '../useClinicalRecord';
 
 const DIAGNOSES_QUERY = gql`
@@ -33,8 +35,8 @@ export function useDiagnoses(clinicalRecordId?: string) {
     loading: query.loading,
     error: query.error?.message ?? null,
     add: (input: { clinicalRecordId: string; title: string; description?: string; toothNumber?: number }) =>
-      createDiagnosis({ variables: { input } }).then(() => query.refetch()),
-    archive: (id: string) => archiveDiagnosis({ variables: { id } }).then(() => query.refetch()),
+      createDiagnosis({ variables: { input } }).then(() => { notifySuccess('Diagnóstico registrado'); query.refetch(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo registrar el diagnóstico.'); }),
+    archive: (id: string) => archiveDiagnosis({ variables: { id } }).then(() => { notifySuccess('Diagnóstico archivado'); query.refetch(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo archivar el diagnóstico.'); }),
     refetch: () => query.refetch(),
   };
 }

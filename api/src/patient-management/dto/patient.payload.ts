@@ -26,9 +26,6 @@ export class PatientPayload {
   @Field({ nullable: true })
   address?: string;
 
-  @Field({ nullable: true })
-  allergies?: string;
-
   @Field()
   emergencyContactName: string;
 

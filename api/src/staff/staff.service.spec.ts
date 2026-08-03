@@ -10,6 +10,11 @@ jest.mock('../infrastructure/database/prisma/prisma.service', () => ({
 
 const mockPrisma = {
   clinic: { findFirst: jest.fn() },
+  role: { findUnique: jest.fn() },
+  user: {
+    findUnique: jest.fn(),
+    create: jest.fn(),
+  },
   staffMember: {
     findMany: jest.fn(),
     findUnique: jest.fn(),
@@ -17,6 +22,13 @@ const mockPrisma = {
     create: jest.fn(),
     update: jest.fn(),
   },
+  credential: { upsert: jest.fn() },
+  session: { updateMany: jest.fn() },
+  auditLog: {
+    create: jest.fn().mockResolvedValue({}),
+    createMany: jest.fn().mockResolvedValue({}),
+  },
+  $transaction: jest.fn((callback) => callback(mockPrisma)),
 };
 
 const userMarcus = {
@@ -203,6 +215,113 @@ describe('StaffService', () => {
       mockPrisma.staffMember.update.mockResolvedValue(memberMarcus);
       const result = await service.update('s1', { status: StaffStatus.ACTIVE });
       expect(result.isActive).toBe(true);
+    });
+  });
+
+  describe('createStaffUser', () => {
+    beforeEach(() => {
+      mockPrisma.user.findUnique.mockResolvedValue(null);
+      mockPrisma.role.findUnique.mockResolvedValue({ id: 'r1', code: 'DENTIST' });
+      mockPrisma.clinic.findFirst.mockResolvedValue({ id: 'c1' });
+      mockPrisma.staffMember.create.mockResolvedValue({ id: 's1' });
+      mockPrisma.staffMember.findUnique.mockResolvedValue(memberMarcus);
+      mockPrisma.user.create.mockResolvedValue({ id: 'u-new' });
+    });
+
+    it('creates user, credential, role assignment and staff member', async () => {
+      await service.createStaffUser('actor-1', {
+        firstName: 'Marcus',
+        lastName: 'Chen',
+        email: 'marcus@dc.com',
+        roleCode: 'DENTIST',
+      });
+
+      expect(mockPrisma.user.findUnique).toHaveBeenCalledWith({
+        where: { email: 'marcus@dc.com' },
+      });
+      expect(mockPrisma.$transaction).toHaveBeenCalled();
+      const txData = mockPrisma.user.create.mock.calls[0][0].data;
+      expect(txData.firstName).toBe('Marcus');
+      expect(txData.credential.create.mustChangePassword).toBe(true);
+      expect(txData.userRoles.create.roleId).toBe('r1');
+      expect(txData.userRoles.create.assignedById).toBe('actor-1');
+    });
+
+    it('returns a generated temporary password when none is provided', async () => {
+      const result = await service.createStaffUser('actor-1', {
+        firstName: 'Marcus',
+        lastName: 'Chen',
+        email: 'marcus@dc.com',
+        roleCode: 'DENTIST',
+      });
+      expect(result.temporaryPassword).toBeDefined();
+      expect(result.temporaryPassword).toHaveLength(15);
+      expect(result.staff.role).toBe('SENIOR_DENTIST');
+    });
+
+    it('does not return a temporary password when one is provided', async () => {
+      const result = await service.createStaffUser('actor-1', {
+        firstName: 'Marcus',
+        lastName: 'Chen',
+        email: 'marcus@dc.com',
+        roleCode: 'DENTIST',
+        password: 'CustomPass1!',
+      });
+      expect(result.temporaryPassword).toBeUndefined();
+    });
+
+    it('throws if the email is already registered', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue({ id: 'u1' });
+      await expect(
+        service.createStaffUser('actor-1', {
+          firstName: 'Marcus',
+          lastName: 'Chen',
+          email: 'marcus@dc.com',
+          roleCode: 'DENTIST',
+        }),
+      ).rejects.toThrow('Email is already registered');
+    });
+
+    it('throws if the role does not exist', async () => {
+      mockPrisma.role.findUnique.mockResolvedValue(null);
+      await expect(
+        service.createStaffUser('actor-1', {
+          firstName: 'Marcus',
+          lastName: 'Chen',
+          email: 'marcus@dc.com',
+          roleCode: 'NOPE',
+        }),
+      ).rejects.toThrow('Role "NOPE" not found');
+    });
+  });
+
+  describe('updateStaffPassword', () => {
+    beforeEach(() => {
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 'u1',
+        credential: { passwordHash: 'old-hash' },
+      });
+    });
+
+    it('updates the credential hash and revokes active sessions', async () => {
+      const result = await service.updateStaffPassword('actor-1', 'u1', 'NewPass123!');
+
+      expect(result).toBe(true);
+      expect(mockPrisma.$transaction).toHaveBeenCalled();
+      const updateData = mockPrisma.credential.upsert.mock.calls[0][0];
+      expect(updateData.where.userId).toBe('u1');
+      expect(updateData.update.mustChangePassword).toBe(false);
+      expect(mockPrisma.session.updateMany).toHaveBeenCalledWith({
+        where: { userId: 'u1', status: 'ACTIVE' },
+        data: expect.objectContaining({ status: 'REVOKED' }),
+      });
+    });
+
+    it('throws if the user does not exist', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue(null);
+      await expect(
+        service.updateStaffPassword('actor-1', 'missing', 'NewPass123!'),
+      ).rejects.toThrow('User not found');
     });
   });
 });

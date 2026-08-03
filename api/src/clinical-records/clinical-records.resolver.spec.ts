@@ -49,6 +49,14 @@ const mockSvc = () => ({
   getTimeline: jest.fn(),
 });
 
+const mockUser = {
+  sub: 'u1',
+  email: 'a@b.com',
+  roles: ['DENTIST'],
+  permissions: ['clinical_record.read'],
+  clinicId: 'clinic-1',
+};
+
 describe('ClinicalRecordsResolver', () => {
   let resolver: ClinicalRecordsResolver;
   let s: ReturnType<typeof mockSvc>;
@@ -79,16 +87,16 @@ describe('ClinicalRecordsResolver', () => {
       createdAt: new Date(),
       updatedAt: new Date(),
     });
-    const r = await resolver.clinicalRecordByPatientId('p1');
-    expect(s.findByPatientId).toHaveBeenCalledWith('p1');
-    expect(r.id).toBe('cr1');
+    const r = await resolver.clinicalRecordByPatientId(mockUser, 'p1');
+    expect(s.findByPatientId).toHaveBeenCalledWith('p1', 'clinic-1');
+    expect(r?.id).toBe('cr1');
   });
 
   it('returns null when the patient does not have a clinical record', async () => {
     s.findByPatientId.mockResolvedValue(null);
 
     await expect(
-      resolver.clinicalRecordByPatientId('p1'),
+      resolver.clinicalRecordByPatientId(mockUser, 'p1'),
     ).resolves.toBeNull();
   });
 
@@ -97,21 +105,16 @@ describe('ClinicalRecordsResolver', () => {
       patientId: 'p1',
       patientName: 'Test',
     });
-    const r = await resolver.patientClinicalSummary('p1');
-    expect(s.getPatientSummary).toHaveBeenCalledWith('p1');
+    const r = await resolver.patientClinicalSummary(mockUser, 'p1');
+    expect(s.getPatientSummary).toHaveBeenCalledWith('p1', 'clinic-1');
     expect(r.patientName).toBe('Test');
   });
 
   it('createClinicalRecord delegates with current user', async () => {
     s.create.mockResolvedValue({} as any);
     const input: CreateClinicalRecordInput = { patientId: 'p1' };
-    resolver.createClinicalRecord(input, {
-      sub: 'u1',
-      email: 'a@b.com',
-      roles: [],
-      permissions: [],
-    });
-    expect(s.create).toHaveBeenCalledWith(input, 'u1');
+    resolver.createClinicalRecord(input, mockUser);
+    expect(s.create).toHaveBeenCalledWith(input, 'u1', 'clinic-1');
   });
 
   it('addAllergy delegates with current user', async () => {
@@ -120,25 +123,15 @@ describe('ClinicalRecordsResolver', () => {
       clinicalRecordId: 'cr1',
       allergen: 'Penicillin',
     };
-    resolver.addPatientAllergy(input, {
-      sub: 'u1',
-      email: '',
-      roles: [],
-      permissions: [],
-    });
-    expect(s.addAllergy).toHaveBeenCalledWith(input, 'u1');
+    resolver.addPatientAllergy(input, mockUser);
+    expect(s.addAllergy).toHaveBeenCalledWith(input, 'u1', 'clinic-1');
   });
 
   it('addMedication delegates with current user', async () => {
     s.addMedication.mockResolvedValue({} as any);
     const input: MedicationInput = { clinicalRecordId: 'cr1', name: 'Test' };
-    resolver.addPatientMedication(input, {
-      sub: 'u1',
-      email: '',
-      roles: [],
-      permissions: [],
-    });
-    expect(s.addMedication).toHaveBeenCalledWith(input, 'u1');
+    resolver.addPatientMedication(input, mockUser);
+    expect(s.addMedication).toHaveBeenCalledWith(input, 'u1', 'clinic-1');
   });
 
   it('addHistory delegates with current user', async () => {
@@ -147,13 +140,8 @@ describe('ClinicalRecordsResolver', () => {
       clinicalRecordId: 'cr1',
       condition: 'Test',
     };
-    resolver.addMedicalHistoryEntry(input, {
-      sub: 'u1',
-      email: '',
-      roles: [],
-      permissions: [],
-    });
-    expect(s.addHistory).toHaveBeenCalledWith(input, 'u1');
+    resolver.addMedicalHistoryEntry(input, mockUser);
+    expect(s.addHistory).toHaveBeenCalledWith(input, 'u1', 'clinic-1');
   });
 
   it('listAllergies delegates', async () => {
@@ -169,7 +157,7 @@ describe('ClinicalRecordsResolver', () => {
         updatedAt: new Date(),
       } as any,
     ]);
-    const r = await resolver.allergiesByPatient('cr1');
+    const r = await resolver.allergiesByPatient(mockUser, 'cr1');
     expect(r).toHaveLength(1);
   });
 
@@ -185,7 +173,7 @@ describe('ClinicalRecordsResolver', () => {
         updatedAt: new Date(),
       } as any,
     ]);
-    const r = await resolver.medicationsByPatient('cr1');
+    const r = await resolver.medicationsByPatient(mockUser, 'cr1');
     expect(r).toHaveLength(1);
   });
 });

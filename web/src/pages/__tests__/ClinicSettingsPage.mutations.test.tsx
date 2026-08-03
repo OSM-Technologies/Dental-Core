@@ -7,7 +7,6 @@ const clinicMocks = vi.hoisted(() => ({
   updateClinic: vi.fn(),
   updateBusinessHours: vi.fn(),
   updatePreferences: vi.fn(),
-  deactivate: vi.fn(),
 }));
 
 vi.mock('@/hooks/useClinicSettings', () => ({
@@ -28,7 +27,10 @@ vi.mock('@/hooks/useClinicSettings', () => ({
       autoSyncEnabled: false,
       theme: 'light',
       isActive: true,
-      businessHours: [],
+      businessHours: [
+        { id: 'h1', dayOfWeek: 1, openTime: '08:00', closeTime: '18:00', isClosed: false },
+        { id: 'h2', dayOfWeek: 6, openTime: '00:00', closeTime: '00:00', isClosed: true },
+      ],
       staffMembers: [],
     },
     loading: false,
@@ -51,13 +53,11 @@ describe('ClinicSettingsPage mutation safety', () => {
         'clinic_settings.update',
         'clinic_settings.business_hours.update',
         'clinic_settings.preferences.update',
-        'clinic_settings.deactivate',
       ],
     });
     clinicMocks.updateClinic.mockResolvedValue(undefined);
     clinicMocks.updateBusinessHours.mockResolvedValue(undefined);
     clinicMocks.updatePreferences.mockResolvedValue(undefined);
-    clinicMocks.deactivate.mockResolvedValue(undefined);
   });
 
   it('keeps profile editing active when saving fails', async () => {
@@ -96,6 +96,8 @@ describe('ClinicSettingsPage mutation safety', () => {
       phone: '5551234567',
       email: 'centro@dentalcore.test',
       website: 'https://dentalcore.test',
+      timezone: 'America/Mexico_City',
+      logoUrl: '',
     });
     expect(screen.getByRole('button', { name: 'Edit Profile' })).toBeVisible();
   });
@@ -114,18 +116,6 @@ describe('ClinicSettingsPage mutation safety', () => {
     expect(clinicMocks.updateClinic).not.toHaveBeenCalled();
   });
 
-  it('keeps deactivation confirmation open when the mutation fails', async () => {
-    const user = userEvent.setup();
-    clinicMocks.deactivate.mockRejectedValueOnce(new Error('internal detail'));
-    render(<ClinicSettingsPage />);
-
-    await user.click(screen.getByRole('button', { name: 'Deactivate Clinic' }));
-    await user.click(screen.getByRole('button', { name: 'Deactivate Clinic' }));
-
-    expect(await screen.findByText('No se pudo desactivar la clínica.')).toBeVisible();
-    expect(screen.getByRole('dialog')).toBeVisible();
-  });
-
   it('provides accessible names for profile fields and preferences', async () => {
     const user = userEvent.setup();
     render(<ClinicSettingsPage />);
@@ -135,9 +125,28 @@ describe('ClinicSettingsPage mutation safety', () => {
     expect(screen.getByLabelText('Clinic Name')).toHaveAttribute('id', 'clinic-name');
     expect(screen.getByLabelText('Email')).toHaveAttribute('id', 'clinic-email');
     expect(screen.getByLabelText('Website')).toHaveAttribute('id', 'clinic-website');
+    expect(screen.getByLabelText('Timezone')).toHaveAttribute('id', 'clinic-timezone');
+    expect(screen.getByLabelText('Logo URL')).toHaveAttribute('id', 'clinic-logo');
     expect(screen.getByRole('switch', { name: 'SMS Notifications' })).toBeVisible();
     expect(screen.getByRole('switch', { name: 'Automated Sync' })).toBeVisible();
-    expect(screen.getByRole('tablist', { name: 'Display Theme' })).toBeVisible();
+  });
+
+  it('submits timezone and logo with the profile', async () => {
+    const user = userEvent.setup();
+    render(<ClinicSettingsPage />);
+
+    await user.click(screen.getByRole('button', { name: 'Edit Profile' }));
+    await user.selectOptions(screen.getByLabelText('Timezone'), 'America/Monterrey');
+    await user.clear(screen.getByLabelText('Logo URL'));
+    await user.type(screen.getByLabelText('Logo URL'), 'https://dentalcore.test/logo.png');
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    expect(clinicMocks.updateClinic).toHaveBeenCalledWith(
+      expect.objectContaining({
+        timezone: 'America/Monterrey',
+        logoUrl: 'https://dentalcore.test/logo.png',
+      }),
+    );
   });
 
   it('renders settings without mutation controls for a read-only user', () => {
@@ -148,12 +157,37 @@ describe('ClinicSettingsPage mutation safety', () => {
 
     expect(screen.queryByRole('button', { name: 'Edit Profile' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Modify Schedule' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Deactivate Clinic' })).toBeNull();
     expect(
       screen.getByRole('switch', { name: 'SMS Notifications' }),
     ).toHaveAttribute('aria-disabled', 'true');
     expect(
       screen.getByRole('switch', { name: 'Automated Sync' }),
     ).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('edits business hours with hour and minute selects', async () => {
+    const user = userEvent.setup();
+    clinicMocks.updateBusinessHours.mockResolvedValue(undefined);
+    render(<ClinicSettingsPage />);
+
+    await user.click(screen.getByRole('button', { name: 'Modify Schedule' }));
+
+    const openHour = screen.getByRole('button', { name: 'Mon opening time hora' });
+    const openMinute = screen.getByRole('button', { name: 'Mon opening time minutos' });
+    const closeHour = screen.getByRole('button', { name: 'Mon closing time hora' });
+    expect(openHour).toHaveTextContent('08');
+    expect(openMinute).toHaveTextContent('00');
+    expect(closeHour).toHaveTextContent('18');
+
+    await user.click(openHour);
+    await user.click(screen.getByRole('option', { name: '09' }));
+    await user.click(openMinute);
+    await user.click(screen.getByRole('option', { name: '30' }));
+    await user.click(screen.getByRole('button', { name: 'Modify Schedule' }));
+
+    expect(clinicMocks.updateBusinessHours).toHaveBeenCalledWith([
+      { dayOfWeek: 1, openTime: '09:30', closeTime: '18:00', isClosed: false },
+      { dayOfWeek: 6, openTime: '00:00', closeTime: '00:00', isClosed: true },
+    ]);
   });
 });

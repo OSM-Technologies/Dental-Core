@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { UserMenu } from '../UserMenu';
+import { clearSession, getStoredUser, setSession } from '@/lib/auth';
 
 const mocks = vi.hoisted(() => ({
   clearStore: vi.fn(() => Promise.resolve()),
@@ -23,19 +24,33 @@ vi.mock('react-router-dom', async () => {
   };
 });
 
+const elena = {
+  id: 'user-1',
+  firstName: 'Elena',
+  lastName: 'Rodriguez',
+  email: 'elena@dc.com',
+  roles: ['DENTIST'],
+  permissions: ['patient.read'],
+};
+
+function seedSession(overrides: Partial<typeof elena> = {}) {
+  setSession({
+    accessToken: 'token',
+    refreshToken: 'refresh',
+    user: { ...elena, ...overrides },
+  });
+}
+
 describe('UserMenu', () => {
   beforeEach(() => {
-    localStorage.clear();
+    clearSession();
     vi.clearAllMocks();
     mocks.clearStore.mockResolvedValue(undefined);
     mocks.mutate.mockResolvedValue(undefined);
   });
 
   it('shows initials from stored user', () => {
-    localStorage.setItem('accessToken', 'token');
-    localStorage.setItem('user', JSON.stringify({
-      firstName: 'Elena', lastName: 'Rodriguez', email: 'elena@dc.com',
-    }));
+    seedSession();
 
     render(
       <MemoryRouter>
@@ -49,8 +64,6 @@ describe('UserMenu', () => {
   });
 
   it('shows fallback initials when no user stored', () => {
-    localStorage.setItem('accessToken', 'token');
-
     render(
       <MemoryRouter>
         <UserMenu />
@@ -61,24 +74,8 @@ describe('UserMenu', () => {
     expect(screen.getByText('Loading...')).toBeDefined();
   });
 
-  it('handles invalid JSON in localStorage gracefully', () => {
-    localStorage.setItem('accessToken', 'token');
-    localStorage.setItem('user', '{bad json');
-
-    render(
-      <MemoryRouter>
-        <UserMenu />
-      </MemoryRouter>,
-    );
-
-    expect(screen.getByText('??')).toBeDefined();
-  });
-
   it('collapsed mode shows only avatar button', () => {
-    localStorage.setItem('accessToken', 'token');
-    localStorage.setItem('user', JSON.stringify({
-      firstName: 'Elena', lastName: 'Rodriguez', email: 'elena@dc.com',
-    }));
+    seedSession();
 
     render(
       <MemoryRouter>
@@ -91,11 +88,7 @@ describe('UserMenu', () => {
   });
 
   it('logout button calls backend and then clears local session', async () => {
-    localStorage.setItem('accessToken', 'token');
-    localStorage.setItem('refreshToken', 'refresh');
-    localStorage.setItem('user', JSON.stringify({
-      firstName: 'Elena', lastName: 'Rodriguez', email: 'elena@dc.com',
-    }));
+    seedSession();
 
     render(
       <MemoryRouter>
@@ -113,20 +106,14 @@ describe('UserMenu', () => {
       expect(mocks.mutate).toHaveBeenCalledTimes(1);
     });
 
-    expect(localStorage.getItem('accessToken')).toBeNull();
-    expect(localStorage.getItem('refreshToken')).toBeNull();
-    expect(localStorage.getItem('user')).toBeNull();
+    expect(getStoredUser()).toBeNull();
     expect(mocks.clearStore).toHaveBeenCalledTimes(1);
     expect(mocks.navigate).toHaveBeenCalledWith('/login', { replace: true });
   });
 
   it('clears local session even when backend logout fails', async () => {
     mocks.mutate.mockRejectedValueOnce(new Error('Unauthorized'));
-    localStorage.setItem('accessToken', 'token');
-    localStorage.setItem('refreshToken', 'refresh');
-    localStorage.setItem('user', JSON.stringify({
-      firstName: 'Elena', lastName: 'Rodriguez', email: 'elena@dc.com',
-    }));
+    seedSession();
 
     render(
       <MemoryRouter>
@@ -139,10 +126,8 @@ describe('UserMenu', () => {
     fireEvent.click(screen.getByText('Cerrar sesión'));
 
     await waitFor(() => {
-      expect(localStorage.getItem('accessToken')).toBeNull();
+      expect(getStoredUser()).toBeNull();
     });
-    expect(localStorage.getItem('refreshToken')).toBeNull();
-    expect(localStorage.getItem('user')).toBeNull();
     expect(mocks.clearStore).toHaveBeenCalledTimes(1);
   });
 });

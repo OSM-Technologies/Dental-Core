@@ -18,6 +18,7 @@ const LOGIN_MUTATION = gql`
     login(input: $input) {
       accessToken
       refreshToken
+      mustChangePassword
       user {
         id
         email
@@ -40,6 +41,7 @@ export default function Login() {
     login: {
       accessToken: string;
       refreshToken: string;
+      mustChangePassword?: boolean;
       user: {
         id: string;
         email: string;
@@ -58,7 +60,7 @@ export default function Login() {
       if (!data) return;
       setSession(data.login);
       apolloClient.clearStore().then(() => {
-        navigate('/dashboard', { replace: true });
+        navigate(data.login.mustChangePassword ? '/change-password' : '/dashboard', { replace: true });
       });
     },
     onError: () => {
@@ -110,7 +112,7 @@ export default function Login() {
                 <Input
                   id="email"
                   type="email"
-                  placeholder="Ingresa tu correo"
+                  placeholder="nombre@ejemplo.com"
                   value={email}
                   onChange={(e) => { setEmail(e.target.value); setError(''); }}
                   className={cn('pl-10', emailInvalid && 'border-destructive')}

@@ -20,6 +20,7 @@ import {
   TreatmentPlanPagePayload,
 } from './dto/treatment-plan.payload';
 import type { Prisma } from '../generated/prisma/client';
+import type { AuditAction } from '../generated/prisma/enums';
 
 type TP = any;
 type TPI = any;
@@ -32,13 +33,14 @@ export class TreatmentPlansService {
   // ═══ Queries ═══
 
   async findByPatient(
+    clinicId: string,
     patientId: string,
     filter?: TreatmentPlanFilterInput,
     skip = 0,
     take = 20,
   ): Promise<TreatmentPlanPagePayload> {
     const safeTake = Math.min(take, 100);
-    const where: any = { patientId, archivedAt: null };
+    const where: any = { patientId, clinicId, archivedAt: null };
     if (filter?.status) where.status = filter.status;
     if (filter?.search)
       where.title = { contains: filter.search, mode: 'insensitive' };
@@ -58,9 +60,9 @@ export class TreatmentPlansService {
     return { items: items.map((p: TP) => this.mapPlan(p)), total, skip, take: safeTake };
   }
 
-  async findById(id: string): Promise<TreatmentPlanPayload> {
-    const plan = await this.prisma.treatmentPlan.findUnique({
-      where: { id },
+  async findById(id: string, clinicId: string): Promise<TreatmentPlanPayload> {
+    const plan = await this.prisma.treatmentPlan.findFirst({
+      where: { id, clinicId },
       include: {
         items: { orderBy: { displayOrder: 'asc' } },
         sessions: { orderBy: { sessionNumber: 'asc' } },
@@ -76,17 +78,18 @@ export class TreatmentPlansService {
   async create(
     input: CreateTreatmentPlanInput,
     userId: string,
+    clinicId: string,
   ): Promise<TreatmentPlanPayload> {
-    const patient = await this.prisma.patient.findUnique({
-      where: { id: input.patientId },
+    const patient = await this.prisma.patient.findFirst({
+      where: { id: input.patientId, clinicId },
     });
     if (!patient || patient.deletedAt)
       throw new NotFoundException('Patient not found');
     if (!patient.isActive)
       throw new BadRequestException('Cannot create plan for inactive patient');
     if (input.clinicalRecordId) {
-      const cr = await this.prisma.clinicalRecord.findUnique({
-        where: { id: input.clinicalRecordId },
+      const cr = await this.prisma.clinicalRecord.findFirst({
+        where: { id: input.clinicalRecordId, clinicId },
       });
       if (!cr || cr.patientId !== input.patientId)
         throw new BadRequestException(
@@ -96,6 +99,7 @@ export class TreatmentPlansService {
     const plan = await this.prisma.treatmentPlan.create({
       data: {
         patientId: input.patientId,
+        clinicId,
         clinicalRecordId: input.clinicalRecordId || undefined,
         title: input.title.trim(),
         description: input.description?.trim() || undefined,
@@ -111,6 +115,8 @@ export class TreatmentPlansService {
       'TreatmentPlan',
       plan.id,
       input.patientId,
+      undefined,
+      clinicId,
     );
     return this.mapPlan(plan);
   }
@@ -119,8 +125,11 @@ export class TreatmentPlansService {
     id: string,
     input: UpdateTreatmentPlanInput,
     userId: string,
+    clinicId: string,
   ): Promise<TreatmentPlanPayload> {
-    const plan = await this.prisma.treatmentPlan.findUnique({ where: { id } });
+    const plan = await this.prisma.treatmentPlan.findFirst({
+      where: { id, clinicId },
+    });
     if (!plan) throw new NotFoundException('Treatment plan not found');
     if (['COMPLETED', 'CANCELLED'].includes(plan.status))
       throw new BadRequestException(`Cannot edit a ${plan.status} plan`);
@@ -146,6 +155,8 @@ export class TreatmentPlansService {
       'TreatmentPlan',
       id,
       plan.patientId,
+      undefined,
+      clinicId,
     );
     return this.mapPlan(updated);
   }
@@ -155,9 +166,10 @@ export class TreatmentPlansService {
   async addItem(
     input: AddTreatmentPlanItemInput,
     userId: string,
+    clinicId: string,
   ): Promise<TreatmentPlanPayload> {
-    const plan = await this.prisma.treatmentPlan.findUnique({
-      where: { id: input.treatmentPlanId },
+    const plan = await this.prisma.treatmentPlan.findFirst({
+      where: { id: input.treatmentPlanId, clinicId },
     });
     if (!plan) throw new NotFoundException('Plan not found');
     if (['COMPLETED', 'CANCELLED'].includes(plan.status))
@@ -170,8 +182,8 @@ export class TreatmentPlansService {
     if (!treatment || !treatment.isActive)
       throw new BadRequestException('Treatment not found or inactive');
     if (input.diagnosisId) {
-      const diag = await this.prisma.diagnosis.findUnique({
-        where: { id: input.diagnosisId },
+      const diag = await this.prisma.diagnosis.findFirst({
+        where: { id: input.diagnosisId, clinicalRecord: { clinicId } },
       });
       if (!diag || diag.clinicalRecordId !== plan.clinicalRecordId)
         throw new BadRequestException(
@@ -207,7 +219,7 @@ export class TreatmentPlansService {
           input.estimatedDurationMinutes ?? treatment.estimatedDuration,
         plannedSessions: input.plannedSessions || 1,
         completedSessions: 0,
-        treatmentSnapshot: snapshot as any,
+        treatmentSnapshot: snapshot as Prisma.InputJsonValue,
         notes: input.notes?.trim() || undefined,
         displayOrder: (maxOrder._max.displayOrder || 0) + 1,
         createdById: userId,
@@ -220,17 +232,20 @@ export class TreatmentPlansService {
       'TreatmentPlanItem',
       input.treatmentPlanId,
       plan.patientId,
+      undefined,
+      clinicId,
     );
-    return this.findById(plan.id);
+    return this.findById(plan.id, clinicId);
   }
 
   async updateItem(
     id: string,
     input: UpdateTreatmentPlanItemInput,
     userId: string,
+    clinicId: string,
   ): Promise<TreatmentPlanPayload> {
-    const item = await this.prisma.treatmentPlanItem.findUnique({
-      where: { id },
+    const item = await this.prisma.treatmentPlanItem.findFirst({
+      where: { id, treatmentPlan: { clinicId } },
       include: { treatmentPlan: true },
     });
     if (!item) throw new NotFoundException('Item not found');
@@ -263,12 +278,16 @@ export class TreatmentPlansService {
       data.subtotal = qty * price;
     }
     await this.prisma.treatmentPlanItem.update({ where: { id }, data });
-    return this.findById(item.treatmentPlanId);
+    return this.findById(item.treatmentPlanId, clinicId);
   }
 
-  async archiveItem(id: string, userId: string): Promise<TreatmentPlanPayload> {
-    const item = await this.prisma.treatmentPlanItem.findUnique({
-      where: { id },
+  async archiveItem(
+    id: string,
+    userId: string,
+    clinicId: string,
+  ): Promise<TreatmentPlanPayload> {
+    const item = await this.prisma.treatmentPlanItem.findFirst({
+      where: { id, treatmentPlan: { clinicId } },
       include: { treatmentPlan: true },
     });
     if (!item) throw new NotFoundException('Item not found');
@@ -278,14 +297,18 @@ export class TreatmentPlansService {
       where: { id },
       data: { archivedAt: new Date(), updatedById: userId },
     });
-    return this.findById(item.treatmentPlanId);
+    return this.findById(item.treatmentPlanId, clinicId);
   }
 
   // ═══ Status transitions ═══
 
-  async approve(id: string, userId: string): Promise<TreatmentPlanPayload> {
-    const plan = await this.prisma.treatmentPlan.findUnique({
-      where: { id },
+  async approve(
+    id: string,
+    userId: string,
+    clinicId: string,
+  ): Promise<TreatmentPlanPayload> {
+    const plan = await this.prisma.treatmentPlan.findFirst({
+      where: { id, clinicId },
       include: { items: true },
     });
     if (!plan) throw new NotFoundException('Plan not found');
@@ -312,12 +335,20 @@ export class TreatmentPlansService {
       'TreatmentPlan',
       id,
       plan.patientId,
+      undefined,
+      clinicId,
     );
     return this.mapPlan(updated);
   }
 
-  async start(id: string, userId: string): Promise<TreatmentPlanPayload> {
-    const plan = await this.prisma.treatmentPlan.findUnique({ where: { id } });
+  async start(
+    id: string,
+    userId: string,
+    clinicId: string,
+  ): Promise<TreatmentPlanPayload> {
+    const plan = await this.prisma.treatmentPlan.findFirst({
+      where: { id, clinicId },
+    });
     if (!plan) throw new NotFoundException('Plan not found');
     if (plan.status !== 'APPROVED')
       throw new BadRequestException(`Cannot start a ${plan.status} plan`);
@@ -339,13 +370,19 @@ export class TreatmentPlansService {
       'TreatmentPlan',
       id,
       plan.patientId,
+      undefined,
+      clinicId,
     );
     return this.mapPlan(updated);
   }
 
-  async complete(id: string, userId: string): Promise<TreatmentPlanPayload> {
-    const plan = await this.prisma.treatmentPlan.findUnique({
-      where: { id },
+  async complete(
+    id: string,
+    userId: string,
+    clinicId: string,
+  ): Promise<TreatmentPlanPayload> {
+    const plan = await this.prisma.treatmentPlan.findFirst({
+      where: { id, clinicId },
       include: { items: true, sessions: true },
     });
     if (!plan) throw new NotFoundException('Plan not found');
@@ -375,6 +412,8 @@ export class TreatmentPlansService {
       'TreatmentPlan',
       id,
       plan.patientId,
+      undefined,
+      clinicId,
     );
     return this.mapPlan(updated);
   }
@@ -383,10 +422,13 @@ export class TreatmentPlansService {
     id: string,
     input: CancelTreatmentPlanInput,
     userId: string,
+    clinicId: string,
   ): Promise<TreatmentPlanPayload> {
     if (!input.reason?.trim())
       throw new BadRequestException('Cancellation reason is required');
-    const plan = await this.prisma.treatmentPlan.findUnique({ where: { id } });
+    const plan = await this.prisma.treatmentPlan.findFirst({
+      where: { id, clinicId },
+    });
     if (!plan) throw new NotFoundException('Plan not found');
     if (['COMPLETED', 'CANCELLED'].includes(plan.status))
       throw new BadRequestException(`Cannot cancel a ${plan.status} plan`);
@@ -411,6 +453,7 @@ export class TreatmentPlansService {
       id,
       plan.patientId,
       { reason: input.reason.trim() },
+      clinicId,
     );
     return this.mapPlan(updated);
   }
@@ -420,9 +463,10 @@ export class TreatmentPlansService {
   async createSessions(
     planId: string,
     userId: string,
+    clinicId: string,
   ): Promise<TreatmentPlanPayload> {
-    const plan = await this.prisma.treatmentPlan.findUnique({
-      where: { id: planId },
+    const plan = await this.prisma.treatmentPlan.findFirst({
+      where: { id: planId, clinicId },
       include: { items: true },
     });
     if (!plan) throw new NotFoundException('Plan not found');
@@ -431,7 +475,7 @@ export class TreatmentPlansService {
     const existing = await this.prisma.treatmentPlanSession.findMany({
       where: { treatmentPlanId: planId },
     });
-    if (existing.length > 0) return this.findById(planId);
+    if (existing.length > 0) return this.findById(planId, clinicId);
     const activeItems = plan.items.filter((i: TPI) => !i.archivedAt);
     let sn = 0;
     for (const item of activeItems) {
@@ -447,19 +491,19 @@ export class TreatmentPlansService {
         });
       }
     }
-    return this.findById(planId);
+    return this.findById(planId, clinicId);
   }
 
   async completeSession(
     input: CompleteSessionInput,
     userId: string,
+    clinicId: string,
   ): Promise<TreatmentPlanPayload> {
-    const session = await this.prisma.treatmentPlanSession.findUnique({
+    const session = await this.prisma.treatmentPlanSession.findFirst({
       where: {
-        treatmentPlanId_sessionNumber: {
-          treatmentPlanId: input.treatmentPlanId,
-          sessionNumber: input.sessionNumber,
-        },
+        treatmentPlanId: input.treatmentPlanId,
+        sessionNumber: input.sessionNumber,
+        treatmentPlan: { clinicId },
       },
     });
     if (!session) throw new NotFoundException('Session not found');
@@ -472,12 +516,12 @@ export class TreatmentPlansService {
       notes: input.notes?.trim() || undefined,
     };
     if (input.appointmentId) {
-      const appt = await this.prisma.appointment.findUnique({
-        where: { id: input.appointmentId },
+      const appt = await this.prisma.appointment.findFirst({
+        where: { id: input.appointmentId, clinicId },
       });
       if (!appt) throw new NotFoundException('Appointment not found');
-      const plan = await this.prisma.treatmentPlan.findUnique({
-        where: { id: input.treatmentPlanId },
+      const plan = await this.prisma.treatmentPlan.findFirst({
+        where: { id: input.treatmentPlanId, clinicId },
       });
       if (appt.patientId !== plan?.patientId)
         throw new BadRequestException(
@@ -500,8 +544,8 @@ export class TreatmentPlansService {
         });
       }
     }
-    const plan = await this.prisma.treatmentPlan.findUnique({
-      where: { id: input.treatmentPlanId },
+    const plan = await this.prisma.treatmentPlan.findFirst({
+      where: { id: input.treatmentPlanId, clinicId },
     });
     if (plan?.status === 'APPROVED') {
       await this.prisma.treatmentPlan.update({
@@ -509,7 +553,7 @@ export class TreatmentPlansService {
         data: { status: 'IN_PROGRESS', startedAt: new Date() },
       });
     }
-    return this.findById(input.treatmentPlanId);
+    return this.findById(input.treatmentPlanId, clinicId);
   }
 
   // ═══ Helpers ═══
@@ -569,7 +613,7 @@ export class TreatmentPlansService {
         id: i.id,
         treatmentPlanId: i.treatmentPlanId,
         treatmentId: i.treatmentId,
-        treatmentName: (i.treatmentSnapshot as any)?.name || '',
+        treatmentName: (i.treatmentSnapshot as { name?: string } | null)?.name || '',
         diagnosisId: i.diagnosisId ?? undefined,
         toothNumber: i.toothNumber ?? undefined,
         quantity: i.quantity,
@@ -578,7 +622,7 @@ export class TreatmentPlansService {
         estimatedDurationMinutes: i.estimatedDurationMinutes,
         plannedSessions: i.plannedSessions,
         completedSessions: i.completedSessions,
-        treatmentSnapshot: i.treatmentSnapshot as any,
+        treatmentSnapshot: i.treatmentSnapshot as Prisma.InputJsonValue,
         notes: i.notes ?? undefined,
         displayOrder: i.displayOrder,
         createdById: i.createdById,
@@ -607,11 +651,13 @@ export class TreatmentPlansService {
     resourceId: string,
     patientId: string,
     extra?: any,
+    clinicId?: string | null,
   ) {
     await this.prisma.auditLog.create({
       data: {
         userId,
-        action: action as any,
+        clinicId: clinicId ?? undefined,
+        action: action as AuditAction,
         resourceType,
         resourceId,
         metadata: { patientId, ...(extra || {}) },

@@ -4,6 +4,7 @@ import {
   BadRequestException,
   NotFoundException,
 } from '@nestjs/common';
+import { daysFromNow } from '../../test/helpers/dates';
 import { ClinicalRecordsService } from './clinical-records.service';
 import { PrismaService } from '../infrastructure/database/prisma/prisma.service';
 import { AppLogger } from '../shared/logger.service';
@@ -14,13 +15,15 @@ jest.mock('../infrastructure/database/prisma/prisma.service', () => ({
   PrismaService: jest.fn(),
 }));
 
+const CLINIC_ID = 'clinic-1';
+
 const mockPrisma: any = {
   clinicalRecord: {
-    findUnique: jest.fn(),
+    findFirst: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
   },
-  patient: { findUnique: jest.fn() },
+  patient: { findFirst: jest.fn() },
   medicalHistoryEntry: {
     findUnique: jest.fn(),
     findMany: jest.fn(),
@@ -92,22 +95,22 @@ describe('ClinicalRecordsService', () => {
         createdAt: new Date(),
         updatedAt: new Date(),
       };
-      mockPrisma.clinicalRecord.findUnique.mockResolvedValue(mock);
-      const r = await service.findByPatientId('p1');
-      expect(r.id).toBe('cr1');
+      mockPrisma.clinicalRecord.findFirst.mockResolvedValue(mock);
+      const r = await service.findByPatientId('p1', CLINIC_ID);
+      expect(r?.id).toBe('cr1');
     });
 
     it('returns null if the patient does not have a clinical record', async () => {
-      mockPrisma.clinicalRecord.findUnique.mockResolvedValue(null);
-      await expect(service.findByPatientId('p1')).resolves.toBeNull();
+      mockPrisma.clinicalRecord.findFirst.mockResolvedValue(null);
+      await expect(service.findByPatientId('p1', CLINIC_ID)).resolves.toBeNull();
     });
   });
 
   describe('create', () => {
     it('creates a clinical record', async () => {
       const patient = { id: 'p1', isActive: true, deletedAt: null };
-      mockPrisma.patient.findUnique.mockResolvedValue(patient);
-      mockPrisma.clinicalRecord.findUnique.mockResolvedValue(null);
+      mockPrisma.patient.findFirst.mockResolvedValue(patient);
+      mockPrisma.clinicalRecord.findFirst.mockResolvedValue(null);
       const record = {
         id: 'cr1',
         patientId: 'p1',
@@ -123,18 +126,19 @@ describe('ClinicalRecordsService', () => {
       const r = await service.create(
         { patientId: 'p1', bloodType: 'A+', generalNotes: '' },
         'u1',
+        CLINIC_ID,
       );
       expect(r.id).toBe('cr1');
     });
 
     it('throws if patient already has clinical record', async () => {
-      mockPrisma.patient.findUnique.mockResolvedValue({
+      mockPrisma.patient.findFirst.mockResolvedValue({
         id: 'p1',
         isActive: true,
         deletedAt: null,
       });
-      mockPrisma.clinicalRecord.findUnique.mockResolvedValue({ id: 'cr1' });
-      await expect(service.create({ patientId: 'p1' }, 'u1')).rejects.toThrow(
+      mockPrisma.clinicalRecord.findFirst.mockResolvedValue({ id: 'cr1' });
+      await expect(service.create({ patientId: 'p1' }, 'u1', CLINIC_ID)).rejects.toThrow(
         ConflictException,
       );
     });
@@ -142,7 +146,7 @@ describe('ClinicalRecordsService', () => {
 
   describe('addAllergy', () => {
     it('creates an allergy', async () => {
-      mockPrisma.clinicalRecord.findUnique.mockResolvedValue({ id: 'cr1' });
+      mockPrisma.clinicalRecord.findFirst.mockResolvedValue({ id: 'cr1' });
       mockPrisma.patientAllergy.findFirst.mockResolvedValue(null);
       const allergy = {
         id: 'a1',
@@ -168,17 +172,19 @@ describe('ClinicalRecordsService', () => {
           notes: '',
         },
         'u1',
+        CLINIC_ID,
       );
       expect(r.allergen).toBe('Penicillin');
     });
 
     it('throws on duplicate active allergy', async () => {
-      mockPrisma.clinicalRecord.findUnique.mockResolvedValue({ id: 'cr1' });
+      mockPrisma.clinicalRecord.findFirst.mockResolvedValue({ id: 'cr1' });
       mockPrisma.patientAllergy.findFirst.mockResolvedValue({ id: 'a1' });
       await expect(
         service.addAllergy(
           { clinicalRecordId: 'cr1', allergen: 'Penicillin' },
           'u1',
+          CLINIC_ID,
         ),
       ).rejects.toThrow(ConflictException);
     });
@@ -186,7 +192,7 @@ describe('ClinicalRecordsService', () => {
 
   describe('addMedication', () => {
     it('creates a medication', async () => {
-      mockPrisma.clinicalRecord.findUnique.mockResolvedValue({ id: 'cr1' });
+      mockPrisma.clinicalRecord.findFirst.mockResolvedValue({ id: 'cr1' });
       mockPrisma.patientMedication.findFirst.mockResolvedValue(null);
       const med = {
         id: 'm1',
@@ -218,39 +224,42 @@ describe('ClinicalRecordsService', () => {
           notes: '',
         },
         'u1',
+        CLINIC_ID,
       );
       expect(r.name).toBe('Amoxicillin');
     });
 
     it('throws on duplicate active medication', async () => {
-      mockPrisma.clinicalRecord.findUnique.mockResolvedValue({ id: 'cr1' });
+      mockPrisma.clinicalRecord.findFirst.mockResolvedValue({ id: 'cr1' });
       mockPrisma.patientMedication.findFirst.mockResolvedValue({ id: 'm1' });
       await expect(
         service.addMedication(
           { clinicalRecordId: 'cr1', name: 'Amoxicillin' },
           'u1',
+          CLINIC_ID,
         ),
       ).rejects.toThrow(ConflictException);
     });
 
     it('throws if endDate before startDate', async () => {
-      mockPrisma.clinicalRecord.findUnique.mockResolvedValue({ id: 'cr1' });
+      mockPrisma.clinicalRecord.findFirst.mockResolvedValue({ id: 'cr1' });
       mockPrisma.patientMedication.findFirst.mockResolvedValue(null);
       await expect(
         service.addMedication(
           {
             clinicalRecordId: 'cr1',
             name: 'Test',
-            startedAt: new Date('2026-12-31'),
-            endedAt: new Date('2026-01-01'),
+            startedAt: daysFromNow(2, 9, 0),
+            endedAt: daysFromNow(1, 9, 0),
           },
           'u1',
+          CLINIC_ID,
         ),
       ).rejects.toThrow(BadRequestException);
     });
 
     it('rejects a medication start date in the future', async () => {
-      mockPrisma.clinicalRecord.findUnique.mockResolvedValue({ id: 'cr1' });
+      mockPrisma.clinicalRecord.findFirst.mockResolvedValue({ id: 'cr1' });
       const tomorrow = new Date();
       tomorrow.setDate(tomorrow.getDate() + 1);
 
@@ -262,6 +271,7 @@ describe('ClinicalRecordsService', () => {
             startedAt: tomorrow,
           },
           'u1',
+          CLINIC_ID,
         ),
       ).rejects.toThrow('Medication start date cannot be in the future');
     });
@@ -283,20 +293,20 @@ describe('ClinicalRecordsService', () => {
         createdAt: new Date(),
         updatedAt: new Date(),
       };
-      mockPrisma.patientAllergy.findUnique.mockResolvedValue(allergy);
+      mockPrisma.patientAllergy.findFirst.mockResolvedValue(allergy);
       mockPrisma.patientAllergy.update.mockResolvedValue({
         ...allergy,
         isActive: false,
         archivedAt: new Date(),
         updatedById: 'u1',
       });
-      const r = await service.archiveAllergy('a1', 'u1');
+      const r = await service.archiveAllergy('a1', 'u1', CLINIC_ID);
       expect(r.isActive).toBe(false);
     });
 
     it('throws if allergy not found', async () => {
-      mockPrisma.patientAllergy.findUnique.mockResolvedValue(null);
-      await expect(service.archiveAllergy('bad', 'u1')).rejects.toThrow(
+      mockPrisma.patientAllergy.findFirst.mockResolvedValue(null);
+      await expect(service.archiveAllergy('bad', 'u1', CLINIC_ID)).rejects.toThrow(
         NotFoundException,
       );
     });
@@ -304,7 +314,7 @@ describe('ClinicalRecordsService', () => {
 
   describe('addHistory', () => {
     it('creates history entry', async () => {
-      mockPrisma.clinicalRecord.findUnique.mockResolvedValue({ id: 'cr1' });
+      mockPrisma.clinicalRecord.findFirst.mockResolvedValue({ id: 'cr1' });
       const entry = {
         id: 'h1',
         clinicalRecordId: 'cr1',
@@ -327,12 +337,13 @@ describe('ClinicalRecordsService', () => {
           diagnosedAt: undefined,
         },
         'u1',
+        CLINIC_ID,
       );
       expect(r.condition).toBe('Diabetes');
     });
 
     it('rejects a diagnosis date in the future', async () => {
-      mockPrisma.clinicalRecord.findUnique.mockResolvedValue({ id: 'cr1' });
+      mockPrisma.clinicalRecord.findFirst.mockResolvedValue({ id: 'cr1' });
       const tomorrow = new Date();
       tomorrow.setDate(tomorrow.getDate() + 1);
 
@@ -344,6 +355,7 @@ describe('ClinicalRecordsService', () => {
             diagnosedAt: tomorrow,
           },
           'u1',
+          CLINIC_ID,
         ),
       ).rejects.toThrow('Diagnosed date cannot be in the future');
     });
@@ -351,7 +363,7 @@ describe('ClinicalRecordsService', () => {
 
   describe('updateRecord', () => {
     it('updates clinical record', async () => {
-      mockPrisma.clinicalRecord.findUnique.mockResolvedValue({
+      mockPrisma.clinicalRecord.findFirst.mockResolvedValue({
         id: 'cr1',
         patientId: 'p1',
         status: 'ACTIVE',
@@ -377,6 +389,7 @@ describe('ClinicalRecordsService', () => {
         'cr1',
         { bloodType: 'O+', generalNotes: '' },
         'u2',
+        CLINIC_ID,
       );
       expect(r.bloodType).toBe('O+');
     });

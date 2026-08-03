@@ -1,5 +1,7 @@
 import { gql } from '@apollo/client';
 import { useMutation, useQuery } from '@apollo/client/react';
+import { notifySuccess } from '@/lib/toast';
+import { notifyMutationError } from '@/lib/mutationErrors';
 
 export const CLINIC_SETTINGS_QUERY = gql`
   query ClinicSettings {
@@ -88,6 +90,8 @@ export interface ClinicProfileUpdateInput {
   phone: string;
   email: string;
   website: string;
+  timezone?: string;
+  logoUrl?: string;
 }
 
 export function useClinicSettings() {
@@ -111,12 +115,12 @@ export function useClinicSettings() {
     savingPreferences,
     deactivating,
     updateClinic: (input: ClinicProfileUpdateInput) =>
-      updateClinic({ variables: { input } }).then(r),
+      updateClinic({ variables: { input } }).then(() => { notifySuccess('Perfil de la clínica guardado'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo guardar el perfil de la clínica.'); }),
     updateBusinessHours: (input: Record<string, unknown>[]) =>
-      updateHours({ variables: { input } }).then(r),
+      updateHours({ variables: { input } }).then(() => { notifySuccess('Horario guardado'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo guardar el horario.'); }),
     updatePreferences: (input: Record<string, unknown>) =>
-      updatePreferences({ variables: { input } }).then(r),
-    deactivate: () => deactivateClinic().then(r),
+      updatePreferences({ variables: { input } }).then(() => { notifySuccess('Preferencias actualizadas'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudieron actualizar las preferencias.'); }),
+    deactivate: () => deactivateClinic().then(() => { notifySuccess('Clínica desactivada'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo desactivar la clínica.'); }),
     refetch: r,
   };
 }

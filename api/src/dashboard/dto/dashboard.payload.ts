@@ -20,6 +20,7 @@ export class TreatmentUsage {
 @ObjectType()
 export class UpcomingAppointment {
   @Field() id: string;
+  @Field() patientId: string;
   @Field() patientName: string;
   @Field() staffName: string;
   @Field({ nullable: true }) treatmentName?: string;

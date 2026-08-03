@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   Calendar,
   FlaskConical,
   LayoutDashboard,
@@ -27,6 +28,7 @@ export interface NavItem {
 
 export const NAVIGATION: NavItem[] = [
   { label: 'Dashboard',    path: '/dashboard',   icon: LayoutDashboard, enabled: true,  permission: 'dashboard.read' },
+  { label: 'Reportes',     path: '/reports',     icon: BarChart3,        enabled: true,  permission: 'report.read' },
   { label: 'Pacientes',    path: '/patients',    icon: Users,           enabled: true,  permission: 'patient.read' },
   { label: 'Citas',        path: '/schedule',    icon: Calendar,        enabled: true,  permission: 'appointment.read' },
   { label: 'Personal',     path: '/staff',       icon: UserCog,         enabled: true,  permission: 'staff.read' },
