@@ -1,0 +1,55 @@
+name: Setup Self-Hosted Runner
+
+on:
+  workflow_dispatch:
+
+jobs:
+  setup:
+    name: Install Runner on EC2
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Install actions-runner on EC2
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          script: |
+            set -e
+
+            # Add ubuntu to docker group if needed
+            if ! groups ubuntu | grep -q docker; then
+              sudo usermod -aG docker ubuntu
+            fi
+
+            # Download and install runner if not already
+            if [ ! -f /opt/actions-runner/run.sh ]; then
+              mkdir -p /opt/actions-runner
+              cd /opt/actions-runner
+              VER=$(curl -sL https://github.com/actions/runner/releases/latest | grep -oP 'actions/runner/releases/tag/v\K[0-9]+\.[0-9]+\.[0-9]+' | head -1)
+              curl -fsSL -o runner.tar.gz "https://github.com/actions/runner/releases/download/v${VER}/actions-runner-linux-x64-${VER}.tar.gz"
+              tar xzf runner.tar.gz && rm runner.tar.gz
+              chown -R ubuntu:ubuntu /opt/actions-runner
+              echo "Runner v${VER} installed"
+            else
+              echo "Runner already installed"
+            fi
+
+            # Configure runner (token is one-time; run as ubuntu to get docker access)
+            cd /opt/actions-runner
+            sudo -u ubuntu ./config.sh --unattended \
+              --url https://github.com/KarMa00769/Dental-Core \
+              --token "${RUNNER_TOKEN}" \
+              --name dental-core-prod \
+              --labels production \
+              --work _work \
+              --replace
+
+            # Install and start as systemd service
+            sudo ./svc.sh install ubuntu
+            sudo ./svc.sh start
+            echo "Runner installed and started"
+        env:
+          RUNNER_TOKEN: ${{ secrets.RUNNER_TOKEN }}
