@@ -42,7 +42,7 @@ describe('API (e2e)', () => {
     const result = await loginAs(app, 'admin');
 
     expect(result.accessToken).toBeDefined();
-    expect(result.refreshToken).toBeDefined();
+    expect(result.refreshCookie).toMatch(/^refresh_token=/);
     expect(result.user.email).toBe(TEST_CREDENTIALS.admin.email);
     expect(result.user.roles).toContain('ADMIN');
   });

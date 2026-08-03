@@ -28,7 +28,6 @@ describe('MobileNavigation', () => {
     clearSession();
     setSession({
       accessToken: 'test-token',
-      refreshToken: 'test-refresh',
       user: {
         id: 'user-1',
         firstName: 'Admin',
@@ -67,7 +66,7 @@ describe('MobileNavigation', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText('Dashboard')).toBeDefined();
+    expect(screen.getByText('Tablero')).toBeDefined();
     expect(screen.getByText('Pacientes')).toBeDefined();
     expect(screen.getByText('Citas')).toBeDefined();
     expect(screen.getByText('Personal')).toBeDefined();
@@ -75,7 +74,7 @@ describe('MobileNavigation', () => {
     expect(screen.getByText('Inventario')).toBeDefined();
     expect(screen.getByText('Laboratorio')).toBeDefined();
     expect(screen.getByText('Accesos')).toBeDefined();
-    expect(screen.getByText('Auditoria')).toBeDefined();
+    expect(screen.getByText('Auditoría')).toBeDefined();
     expect(screen.getByText('Configuración')).toBeDefined();
   });
 

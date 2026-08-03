@@ -27,11 +27,20 @@ const mockTreatment: TreatmentPayload = {
 
 const mockService = {
   findAll: jest.fn(),
+  findOptions: jest.fn(),
   findOne: jest.fn(),
   create: jest.fn(),
   update: jest.fn(),
   deactivate: jest.fn(),
   reactivate: jest.fn(),
+};
+
+const CURRENT_USER = {
+  sub: 'user-1',
+  email: 'admin@example.test',
+  clinicId: 'clinic-1',
+  roles: ['ADMIN'],
+  permissions: [],
 };
 
 describe('TreatmentCatalogResolver', () => {
@@ -57,20 +66,20 @@ describe('TreatmentCatalogResolver', () => {
   describe('treatments', () => {
     it('returns all treatments', async () => {
       service.findAll.mockResolvedValue([mockTreatment]);
-      const result = await resolver.treatments();
+      const result = await resolver.treatments(CURRENT_USER);
       expect(result).toHaveLength(1);
       expect(result[0].name).toBe('Prophylaxis Cleaning');
     });
 
     it('passes search term to service', async () => {
       service.findAll.mockResolvedValue([mockTreatment]);
-      await resolver.treatments('cleaning');
-      expect(service.findAll).toHaveBeenCalledWith('cleaning');
+      await resolver.treatments(CURRENT_USER, 'cleaning');
+      expect(service.findAll).toHaveBeenCalledWith('clinic-1', 'cleaning');
     });
 
     it('returns empty array when no treatments', async () => {
       service.findAll.mockResolvedValue([]);
-      const result = await resolver.treatments();
+      const result = await resolver.treatments(CURRENT_USER);
       expect(result).toHaveLength(0);
     });
   });
@@ -78,13 +87,13 @@ describe('TreatmentCatalogResolver', () => {
   describe('treatmentById', () => {
     it('returns a single treatment', async () => {
       service.findOne.mockResolvedValue(mockTreatment);
-      const result = await resolver.treatmentById('1');
+      const result = await resolver.treatmentById('1', CURRENT_USER);
       expect(result.name).toBe('Prophylaxis Cleaning');
     });
 
     it('propagates not found', async () => {
       service.findOne.mockRejectedValue(new Error('Treatment not found'));
-      await expect(resolver.treatmentById('bad-id')).rejects.toThrow(
+      await expect(resolver.treatmentById('bad-id', CURRENT_USER)).rejects.toThrow(
         'Treatment not found',
       );
     });
@@ -103,7 +112,7 @@ describe('TreatmentCatalogResolver', () => {
         name: 'Whitening',
         price: 200,
       });
-      const result = await resolver.createTreatment(input);
+      const result = await resolver.createTreatment(input, CURRENT_USER);
       expect(result.name).toBe('Whitening');
       expect(result.price).toBe(200);
     });
@@ -118,7 +127,7 @@ describe('TreatmentCatalogResolver', () => {
           description: 'desc',
           price: 100,
           estimatedDuration: 30,
-        }),
+        }, CURRENT_USER),
       ).rejects.toThrow('A treatment with this name already exists');
     });
   });
@@ -131,7 +140,7 @@ describe('TreatmentCatalogResolver', () => {
         name: 'Updated',
         price: 150,
       });
-      const result = await resolver.updateTreatment('1', input);
+      const result = await resolver.updateTreatment('1', input, CURRENT_USER);
       expect(result.name).toBe('Updated');
       expect(result.price).toBe(150);
     });
@@ -139,7 +148,7 @@ describe('TreatmentCatalogResolver', () => {
     it('propagates not found on update', async () => {
       service.update.mockRejectedValue(new Error('Treatment not found'));
       await expect(
-        resolver.updateTreatment('bad-id', { name: 'X' }),
+        resolver.updateTreatment('bad-id', { name: 'X' }, CURRENT_USER),
       ).rejects.toThrow('Treatment not found');
     });
   });
@@ -150,13 +159,13 @@ describe('TreatmentCatalogResolver', () => {
         ...mockTreatment,
         isActive: false,
       });
-      const result = await resolver.deactivateTreatment('1');
+      const result = await resolver.deactivateTreatment('1', CURRENT_USER);
       expect(result.isActive).toBe(false);
     });
 
     it('propagates not found on deactivate', async () => {
       service.deactivate.mockRejectedValue(new Error('Treatment not found'));
-      await expect(resolver.deactivateTreatment('bad-id')).rejects.toThrow(
+      await expect(resolver.deactivateTreatment('bad-id', CURRENT_USER)).rejects.toThrow(
         'Treatment not found',
       );
     });
@@ -168,13 +177,13 @@ describe('TreatmentCatalogResolver', () => {
         ...mockTreatment,
         isActive: true,
       });
-      const result = await resolver.reactivateTreatment('1');
+      const result = await resolver.reactivateTreatment('1', CURRENT_USER);
       expect(result.isActive).toBe(true);
     });
 
     it('propagates not found on reactivate', async () => {
       service.reactivate.mockRejectedValue(new Error('Treatment not found'));
-      await expect(resolver.reactivateTreatment('bad-id')).rejects.toThrow(
+      await expect(resolver.reactivateTreatment('bad-id', CURRENT_USER)).rejects.toThrow(
         'Treatment not found',
       );
     });

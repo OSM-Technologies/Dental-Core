@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -34,6 +35,48 @@ describe('DatePicker', () => {
     if (todayButton) fireEvent.click(todayButton);
 
     expect(onChange).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('closes after selecting a historical date through the year dropdown', async () => {
+    const user = userEvent.setup();
+    function ControlledDatePicker() {
+      const [value, setValue] = useState<Date | null>(null);
+      return <DatePicker value={value} onChange={setValue} ariaLabel="Fecha histórica" />;
+    }
+    render(<ControlledDatePicker />);
+
+    await user.click(screen.getByRole('button', { name: 'Fecha histórica' }));
+    const calendar = document.querySelector('[data-slot="calendar"]') as HTMLElement;
+    const yearDropdown = calendar.querySelectorAll<HTMLButtonElement>(
+      'button[aria-haspopup="listbox"]',
+    )[1];
+    await user.click(yearDropdown);
+    await user.click(screen.getByRole('option', { name: '1985', exact: true }));
+
+    const historicalDay = calendar.querySelector<HTMLButtonElement>(
+      '[role="grid"] button:not([disabled])',
+    );
+    expect(historicalDay).not.toBeNull();
+    await user.click(historicalDay!);
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Fecha histórica' })).toHaveTextContent('1985');
+  });
+
+  it('keeps the selected date required and closes when it is chosen again', async () => {
+    const user = userEvent.setup();
+    const selected = new Date(1985, 7, 1);
+    const onChange = vi.fn();
+    render(<DatePicker value={selected} onChange={onChange} ariaLabel="Fecha seleccionada" />);
+
+    await user.click(screen.getByRole('button', { name: 'Fecha seleccionada' }));
+    const selectedDay = document.querySelector<HTMLButtonElement>('[data-selected] button');
+    expect(selectedDay).not.toBeNull();
+    await user.click(selectedDay!);
+
+    expect(onChange).toHaveBeenCalledWith(selected);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('respects ariaLabel prop', () => {

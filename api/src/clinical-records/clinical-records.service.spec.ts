@@ -18,6 +18,9 @@ jest.mock('../infrastructure/database/prisma/prisma.service', () => ({
 const CLINIC_ID = 'clinic-1';
 
 const mockPrisma: any = {
+  $transaction: jest.fn((operation: (tx: typeof mockPrisma) => unknown) =>
+    operation(mockPrisma),
+  ),
   clinicalRecord: {
     findFirst: jest.fn(),
     create: jest.fn(),
@@ -44,7 +47,11 @@ const mockPrisma: any = {
     create: jest.fn(),
     update: jest.fn(),
   },
-  odontogram: { findUnique: jest.fn(), create: jest.fn() },
+  odontogram: {
+    findUnique: jest.fn(),
+    findFirst: jest.fn(),
+    create: jest.fn(),
+  },
   toothRecord: {
     findMany: jest.fn(),
     create: jest.fn(),
@@ -392,6 +399,60 @@ describe('ClinicalRecordsService', () => {
         CLINIC_ID,
       );
       expect(r.bloodType).toBe('O+');
+    });
+  });
+
+  describe('updateTooth', () => {
+    it('supersedes and creates the current tooth record in one transaction', async () => {
+      mockPrisma.clinicalRecord.findFirst.mockResolvedValue({ id: 'cr1' });
+      mockPrisma.odontogram.findFirst.mockResolvedValue({ id: 'odontogram-1' });
+      mockPrisma.toothRecord.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.toothRecord.create.mockResolvedValue({
+        id: 'tooth-2',
+        odontogramId: 'odontogram-1',
+        toothNumber: 16,
+        condition: 'FILLED',
+        notes: null,
+        isCurrent: true,
+        createdById: 'u1',
+        createdAt: new Date(),
+      });
+
+      await service.updateTooth(
+        'cr1',
+        { toothNumber: 16, condition: 'FILLED' },
+        'u1',
+        CLINIC_ID,
+      );
+
+      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.toothRecord.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            odontogramId: 'odontogram-1',
+            toothNumber: 16,
+            isCurrent: true,
+          }),
+        }),
+      );
+      expect(mockPrisma.toothRecord.create).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('listNotes', () => {
+    it('excludes archived notes from the patient record', async () => {
+      mockPrisma.clinicalNote.findMany.mockResolvedValue([]);
+
+      await service.listNotes('cr1', CLINIC_ID);
+
+      expect(mockPrisma.clinicalNote.findMany).toHaveBeenCalledWith({
+        where: {
+          clinicalRecordId: 'cr1',
+          clinicalRecord: { clinicId: CLINIC_ID },
+          status: { not: 'ARCHIVED' },
+        },
+        orderBy: { createdAt: 'desc' },
+      });
     });
   });
 });

@@ -80,6 +80,7 @@ type CalendarProps = Omit<
   | "onMonthChange"
   | "locale"
   | "disabled"
+  | "required"
 > & {
   selected?: Date | null
   month?: Date
@@ -124,6 +125,7 @@ function Calendar({
   return (
     <DayPicker
       mode="single"
+      required
       selected={selected || undefined}
       month={month}
       defaultMonth={month ? undefined : selected || today}

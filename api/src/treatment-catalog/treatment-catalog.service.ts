@@ -9,9 +9,13 @@ import {
   CreateTreatmentInput,
   UpdateTreatmentInput,
 } from './dto/treatment.input';
-import { TreatmentPayload } from './dto/treatment.payload';
+import {
+  TreatmentOptionPayload,
+  TreatmentPayload,
+} from './dto/treatment.payload';
 
 const LIST_LIMIT = 500;
+const OPTION_LIMIT = 50;
 
 interface TreatmentUsage {
   usageCount: number;
@@ -22,8 +26,8 @@ interface TreatmentUsage {
 export class TreatmentCatalogService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll(search?: string): Promise<TreatmentPayload[]> {
-    const where: Record<string, unknown> = {};
+  async findAll(clinicId: string, search?: string): Promise<TreatmentPayload[]> {
+    const where: Record<string, unknown> = { clinicId };
     if (search) {
       where.OR = [
         { name: { contains: search, mode: 'insensitive' } },
@@ -35,22 +39,70 @@ export class TreatmentCatalogService {
       take: LIST_LIMIT,
       orderBy: { createdAt: 'desc' },
     });
-    const usage = await this.usageByTreatment(items.map((t) => t.id));
+    const usage = await this.usageByTreatment(
+      clinicId,
+      items.map((t) => t.id),
+    );
     return items.map((t) => this.map(t, usage.get(t.id)));
   }
 
-  async findOne(id: string): Promise<TreatmentPayload> {
-    const treatment = await this.prisma.treatment.findUnique({ where: { id } });
+  async findOptions(
+    clinicId: string,
+    search?: string,
+  ): Promise<TreatmentOptionPayload[]> {
+    const items = await this.prisma.treatment.findMany({
+      where: {
+        clinicId,
+        isActive: true,
+        ...(search
+          ? {
+              OR: [
+                { name: { contains: search, mode: 'insensitive' as const } },
+                {
+                  description: {
+                    contains: search,
+                    mode: 'insensitive' as const,
+                  },
+                },
+              ],
+            }
+          : {}),
+      },
+      take: OPTION_LIMIT,
+      orderBy: { name: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        price: true,
+        estimatedDuration: true,
+      },
+    });
+
+    return items.map((treatment) => ({
+      id: treatment.id,
+      name: treatment.name,
+      price: Number(treatment.price),
+      estimatedDuration: treatment.estimatedDuration,
+    }));
+  }
+
+  async findOne(id: string, clinicId: string): Promise<TreatmentPayload> {
+    const treatment = await this.prisma.treatment.findFirst({
+      where: { id, clinicId },
+    });
     if (!treatment) throw new NotFoundException('Treatment not found');
-    const usage = await this.usageByTreatment([id]);
+    const usage = await this.usageByTreatment(clinicId, [id]);
     return this.map(treatment, usage.get(id));
   }
 
-  async create(input: CreateTreatmentInput): Promise<TreatmentPayload> {
+  async create(
+    input: CreateTreatmentInput,
+    clinicId: string,
+  ): Promise<TreatmentPayload> {
     const name = this.normalizeName(input.name);
-    await this.assertNameAvailable(name);
+    await this.assertNameAvailable(clinicId, name);
     const created = await this.prisma.treatment.create({
-      data: { ...input, name },
+      data: { ...input, clinicId, name },
     });
     return this.map(created);
   }
@@ -58,14 +110,17 @@ export class TreatmentCatalogService {
   async update(
     id: string,
     input: UpdateTreatmentInput,
+    clinicId: string,
   ): Promise<TreatmentPayload> {
-    const treatment = await this.prisma.treatment.findUnique({ where: { id } });
+    const treatment = await this.prisma.treatment.findFirst({
+      where: { id, clinicId },
+    });
     if (!treatment) throw new NotFoundException('Treatment not found');
     const data: UpdateTreatmentInput = { ...input };
     if (input.name) {
       const name = this.normalizeName(input.name);
       data.name = name;
-      await this.assertNameAvailable(name, id);
+      await this.assertNameAvailable(clinicId, name, id);
     }
     const updated = await this.prisma.treatment.update({
       where: { id },
@@ -74,8 +129,10 @@ export class TreatmentCatalogService {
     return this.map(updated);
   }
 
-  async deactivate(id: string): Promise<TreatmentPayload> {
-    const treatment = await this.prisma.treatment.findUnique({ where: { id } });
+  async deactivate(id: string, clinicId: string): Promise<TreatmentPayload> {
+    const treatment = await this.prisma.treatment.findFirst({
+      where: { id, clinicId },
+    });
     if (!treatment) throw new NotFoundException('Treatment not found');
     const updated = await this.prisma.treatment.update({
       where: { id },
@@ -84,8 +141,10 @@ export class TreatmentCatalogService {
     return this.map(updated);
   }
 
-  async reactivate(id: string): Promise<TreatmentPayload> {
-    const treatment = await this.prisma.treatment.findUnique({ where: { id } });
+  async reactivate(id: string, clinicId: string): Promise<TreatmentPayload> {
+    const treatment = await this.prisma.treatment.findFirst({
+      where: { id, clinicId },
+    });
     if (!treatment) throw new NotFoundException('Treatment not found');
     const updated = await this.prisma.treatment.update({
       where: { id },
@@ -99,11 +158,13 @@ export class TreatmentCatalogService {
   }
 
   private async assertNameAvailable(
+    clinicId: string,
     name: string,
     excludeId?: string,
   ): Promise<void> {
     const dup = await this.prisma.treatment.findFirst({
       where: {
+        clinicId,
         name: { equals: name, mode: 'insensitive' },
         ...(excludeId ? { id: { not: excludeId } } : {}),
       },
@@ -113,6 +174,7 @@ export class TreatmentCatalogService {
   }
 
   private async usageByTreatment(
+    clinicId: string,
     ids: string[],
   ): Promise<Map<string, TreatmentUsage>> {
     const usage = new Map<string, TreatmentUsage>();
@@ -121,6 +183,7 @@ export class TreatmentCatalogService {
       this.prisma.appointment.groupBy({
         by: ['treatmentId'],
         where: {
+          clinicId,
           treatmentId: { in: ids },
           status: { not: 'CANCELLED' },
         },
@@ -128,7 +191,11 @@ export class TreatmentCatalogService {
       }),
       this.prisma.appointment.groupBy({
         by: ['treatmentId'],
-        where: { treatmentId: { in: ids }, status: 'COMPLETED' },
+        where: {
+          clinicId,
+          treatmentId: { in: ids },
+          status: 'COMPLETED',
+        },
         _count: { _all: true },
       }),
     ]);

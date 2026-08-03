@@ -47,20 +47,20 @@ export default function TreatmentPlanFormPage() {
         >
           <ArrowLeft size={16} />
         </Link>
-        <h1 className="text-xl font-bold font-heading">New Treatment Plan</h1>
+        <h1 className="text-xl font-bold font-heading">Nuevo plan de tratamiento</h1>
       </div>
       <Card>
         <CardContent className="p-4">
           <form onSubmit={handleSubmit} className="space-y-4">
             <FormField data-invalid={!!titleError}>
-              <Label htmlFor="plan-title">Title *</Label>
+              <Label htmlFor="plan-title">Título *</Label>
               <Input id="plan-title" value={form.title} onChange={e => { setForm(p => ({ ...p, title: e.target.value })); setTitleError(''); }} aria-invalid={!!titleError} aria-describedby={titleError ? 'plan-title-error' : undefined} disabled={saving} />
               {titleError && <FormMessage id="plan-title-error">{titleError}</FormMessage>}
             </FormField>
-            <FormField><Label htmlFor="plan-description">Description</Label><Input id="plan-description" value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} disabled={saving} /></FormField>
-            <FormField><Label htmlFor="plan-discount">Discount (MXN)</Label><Input id="plan-discount" type="number" min="0" value={form.discountAmount} onChange={e => setForm(p => ({ ...p, discountAmount: +e.target.value }))} disabled={saving} /></FormField>
+            <FormField><Label htmlFor="plan-description">Descripción</Label><Input id="plan-description" value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} disabled={saving} /></FormField>
+            <FormField><Label htmlFor="plan-discount">Descuento (MXN)</Label><Input id="plan-discount" type="number" min="0" value={form.discountAmount} onChange={e => setForm(p => ({ ...p, discountAmount: +e.target.value }))} disabled={saving} /></FormField>
             {submitError && <FormMessage role="alert">{submitError}</FormMessage>}
-            <Button type="submit" disabled={saving} className="w-full">{saving ? 'Creating...' : 'Create Plan'}</Button>
+            <Button type="submit" disabled={saving} className="w-full">{saving ? 'Creando...' : 'Crear plan'}</Button>
           </form>
         </CardContent>
       </Card>

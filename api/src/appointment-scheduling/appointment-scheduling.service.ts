@@ -176,7 +176,8 @@ export class AppointmentSchedulingService {
       throw new BadRequestException('Cannot update a cancelled appointment');
     if (existing.status === AppointmentStatus.COMPLETED)
       throw new BadRequestException('Cannot update a completed appointment');
-    if (input.treatmentId) await this.validateTreatment(input.treatmentId);
+    if (input.treatmentId)
+      await this.validateTreatment(input.treatmentId, clinicId);
 
     const a = await this.prisma.appointment.update({
       where: { id },
@@ -416,11 +417,13 @@ export class AppointmentSchedulingService {
     });
     if (!staff || !staff.isActive)
       throw new BadRequestException('Staff not found or inactive');
-    if (treatmentId) await this.validateTreatment(treatmentId);
+    if (treatmentId) await this.validateTreatment(treatmentId, clinicId);
   }
 
-  private async validateTreatment(id: string): Promise<void> {
-    const t = await this.prisma.treatment.findUnique({ where: { id } });
+  private async validateTreatment(id: string, clinicId: string): Promise<void> {
+    const t = await this.prisma.treatment.findFirst({
+      where: { id, clinicId },
+    });
     if (!t || !t.isActive)
       throw new BadRequestException('Treatment not found or inactive');
   }

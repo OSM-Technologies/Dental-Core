@@ -21,7 +21,6 @@ const REFRESH_MUTATION = `
   mutation Refresh($input: RefreshInput!) {
     refresh(input: $input) {
       accessToken
-      refreshToken
       user { id email roles permissions }
     }
   }
@@ -36,6 +35,13 @@ const LOGOUT_MUTATION = `
 const PATIENTS_QUERY = `
   query Patients {
     patients { items { id firstName lastName } total }
+  }
+`;
+
+const RECEPTION_OPERATIONAL_OPTIONS_QUERY = `
+  query ReceptionOperationalOptions {
+    appointmentProfessionals { id name specialty }
+    treatmentOptions { id name price estimatedDuration }
   }
 `;
 
@@ -90,21 +96,29 @@ describe('Auth and PBAC GraphQL integration', () => {
     await prisma.$disconnect();
   });
 
-  async function refresh(refreshToken: string) {
-    return graphqlRequest<{ refresh: LoginResult }>(app, {
+  async function refresh(refreshCookie: string) {
+    const response = await graphqlRequest<{ refresh: LoginResult }>(app, {
       query: REFRESH_MUTATION,
-      variables: { input: { refreshToken } },
+      variables: { input: {} },
+      cookie: refreshCookie,
     });
+    const setCookie = response.headers['set-cookie'];
+    const cookieHeader = Array.isArray(setCookie) ? setCookie[0] : setCookie;
+    return {
+      ...response,
+      refreshCookie: cookieHeader?.split(';')[0],
+    };
   }
 
   it('rotates refresh tokens, rejects reuse, and revokes sessions on logout', async () => {
     const dentist = await loginAs(app, 'dentist');
 
-    const refreshResponse = await refresh(dentist.refreshToken);
+    const refreshResponse = await refresh(dentist.refreshCookie!);
     const refreshed = expectGraphqlSuccess(refreshResponse).refresh;
-    expect(refreshed.refreshToken).not.toBe(dentist.refreshToken);
+    expect(refreshResponse.refreshCookie).toMatch(/^refresh_token=/);
+    expect(refreshResponse.refreshCookie).not.toBe(dentist.refreshCookie);
 
-    const reuseResponse = await refresh(dentist.refreshToken);
+    const reuseResponse = await refresh(dentist.refreshCookie!);
     expectGraphqlError(reuseResponse, /Session revoked/i);
 
     const logoutResponse = await graphqlRequest<{ logout: { success: boolean } }>(
@@ -116,7 +130,7 @@ describe('Auth and PBAC GraphQL integration', () => {
     );
     expect(expectGraphqlSuccess(logoutResponse).logout.success).toBe(true);
 
-    const afterLogout = await refresh(refreshed.refreshToken);
+    const afterLogout = await refresh(refreshResponse.refreshCookie!);
     expectGraphqlError(afterLogout, /Session revoked/i);
   });
 
@@ -153,6 +167,70 @@ describe('Auth and PBAC GraphQL integration', () => {
     });
 
     expectGraphqlError(response, /Missing required permissions: patient.read/i);
+  });
+
+  it('limits reception to operational options without exposing administrative catalogs', async () => {
+    const reception = await loginAs(app, 'reception');
+
+    const operational = await graphqlRequest<{
+      appointmentProfessionals: Array<{ id: string }>;
+      treatmentOptions: Array<{ id: string }>;
+    }>(app, {
+      query: RECEPTION_OPERATIONAL_OPTIONS_QUERY,
+      token: reception.accessToken,
+    });
+    const operationalData = expectGraphqlSuccess(operational);
+    expect(operationalData.appointmentProfessionals.length).toBeGreaterThan(0);
+    expect(operationalData.treatmentOptions.length).toBeGreaterThan(0);
+
+    for (const [query, permission] of [
+      ['query { treatments { id } }', 'treatment.read'],
+      ['query { staff { id } }', 'staff.read'],
+      ['query { clinicSettings { id } }', 'clinic_settings.read'],
+    ] as const) {
+      const response = await graphqlRequest(app, {
+        query,
+        token: reception.accessToken,
+      });
+      expectGraphqlError(response, new RegExp(permission.replace('.', '\\.'), 'i'));
+    }
+  });
+
+  it('allows assistants to create patients through the protected GraphQL mutation', async () => {
+    const assistant = await loginAs(app, 'assistant');
+    const suffix = Date.now().toString();
+    let patientId: string | undefined;
+
+    try {
+      const response = await graphqlRequest<{
+        createPatient: { id: string; firstName: string };
+      }>(app, {
+        query: `
+          mutation CreatePatient($input: CreatePatientInput!) {
+            createPatient(input: $input) { id firstName }
+          }
+        `,
+        variables: {
+          input: {
+            firstName: 'Asistente',
+            lastName: `QA ${suffix}`,
+            phone: `555${suffix.slice(-7).padStart(7, '0')}`,
+            dateOfBirth: '1990-01-01',
+            emergencyContactName: 'Contacto QA',
+            emergencyContactPhone: `556${suffix.slice(-7).padStart(7, '0')}`,
+          },
+        },
+        token: assistant.accessToken,
+      });
+
+      const data = expectGraphqlSuccess(response);
+      patientId = data.createPatient.id;
+      expect(data.createPatient.firstName).toBe('Asistente');
+    } finally {
+      if (patientId) {
+        await cleanupCreatedData(prisma, { patientIds: [patientId] });
+      }
+    }
   });
 
   it('requires all permissions for AND-protected PBAC queries and honors direct grants', async () => {
@@ -227,7 +305,7 @@ describe('Auth and PBAC GraphQL integration', () => {
         query: `
           mutation Login($input: LoginInput!) {
             login(input: $input) {
-              accessToken refreshToken user { id email roles permissions }
+              accessToken user { id email roles permissions }
             }
           }
         `,
@@ -277,7 +355,7 @@ describe('Auth and PBAC GraphQL integration', () => {
     });
     expectGraphqlSuccess(response);
 
-    const refreshResponse = await refresh(noAccess.refreshToken);
+    const refreshResponse = await refresh(noAccess.refreshCookie!);
     expectGraphqlError(refreshResponse, /Session revoked/i);
   });
 
@@ -301,7 +379,7 @@ describe('Auth and PBAC GraphQL integration', () => {
         query: `
           mutation Login($input: LoginInput!) {
             login(input: $input) {
-              accessToken refreshToken user { id email roles permissions }
+              accessToken user { id email roles permissions }
             }
           }
         `,
@@ -369,7 +447,7 @@ describe('Auth and PBAC GraphQL integration', () => {
         query: `
           mutation Login($input: LoginInput!) {
             login(input: $input) {
-              accessToken refreshToken user { id email roles permissions }
+              accessToken user { id email roles permissions }
             }
           }
         `,
@@ -402,7 +480,7 @@ describe('Auth and PBAC GraphQL integration', () => {
         query: `
           mutation Login($input: LoginInput!) {
             login(input: $input) {
-              accessToken refreshToken user { id email roles permissions }
+              accessToken user { id email roles permissions }
             }
           }
         `,
@@ -430,7 +508,7 @@ describe('Auth and PBAC GraphQL integration', () => {
         query: `
           mutation Login($input: LoginInput!) {
             login(input: $input) {
-              accessToken refreshToken user { id email roles permissions }
+              accessToken user { id email roles permissions }
             }
           }
         `,

@@ -22,7 +22,6 @@ describe('ProtectedRoute', () => {
   it('renders children when access token exists in memory', () => {
     setSession({
       accessToken: 'valid-token',
-      refreshToken: 'refresh',
       user: testUser,
     });
 
@@ -59,7 +58,6 @@ describe('ProtectedRoute', () => {
           data: {
             refresh: {
               accessToken: 'new-access',
-              refreshToken: 'new-refresh',
               user: testUser,
             },
           },
@@ -103,7 +101,6 @@ describe('ProtectedRoute', () => {
   it('renders permission route content when permission is present', () => {
     setSession({
       accessToken: 'token',
-      refreshToken: 'refresh',
       user: { ...testUser, permissions: ['patient.read'] },
     });
 
@@ -121,7 +118,6 @@ describe('ProtectedRoute', () => {
   it('shows forbidden when permission is missing', () => {
     setSession({
       accessToken: 'token',
-      refreshToken: 'refresh',
       user: { ...testUser, permissions: ['appointment.read'] },
     });
 

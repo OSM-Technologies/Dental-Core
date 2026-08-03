@@ -71,6 +71,7 @@ enum AuditAction {
   TREATMENT_PLAN_STARTED
   TREATMENT_PLAN_COMPLETED
   TREATMENT_PLAN_CANCELLED
+  TREATMENT_PLAN_PAYMENT_CREATED
   LABORATORY_CREATED
   LABORATORY_UPDATED
   LABORATORY_DEACTIVATED
@@ -144,6 +145,7 @@ model User {
   plansUpdated           TreatmentPlan[] @relation("PlanUpdatedBy")
   plansApproved          TreatmentPlan[] @relation("PlanApprovedBy")
   plansCancelled         TreatmentPlan[] @relation("PlanCancelledBy")
+  planPaymentsCreated    TreatmentPlanPayment[] @relation("PlanPaymentCreatedBy")
   planItemsCreated       TreatmentPlanItem[] @relation("PlanItemCreatedBy")
   planItemsUpdated       TreatmentPlanItem[] @relation("PlanItemUpdatedBy")
   sessionsPerformed      TreatmentPlanSession[] @relation("SessionPerformedBy")
@@ -548,7 +550,7 @@ model ToothRecord {
 
   createdAt DateTime @default(now())
 
-  @@unique([odontogramId, toothNumber, isCurrent])
+  @@index([odontogramId, toothNumber])
   @@map("tooth_records")
 }
 
@@ -641,6 +643,13 @@ enum TreatmentPlanStatus {
   CANCELLED
 }
 
+enum PaymentMethod {
+  CASH
+  CARD
+  TRANSFER
+  OTHER
+}
+
 model TreatmentPlan {
   id               String               @id @default(uuid()) @db.Uuid
   patientId        String               @db.Uuid
@@ -678,6 +687,7 @@ model TreatmentPlan {
 
   items    TreatmentPlanItem[]
   sessions TreatmentPlanSession[]
+  payments TreatmentPlanPayment[]
   inventoryMovements InventoryMovement[]
   laboratoryOrders LaboratoryOrder[]
 
@@ -686,6 +696,25 @@ model TreatmentPlan {
   @@index([status])
   @@index([createdById])
   @@map("treatment_plans")
+}
+
+model TreatmentPlanPayment {
+  id              String        @id @default(uuid()) @db.Uuid
+  treatmentPlanId String        @db.Uuid
+  treatmentPlan   TreatmentPlan @relation(fields: [treatmentPlanId], references: [id], onDelete: Restrict)
+  clinicId        String        @db.Uuid
+  clinic          Clinic        @relation(fields: [clinicId], references: [id], onDelete: Restrict)
+  amount          Decimal       @db.Decimal(10, 2)
+  method          PaymentMethod
+  paidAt          DateTime
+  createdById     String        @db.Uuid
+  createdBy       User          @relation("PlanPaymentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt       DateTime      @default(now())
+
+  @@index([treatmentPlanId, paidAt])
+  @@index([clinicId])
+  @@index([createdById])
+  @@map("treatment_plan_payments")
 }
 
 model TreatmentPlanItem {
@@ -913,7 +942,7 @@ model InventoryCategory {
   id          String   @id @default(uuid()) @db.Uuid
   clinicId    String   @db.Uuid
   clinic      Clinic   @relation(fields: [clinicId], references: [id])
-  name        String   @unique
+  name        String
   description String?
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
@@ -922,6 +951,7 @@ model InventoryCategory {
   items InventoryItem[]
 
   @@index([clinicId])
+  @@unique([clinicId, name])
   @@map("inventory_categories")
 }
 
@@ -1086,6 +1116,8 @@ model Clinic {
   laboratoryOrders LaboratoryOrder[]
   inventoryItems  InventoryItem[]
   inventoryCategories InventoryCategory[]
+  treatments           Treatment[]
+  treatmentPlanPayments TreatmentPlanPayment[]
   auditLogs       AuditLog[]
 
   @@map("clinics")
@@ -1128,7 +1160,9 @@ model StaffMember {
 
 model Treatment {
   id                String   @id @default(uuid()) @db.Uuid
-  name              String   @unique
+  clinicId          String   @db.Uuid
+  clinic            Clinic   @relation(fields: [clinicId], references: [id])
+  name              String
   description       String
   price             Decimal  @db.Decimal(10, 2)
   estimatedDuration Int
@@ -1140,6 +1174,8 @@ model Treatment {
   treatmentPlanItems TreatmentPlanItem[]
   laboratoryOrders LaboratoryOrder[]
 
+  @@unique([clinicId, name])
+  @@index([clinicId, isActive])
   @@map("treatments")
 }
 

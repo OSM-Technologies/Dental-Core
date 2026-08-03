@@ -88,7 +88,7 @@ test.describe('Responsive application shell and core workflows', () => {
       }
 
       await page.goto('/schedule');
-      await page.getByRole('button', { name: 'New Appointment' }).click();
+      await page.getByRole('button', { name: 'Nueva cita' }).click();
       const dialog = page.locator('[data-slot="dialog-content"]');
       await expect(dialog).toBeVisible();
       const dialogBox = await dialog.boundingBox();

@@ -27,6 +27,7 @@ import { ErrorAlert } from '@/components/shared/ErrorAlert';
 import { FilterTabs } from '@/components/shared/FilterTabs';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { hasPermission } from '@/lib/auth';
+import { ROLE_LABELS, STAFF_STATUS_LABELS, enumLabel, roleLabel } from '@/lib/labels';
 
 const PASSWORD_HINT = 'Mínimo 8 caracteres, al menos una letra y un número.';
 const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
@@ -84,7 +85,7 @@ function StaffCard({
           <div className="min-w-0 flex-1">
             <div className="font-semibold text-sm">{member.userName}</div>
             <div className="break-words text-xs text-muted-foreground">
-              {member.role}{member.specialty ? ` / ${member.specialty}` : ''}
+              {roleLabel(member.role)}{member.specialty ? ` / ${member.specialty}` : ''}
             </div>
             {member.userEmail && (
               <div className="truncate text-xs text-muted-foreground">{member.userEmail}</div>
@@ -93,13 +94,13 @@ function StaffCard({
         </div>
         <div className="flex flex-wrap items-center gap-1 sm:ml-auto sm:shrink-0 sm:justify-end">
           <Badge variant={statusVariant}>
-            {member.status.replace('_', ' ')}
+            {enumLabel(STAFF_STATUS_LABELS, member.status)}
           </Badge>
-          {canUpdate && <Button variant="secondary" size="xs" onClick={onEdit} disabled={pending}>Edit</Button>}
-          {canResetPassword && <Button variant="outline" size="xs" onClick={onResetPassword} disabled={pending}><KeyRound data-icon="inline-start" />Password</Button>}
+          {canUpdate && <Button variant="secondary" size="xs" onClick={onEdit} disabled={pending}>Editar</Button>}
+          {canResetPassword && <Button variant="outline" size="xs" onClick={onResetPassword} disabled={pending}><KeyRound data-icon="inline-start" />Contraseña</Button>}
           {canDeactivate && (
             <Button variant="outline" size="xs" className="border-destructive/30 text-destructive hover:bg-destructive/10" onClick={onDeactivate} disabled={pending}>
-              {pending ? 'Procesando...' : member.status === 'ACTIVE' ? 'Deact' : 'Reactivate'}
+              {pending ? 'Procesando...' : member.status === 'ACTIVE' ? 'Desactivar' : 'Reactivar'}
             </Button>
           )}
         </div>
@@ -211,7 +212,7 @@ function AddEditDialogContent({ member, roles, onClose, onSave, onCreateUser }: 
     <Dialog open onOpenChange={(nextOpen) => { if (!nextOpen) handleClose(); }}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{isEdit ? 'Edit Staff' : 'Add Staff Member'}</DialogTitle>
+          <DialogTitle>{isEdit ? 'Editar miembro' : 'Agregar miembro'}</DialogTitle>
           {!isEdit && (
             <DialogDescription>
               El sistema creará la cuenta de acceso del nuevo miembro.
@@ -275,7 +276,7 @@ function AddEditDialogContent({ member, roles, onClose, onSave, onCreateUser }: 
             >
               <option value="">Seleccionar rol</option>
               {roles.map((r) => (
-                <option key={r.code} value={r.code}>{r.name} ({r.code})</option>
+                <option key={r.code} value={r.code}>{ROLE_LABELS[r.code] ?? r.name}</option>
               ))}
             </NativeSelect>
             {errors.role && <FormMessage id="staff-role-error">{errors.role}</FormMessage>}
@@ -318,9 +319,9 @@ function AddEditDialogContent({ member, roles, onClose, onSave, onCreateUser }: 
           {saveError && <FormMessage role="alert">{saveError}</FormMessage>}
         </div>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={handleClose} disabled={saving}>Cancel</Button>
+          <Button type="button" variant="outline" onClick={handleClose} disabled={saving}>Cancelar</Button>
           <Button type="button" onClick={handleSave} disabled={saving}>
-            {saving ? 'Saving...' : isEdit ? 'Save' : 'Add'}
+            {saving ? 'Guardando...' : isEdit ? 'Guardar' : 'Agregar'}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -336,7 +337,7 @@ function CredentialsDialog({ credentials, onClose }: {
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(`Email: ${credentials.email}\nContraseña: ${credentials.password}`);
+      await navigator.clipboard.writeText(`Correo: ${credentials.email}\nContraseña: ${credentials.password}`);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -444,7 +445,7 @@ function ResetPasswordDialog(props: ResetPasswordDialogProps) {
           {saveError && <FormMessage role="alert">{saveError}</FormMessage>}
         </div>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={props.onClose} disabled={saving}>Cancel</Button>
+          <Button type="button" variant="outline" onClick={props.onClose} disabled={saving}>Cancelar</Button>
           <Button type="button" onClick={handleConfirm} disabled={saving}>
             {saving ? 'Guardando...' : 'Cambiar contraseña'}
           </Button>
@@ -455,10 +456,10 @@ function ResetPasswordDialog(props: ResetPasswordDialogProps) {
 }
 
 const STAFF_FILTER_OPTIONS = [
-  { value: 'ALL', label: 'All' },
-  { value: 'ACTIVE', label: 'Active' },
-  { value: 'INACTIVE', label: 'Inactive' },
-  { value: 'ON_LEAVE', label: 'On Leave' },
+  { value: 'ALL', label: 'Todos' },
+  { value: 'ACTIVE', label: 'Activos' },
+  { value: 'INACTIVE', label: 'Inactivos' },
+  { value: 'ON_LEAVE', label: 'De licencia' },
 ];
 
 export default function StaffManagementPage() {
@@ -526,15 +527,15 @@ export default function StaffManagementPage() {
   return (
     <div className="min-h-svh bg-background">
       <div className="max-w-3xl mx-auto p-4 md:p-6">
-        <Button variant="link" onClick={() => { if (window.history.length > 1) navigate(-1); else navigate('/dashboard'); }} className="mb-4 inline-block px-0">← Back</Button>
+        <Button variant="link" onClick={() => { if (window.history.length > 1) navigate(-1); else navigate('/dashboard'); }} className="mb-4 inline-block px-0">← Volver</Button>
         <PageHeader
-          title="Staff Management"
-          description="Manage your clinic team"
-          action={canCreate ? <Button onClick={() => setShowAddDialog(true)}><UserCog data-icon="inline-start" /> Add Member</Button> : undefined}
+          title="Personal"
+          description="Administra el equipo de la clínica"
+          action={canCreate ? <Button onClick={() => setShowAddDialog(true)}><UserCog data-icon="inline-start" /> Agregar miembro</Button> : undefined}
         />
 
         <div className="mb-4 flex flex-col gap-3 sm:flex-row">
-          <SearchInput containerClassName="flex-1" placeholder="Search staff..." value={search} onChange={(e) => setSearch(e.target.value)} />
+          <SearchInput containerClassName="flex-1" placeholder="Buscar personal..." value={search} onChange={(e) => setSearch(e.target.value)} />
           <FilterTabs
             options={STAFF_FILTER_OPTIONS}
             value={activeTab}
@@ -543,7 +544,7 @@ export default function StaffManagementPage() {
         </div>
 
         {loading && staff.length === 0 && <CardListSkeleton count={3} />}
-        {error && <ErrorAlert message="Error loading staff" />}
+        {error && <ErrorAlert message="No se pudo cargar el personal." />}
         {actionError && <ErrorAlert message={actionError} />}
 
         <div className="space-y-2">
@@ -562,7 +563,7 @@ export default function StaffManagementPage() {
                   pending={reactivatingId === m.id}
                 />
               ))}
-              {!loading && staff.length === 0 && <EmptyState message="No staff members found" />}
+              {!loading && staff.length === 0 && <EmptyState message="No se encontró personal." />}
             </>
           )}
         </div>
@@ -599,9 +600,9 @@ export default function StaffManagementPage() {
       )}
       <ConfirmDialog
         open={!!deactivateTarget}
-        title="Deactivate Staff Member"
-        description={`Are you sure you want to deactivate ${deactivateTarget?.userName || ''}? This member will lose access to the system.`}
-        confirmLabel="Deactivate"
+        title="Desactivar miembro"
+        description={`¿Seguro que deseas desactivar a ${deactivateTarget?.userName || ''}? Esta persona perderá acceso al sistema.`}
+        confirmLabel="Desactivar"
         errorMessage="No se pudo desactivar el miembro del personal."
         variant="destructive"
         onClose={() => setDeactivateTarget(null)}

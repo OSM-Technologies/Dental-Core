@@ -3,6 +3,7 @@ import { useMutation, useQuery } from '@apollo/client/react';
 import { notifySuccess } from '@/lib/toast';
 import { notifyMutationError } from '@/lib/mutationErrors';
 import type { Page } from '@/types/gql';
+import { useVisiblePolling } from './useVisiblePolling';
 
 export type LaboratoryOrderStatus =
   | 'DRAFT'
@@ -226,13 +227,16 @@ export function useLaboratoryOrders(filter?: LaboratoryOrderFilter, skip = 0, ta
   const { data, loading, error, refetch } = useQuery<LaboratoryOrdersQueryData>(ORDERS_QUERY, {
     variables: { filter: filter || {}, skip, take },
   });
-  const [requestMut] = useMutation(REQUEST_ORDER);
-  const [sentMut] = useMutation(SENT_ORDER);
-  const [progressMut] = useMutation(IN_PROGRESS_ORDER);
-  const [readyMut] = useMutation(READY_ORDER);
-  const [deliverMut] = useMutation(DELIVER_ORDER);
-  const [cancelMut] = useMutation(CANCEL_ORDER);
+  const [requestMut, requestState] = useMutation(REQUEST_ORDER);
+  const [sentMut, sentState] = useMutation(SENT_ORDER);
+  const [progressMut, progressState] = useMutation(IN_PROGRESS_ORDER);
+  const [readyMut, readyState] = useMutation(READY_ORDER);
+  const [deliverMut, deliverState] = useMutation(DELIVER_ORDER);
+  const [cancelMut, cancelState] = useMutation(CANCEL_ORDER);
   const r = () => refetch();
+  useVisiblePolling(refetch, {
+    paused: [requestState.loading, sentState.loading, progressState.loading, readyState.loading, deliverState.loading, cancelState.loading].some(Boolean),
+  });
 
   return {
     orders: (data?.laboratoryOrders?.items || []) as LaboratoryOrder[],
@@ -255,7 +259,8 @@ export function useLaboratoryOrder(id: string) {
     variables: { id },
     skip: !id,
   });
-  const [updateMut] = useMutation(UPDATE_ORDER);
+  const [updateMut, updateState] = useMutation(UPDATE_ORDER);
+  useVisiblePolling(refetch, { paused: updateState.loading });
   return {
     order: (data?.laboratoryOrderById || null) as LaboratoryOrder | null,
     loading,
@@ -269,11 +274,14 @@ export function useLaboratories(filter?: { search?: string; isActive?: boolean }
   const { data, loading, error, refetch } = useQuery<LaboratoriesQueryData>(LABS_QUERY, {
     variables: { filter: filter || {}, skip, take },
   });
-  const [createMut] = useMutation(CREATE_LAB);
-  const [updateMut] = useMutation(UPDATE_LAB);
-  const [deactivateMut] = useMutation(DEACTIVATE_LAB);
-  const [reactivateMut] = useMutation(REACTIVATE_LAB);
+  const [createMut, createState] = useMutation(CREATE_LAB);
+  const [updateMut, updateState] = useMutation(UPDATE_LAB);
+  const [deactivateMut, deactivateState] = useMutation(DEACTIVATE_LAB);
+  const [reactivateMut, reactivateState] = useMutation(REACTIVATE_LAB);
   const r = () => refetch();
+  useVisiblePolling(refetch, {
+    paused: [createState.loading, updateState.loading, deactivateState.loading, reactivateState.loading].some(Boolean),
+  });
   return {
     laboratories: (data?.laboratories?.items || []) as Laboratory[],
     total: data?.laboratories?.total || 0,

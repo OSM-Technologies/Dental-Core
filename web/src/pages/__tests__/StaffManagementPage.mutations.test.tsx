@@ -72,12 +72,12 @@ describe('StaffManagementPage mutation safety', () => {
     staffMocks.createUser.mockRejectedValueOnce(new Error('internal detail'));
     renderPage();
 
-    await user.click(screen.getByRole('button', { name: 'Add Member' }));
+    await user.click(screen.getByRole('button', { name: 'Agregar miembro' }));
     await user.type(screen.getByLabelText('Nombre *'), 'Bruno');
     await user.type(screen.getByLabelText('Apellidos *'), 'Lopez');
     await user.type(screen.getByLabelText('Correo electrónico *'), 'bruno@example.com');
     await user.selectOptions(screen.getByLabelText('Rol *'), 'DENTIST');
-    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.click(screen.getByRole('button', { name: 'Agregar' }));
 
     expect(await screen.findByText('No se pudo guardar el miembro del personal.')).toBeVisible();
     expect(screen.getByLabelText('Nombre *')).toHaveValue('Bruno');
@@ -88,12 +88,12 @@ describe('StaffManagementPage mutation safety', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(screen.getByRole('button', { name: 'Add Member' }));
+    await user.click(screen.getByRole('button', { name: 'Agregar miembro' }));
     const firstName = screen.getByLabelText('Nombre *');
     const lastName = screen.getByLabelText('Apellidos *');
     const email = screen.getByLabelText('Correo electrónico *');
     const role = screen.getByLabelText('Rol *');
-    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.click(screen.getByRole('button', { name: 'Agregar' }));
 
     expect(firstName).toHaveAttribute('aria-invalid', 'true');
     expect(firstName).toHaveAttribute('aria-describedby', 'staff-first-name-error');
@@ -112,8 +112,8 @@ describe('StaffManagementPage mutation safety', () => {
     staffMocks.deactivate.mockRejectedValueOnce(new Error('internal detail'));
     renderPage();
 
-    await user.click(screen.getByRole('button', { name: 'Deact' }));
-    await user.click(screen.getByRole('button', { name: 'Deactivate' }));
+    await user.click(screen.getByRole('button', { name: 'Desactivar' }));
+    await user.click(screen.getByRole('button', { name: 'Desactivar' }));
 
     expect(await screen.findByText('No se pudo desactivar el miembro del personal.')).toBeVisible();
     expect(screen.getByRole('dialog')).toBeVisible();
@@ -126,9 +126,9 @@ describe('StaffManagementPage mutation safety', () => {
 
     renderPage();
 
-    expect(screen.queryByRole('button', { name: 'Add Member' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Deact' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Agregar miembro' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Desactivar' })).toBeNull();
   });
 
   it('creates a staff user with a generated password and shows credentials once', async () => {
@@ -152,12 +152,12 @@ describe('StaffManagementPage mutation safety', () => {
     });
     renderPage();
 
-    await user.click(screen.getByRole('button', { name: 'Add Member' }));
+    await user.click(screen.getByRole('button', { name: 'Agregar miembro' }));
     await user.type(screen.getByLabelText('Nombre *'), 'Bruno');
     await user.type(screen.getByLabelText('Apellidos *'), 'Lopez');
     await user.type(screen.getByLabelText('Correo electrónico *'), 'bruno@example.com');
     await user.selectOptions(screen.getByLabelText('Rol *'), 'DENTIST');
-    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.click(screen.getByRole('button', { name: 'Agregar' }));
 
     expect(await screen.findByText('Miembro creado')).toBeVisible();
     expect(screen.getByText('Gx7!kP9mQw2zA1')).toBeVisible();
@@ -192,7 +192,7 @@ describe('StaffManagementPage mutation safety', () => {
     });
     renderPage();
 
-    await user.click(screen.getByRole('button', { name: 'Add Member' }));
+    await user.click(screen.getByRole('button', { name: 'Agregar miembro' }));
     await user.click(screen.getByRole('button', { name: 'Generar contraseña' }));
 
     const passwordInput = screen.getByLabelText('Contraseña (opcional)') as HTMLInputElement;
@@ -204,7 +204,7 @@ describe('StaffManagementPage mutation safety', () => {
     staffMocks.updatePassword.mockResolvedValue({ data: { updateStaffPassword: true } });
     renderPage();
 
-    await user.click(screen.getByRole('button', { name: /password/i }));
+    await user.click(screen.getByRole('button', { name: /contraseña/i }));
     await user.type(screen.getByLabelText('Nueva contraseña'), 'NewPass123!');
     await user.click(screen.getByRole('button', { name: 'Cambiar contraseña' }));
 

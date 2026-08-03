@@ -27,7 +27,7 @@ export interface NavItem {
 }
 
 export const NAVIGATION: NavItem[] = [
-  { label: 'Dashboard',    path: '/dashboard',   icon: LayoutDashboard, enabled: true,  permission: 'dashboard.read' },
+  { label: 'Tablero',      path: '/dashboard',   icon: LayoutDashboard, enabled: true,  permission: 'dashboard.read' },
   { label: 'Reportes',     path: '/reports',     icon: BarChart3,        enabled: true,  permission: 'report.read' },
   { label: 'Pacientes',    path: '/patients',    icon: Users,           enabled: true,  permission: 'patient.read' },
   { label: 'Citas',        path: '/schedule',    icon: Calendar,        enabled: true,  permission: 'appointment.read' },
@@ -36,7 +36,7 @@ export const NAVIGATION: NavItem[] = [
   { label: 'Inventario',   path: '/inventory',   icon: Package,         enabled: true,  permission: 'inventory.read' },
   { label: 'Laboratorio',   path: '/lab',         icon: FlaskConical,    enabled: true,  permission: 'laboratory_order.read' },
   { label: 'Accesos',      path: '/access',      icon: ShieldCheck,     enabled: true,  allPermissions: ['role.read', 'permission.read', 'user.read'] },
-  { label: 'Auditoria',    path: '/access/audit-logs', icon: ScrollText, enabled: true,  permission: 'audit_log.read' },
+  { label: 'Auditoría',    path: '/access/audit-logs', icon: ScrollText, enabled: true,  permission: 'audit_log.read' },
   { label: 'Configuración',path: '/settings',    icon: Settings,        enabled: true,  permission: 'clinic_settings.read' },
 ];
 
