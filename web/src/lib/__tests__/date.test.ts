@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   startOfDayInTz,
+  startOfDateInTz,
+  endOfDateInTz,
   endOfDayInTz,
   toLocalDateInputValue,
   isCalendarDateBefore,
@@ -69,6 +71,21 @@ describe('endOfDayInTz', () => {
       '2026-08-02 23:59:59',
     );
     expect(end.getTime() - start.getTime()).toBe(86_400_000 - 1);
+  });
+
+  it('builds clinic day boundaries from a calendar date independently of browser timezone', () => {
+    const start = startOfDateInTz('2026-08-04', 'America/Mexico_City');
+    const end = endOfDateInTz('2026-08-04', 'America/Mexico_City');
+
+    expect(start.toISOString()).toBe('2026-08-04T06:00:00.000Z');
+    expect(end.toISOString()).toBe('2026-08-05T05:59:59.999Z');
+  });
+
+  it('uses the next clinic midnight for daylight-saving transitions', () => {
+    const start = startOfDateInTz('2026-03-08', 'America/Los_Angeles');
+    const end = endOfDateInTz('2026-03-08', 'America/Los_Angeles');
+
+    expect(end.getTime() - start.getTime()).toBe(23 * 3_600_000 - 1);
   });
 });
 

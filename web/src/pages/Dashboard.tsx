@@ -10,7 +10,7 @@ import { DatePicker } from '@/components/shared/DatePicker';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Users, UserPlus, CalendarCheck2, CheckCircle2, XCircle, ArrowUpRight, ArrowDownRight, Stethoscope, Clock, type LucideIcon } from 'lucide-react';
 import { Can, hasPermission } from '@/lib/auth';
-import { startOfDayInTz, startOfDateInTz, endOfDayInTz, wallDayInTz, toLocalDateInputValue } from '@/lib/date';
+import { startOfDayInTz, startOfDateInTz, endOfDateInTz, endOfDayInTz, wallDayInTz, toLocalDateInputValue } from '@/lib/date';
 import { formatCurrencyMXN } from '@/lib/formatters';
 import { DEFAULT_TIMEZONE } from '@/components/clinic-settings/timezones';
 import { APPOINTMENT_STATUS_LABELS, enumLabel } from '@/lib/labels';
@@ -190,8 +190,8 @@ export default function DashboardPage() {
           </div>
           {rangeLabel === 'custom' && (
             <div className="mt-3 flex flex-col items-stretch gap-2 sm:flex-row sm:items-end">
-              <DatePicker ariaLabel="Fecha inicial" className="w-full sm:w-40" value={customStart ? new Date(customStart) : null} onChange={(date) => { setCustomStart(new Date(`${toLocalDateInputValue(date)}T00:00:00`).toISOString()); setRangeLabel('custom'); setRangeError(''); }} ariaInvalid={!!rangeError} ariaDescribedby={rangeError ? 'dashboard-date-range-error' : undefined} />
-              <DatePicker ariaLabel="Fecha final" className="w-full sm:w-40" value={customEnd ? new Date(customEnd) : null} onChange={(date) => { setCustomEnd(new Date(`${toLocalDateInputValue(date)}T23:59:59.999`).toISOString()); setRangeLabel('custom'); setRangeError(''); }} ariaInvalid={!!rangeError} ariaDescribedby={rangeError ? 'dashboard-date-range-error' : undefined} />
+              <DatePicker ariaLabel="Fecha inicial" className="w-full sm:w-40" value={customStart ? new Date(customStart) : null} onChange={(date) => { const day = toLocalDateInputValue(date); setCustomStart(startOfDateInTz(day, timezone).toISOString()); setRangeLabel('custom'); setRangeError(''); }} ariaInvalid={!!rangeError} ariaDescribedby={rangeError ? 'dashboard-date-range-error' : undefined} />
+              <DatePicker ariaLabel="Fecha final" className="w-full sm:w-40" value={customEnd ? new Date(customEnd) : null} onChange={(date) => { const day = toLocalDateInputValue(date); setCustomEnd(endOfDateInTz(day, timezone).toISOString()); setRangeLabel('custom'); setRangeError(''); }} ariaInvalid={!!rangeError} ariaDescribedby={rangeError ? 'dashboard-date-range-error' : undefined} />
               <Button variant="secondary" size="sm" onClick={applyCustomRange}>Aplicar</Button>
               {rangeError && <p id="dashboard-date-range-error" role="alert" className="text-sm text-destructive sm:col-span-full">{rangeError}</p>}
             </div>
