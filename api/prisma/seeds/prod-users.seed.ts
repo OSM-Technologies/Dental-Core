@@ -106,7 +106,24 @@ export async function seedProductionUsers(
   if (!clinic) throw new Error('Clinic not found; run seedClinic first');
 
   for (const def of PROD_USERS) {
-    const passwordHash = await bcrypt.hash(resolvePassword(def), 12);
+    const existingUser = await prisma.user.findUnique({
+      where: { email: def.email },
+      select: { id: true },
+    });
+
+    const existingCredential = existingUser
+      ? await prisma.credential.findUnique({
+          where: { userId: existingUser.id },
+          select: { id: true },
+        })
+      : null;
+
+    // Only resolve/hash the seed password when creating a fresh credential.
+    // Existing users keep whatever password they have (e.g. changed via UI).
+    const needsSeedPassword = !existingUser || !existingCredential;
+    const passwordHash = needsSeedPassword
+      ? await bcrypt.hash(resolvePassword(def), 12)
+      : null;
 
     const user = await prisma.user.upsert({
       where: { email: def.email },
@@ -115,7 +132,6 @@ export async function seedProductionUsers(
         lastName: def.lastName,
         status: 'ACTIVE',
         emailVerifiedAt: new Date(),
-        credential: { update: { passwordHash } },
       },
       create: {
         firstName: def.firstName,
@@ -123,16 +139,18 @@ export async function seedProductionUsers(
         email: def.email,
         status: 'ACTIVE',
         emailVerifiedAt: new Date(),
-        credential: {
-          create: { passwordHash, passwordChangedAt: new Date() },
-        },
+        credential: needsSeedPassword
+          ? {
+              create: { passwordHash: passwordHash!, passwordChangedAt: new Date() },
+            }
+          : undefined,
       },
     });
 
     const credential = await prisma.credential.findUnique({
       where: { userId: user.id },
     });
-    if (!credential) {
+    if (!credential && passwordHash) {
       await prisma.credential.create({
         data: { userId: user.id, passwordHash, passwordChangedAt: new Date() },
       });
