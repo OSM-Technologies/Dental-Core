@@ -39,16 +39,17 @@ jobs:
               cp /opt/dental-core/.env /opt/dental-core/.env.bak.$(date +%Y%m%d%H%M%S)
             fi
 
-            echo "=== Removing old CORS/NGINX/SEED keys ==="
+            echo "=== Removing old CORS/NGINX/WEB/SEED keys ==="
             SELFDIR=$(dirname "/opt/dental-core/.env")
             cd "$SELFDIR" || true
-            sed -i '/^CORS_ORIGIN=/d; /^NGINX_SERVER_NAME=/d; /^NGINX_ENABLE_HTTPS=/d; /^SEED_/d' .env 2>/dev/null || true
+            sed -i '/^CORS_ORIGIN=/d; /^NGINX_SERVER_NAME=/d; /^NGINX_ENABLE_HTTPS=/d; /^VITE_PUBLIC_SITE_URL=/d; /^SEED_/d' .env 2>/dev/null || true
 
             echo "=== Appending new env vars ==="
             echo "" >> .env
             echo "CORS_ORIGIN=https://dentalcore.xyz" >> .env
             echo "NGINX_SERVER_NAME=dentalcore.xyz" >> .env
             echo "NGINX_ENABLE_HTTPS=false" >> .env
+            echo "VITE_PUBLIC_SITE_URL=https://dentalcore.xyz" >> .env
             echo "SEED_ADMIN_PASSWORD=$SEED_ADMIN_PASSWORD" >> .env
             echo "SEED_DENTIST_PASSWORD=$SEED_DENTIST_PASSWORD" >> .env
             echo "SEED_DENTIST2_PASSWORD=$SEED_DENTIST2_PASSWORD" >> .env

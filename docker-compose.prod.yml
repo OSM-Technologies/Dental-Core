@@ -6,6 +6,7 @@ services:
       target: production
       args:
         VITE_API_URL: /graphql
+        VITE_PUBLIC_SITE_URL: ${VITE_PUBLIC_SITE_URL:?VITE_PUBLIC_SITE_URL is required for production builds}
     environment:
       NGINX_SERVER_NAME: ${NGINX_SERVER_NAME:-_}
       NGINX_ENABLE_HTTPS: ${NGINX_ENABLE_HTTPS:-false}
