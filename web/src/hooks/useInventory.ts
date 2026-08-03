@@ -1,6 +1,7 @@
 import { gql } from '@apollo/client';
 import { useQuery, useMutation } from '@apollo/client/react';
 import { notifySuccess } from '@/lib/toast';
+import { notifyMutationError } from '@/lib/mutationErrors';
 import type { Page } from '@/types/gql';
 
 export interface InventoryItem {
@@ -170,31 +171,51 @@ export function useInventory(filter?: InventoryFilter) {
     categoriesLoading: cats.loading,
     error: error?.message || summary.error?.message || null,
     createCategory: async (input: InventoryCategoryInput) => {
-      const result = await createCategoryMutation({ variables: { input } });
-      notifySuccess('Categoría creada');
-      await cats.refetch();
-      return result.data?.createInventoryCategory;
+      try {
+        const result = await createCategoryMutation({ variables: { input } });
+        notifySuccess('Categoría creada');
+        await cats.refetch();
+        return result.data?.createInventoryCategory;
+      } catch (e) {
+        throw notifyMutationError(e, 'No se pudo crear la categoría.');
+      }
     },
     createItem: async (input: InventoryItemInput) => {
-      const result = await createItemMutation({ variables: { input } });
-      notifySuccess('Artículo creado');
-      await refetchInventory();
-      return result.data?.createInventoryItem;
+      try {
+        const result = await createItemMutation({ variables: { input } });
+        notifySuccess('Artículo creado');
+        await refetchInventory();
+        return result.data?.createInventoryItem;
+      } catch (e) {
+        throw notifyMutationError(e, 'No se pudo crear el artículo.');
+      }
     },
     stockIn: async (input: InventoryMovementInput) => {
-      await stockIn({ variables: { input } });
-      notifySuccess('Entrada de stock registrada');
-      await refetchInventory();
+      try {
+        await stockIn({ variables: { input } });
+        notifySuccess('Entrada de stock registrada');
+        await refetchInventory();
+      } catch (e) {
+        throw notifyMutationError(e, 'No se pudo registrar la entrada de stock.');
+      }
     },
     consume: async (input: InventoryMovementInput) => {
-      await consume({ variables: { input } });
-      notifySuccess('Consumo registrado');
-      await refetchInventory();
+      try {
+        await consume({ variables: { input } });
+        notifySuccess('Consumo registrado');
+        await refetchInventory();
+      } catch (e) {
+        throw notifyMutationError(e, 'No se pudo registrar el consumo.');
+      }
     },
     adjust: async (input: InventoryMovementInput & { reason: string }) => {
-      await adjust({ variables: { input } });
-      notifySuccess('Ajuste de inventario registrado');
-      await refetchInventory();
+      try {
+        await adjust({ variables: { input } });
+        notifySuccess('Ajuste de inventario registrado');
+        await refetchInventory();
+      } catch (e) {
+        throw notifyMutationError(e, 'No se pudo registrar el ajuste.');
+      }
     },
     refetch: refetchInventory,
   };

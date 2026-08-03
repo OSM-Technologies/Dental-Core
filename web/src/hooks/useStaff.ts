@@ -1,6 +1,7 @@
 import { gql } from '@apollo/client';
 import { useMutation, useQuery } from '@apollo/client/react';
 import { notifySuccess } from '@/lib/toast';
+import { notifyMutationError } from '@/lib/mutationErrors';
 import { hasPermission } from '@/lib/auth';
 
 export const STAFF_QUERY = gql`
@@ -122,7 +123,7 @@ export function useStaff(filter?: StaffFilter) {
     error: error?.message ?? null,
     roles: rolesData?.roles ?? [],
     create: (input: { userId: string; role: string; specialty?: string }) =>
-      createMutation({ variables: { input } }).then(() => { notifySuccess('Miembro del personal creado'); r(); }),
+      createMutation({ variables: { input } }).then(() => { notifySuccess('Miembro del personal creado'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo crear el miembro del personal.'); }),
     createUser: (
       input: {
         firstName: string;
@@ -137,15 +138,15 @@ export function useStaff(filter?: StaffFilter) {
         notifySuccess('Usuario creado');
         r();
         return result;
-      }),
+      }).catch((e) => { throw notifyMutationError(e, 'No se pudo crear el usuario.'); }),
     update: (
       id: string,
       input: { role?: string; specialty?: string; status?: string },
-    ) => updateMutation({ variables: { id, input } }).then(() => { notifySuccess('Miembro del personal actualizado'); r(); }),
+    ) => updateMutation({ variables: { id, input } }).then(() => { notifySuccess('Miembro del personal actualizado'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo actualizar el miembro del personal.'); }),
     updatePassword: (userId: string, newPassword: string) =>
-      updatePasswordMutation({ variables: { input: { userId, newPassword } } }).then(() => { notifySuccess('Contraseña actualizada'); r(); }),
+      updatePasswordMutation({ variables: { input: { userId, newPassword } } }).then(() => { notifySuccess('Contraseña actualizada'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo actualizar la contraseña.'); }),
     deactivate: (id: string) =>
-      deactivateMutation({ variables: { id } }).then(() => { notifySuccess('Miembro del personal desactivado'); r(); }),
+      deactivateMutation({ variables: { id } }).then(() => { notifySuccess('Miembro del personal desactivado'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo desactivar el miembro del personal.'); }),
     refetch: r,
   };
 }

@@ -1,6 +1,7 @@
 import { gql } from '@apollo/client';
 import { useQuery, useMutation } from '@apollo/client/react';
 import { notifySuccess } from '@/lib/toast';
+import { notifyMutationError } from '@/lib/mutationErrors';
 import type { MedicalHistoryItem } from '../useClinicalRecord';
 
 const HISTORY_QUERY = gql`
@@ -34,8 +35,8 @@ export function useMedicalHistory(clinicalRecordId?: string) {
     loading: query.loading,
     error: query.error?.message ?? null,
     add: (input: { clinicalRecordId: string; condition: string; description?: string; diagnosedAt?: string }) =>
-      addHistory({ variables: { input } }).then(() => { notifySuccess('Antecedente registrado'); query.refetch(); }),
-    archive: (id: string) => archiveHistory({ variables: { id } }).then(() => { notifySuccess('Antecedente archivado'); query.refetch(); }),
+      addHistory({ variables: { input } }).then(() => { notifySuccess('Antecedente registrado'); query.refetch(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo registrar el antecedente.'); }),
+    archive: (id: string) => archiveHistory({ variables: { id } }).then(() => { notifySuccess('Antecedente archivado'); query.refetch(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo archivar el antecedente.'); }),
     refetch: () => query.refetch(),
   };
 }

@@ -1,6 +1,7 @@
 import { gql } from '@apollo/client';
 import { useQuery, useMutation } from '@apollo/client/react';
 import { notifySuccess } from '@/lib/toast';
+import { notifyMutationError } from '@/lib/mutationErrors';
 import type { AllergyItem } from '../useClinicalRecord';
 
 const ALLERGIES_QUERY = gql`
@@ -34,8 +35,8 @@ export function useAllergies(clinicalRecordId?: string) {
     loading: query.loading,
     error: query.error?.message ?? null,
     add: (input: { clinicalRecordId: string; allergen: string; reaction?: string; severity?: string; notes?: string }) =>
-      addAllergy({ variables: { input } }).then(() => { notifySuccess('Alergia registrada'); query.refetch(); }),
-    archive: (id: string) => archiveAllergy({ variables: { id } }).then(() => { notifySuccess('Alergia archivada'); query.refetch(); }),
+      addAllergy({ variables: { input } }).then(() => { notifySuccess('Alergia registrada'); query.refetch(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo registrar la alergia.'); }),
+    archive: (id: string) => archiveAllergy({ variables: { id } }).then(() => { notifySuccess('Alergia archivada'); query.refetch(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo archivar la alergia.'); }),
     refetch: () => query.refetch(),
   };
 }

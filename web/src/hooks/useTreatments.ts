@@ -1,6 +1,7 @@
 import { gql } from '@apollo/client';
 import { useQuery, useMutation } from '@apollo/client/react';
 import { notifySuccess } from '@/lib/toast';
+import { getGraphQLErrorMessage } from '@/lib/mutationErrors';
 import { useState } from 'react';
 
 // ─── Types ───
@@ -77,10 +78,12 @@ export function useTreatments() {
   const treatments: Treatment[] = data?.treatments || [];
 
   const handleError = (operation: string, err: unknown) => {
-    const errObj = err as { message?: string; graphQLErrors?: { message?: string }[] };
-    const msg = errObj?.message || errObj?.graphQLErrors?.[0]?.message || 'Unknown error';
-    console.error(`Treatment ${operation} failed:`, msg);
-    setActionError(msg);
+    const message = getGraphQLErrorMessage(
+      err,
+      `No se pudo completar la operación de tratamiento (${operation}).`,
+    );
+    console.error(`Treatment ${operation} failed:`, message);
+    setActionError(message);
     setTimeout(() => setActionError(null), 5000);
   };
 

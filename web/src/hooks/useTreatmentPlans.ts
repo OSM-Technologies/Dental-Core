@@ -1,6 +1,7 @@
 import { gql } from '@apollo/client';
 import { useQuery, useMutation } from '@apollo/client/react';
 import { notifySuccess } from '@/lib/toast';
+import { notifyMutationError } from '@/lib/mutationErrors';
 import type { Page } from '@/types/gql';
 
 export interface TreatmentPlanItem {
@@ -88,16 +89,16 @@ export function useTreatmentPlans(patientId: string, filter?: { status?: string 
   const r = () => refetch();
   return {
     plans, total, loading, error: error?.message || null,
-    create: (input: PlanMutationInput) => createMut({ variables: { input } }).then((res) => { notifySuccess('Plan de tratamiento creado'); r(); return res; }),
-    update: (id: string, input: PlanMutationInput) => updateMut({ variables: { id, input } }).then(() => { notifySuccess('Plan de tratamiento actualizado'); r(); }),
-    addItem: (input: PlanMutationInput) => addItemMut({ variables: { input } }).then(() => { notifySuccess('Tratamiento agregado al plan'); r(); }),
-    archiveItem: (id: string) => archiveItemMut({ variables: { id } }).then(() => { notifySuccess('Tratamiento archivado del plan'); r(); }),
-    approve: (id: string) => approveMut({ variables: { id } }).then(() => { notifySuccess('Plan aprobado'); r(); }),
-    start: (id: string) => startMut({ variables: { id } }).then(() => { notifySuccess('Plan iniciado'); r(); }),
-    complete: (id: string) => completeMut({ variables: { id } }).then(() => { notifySuccess('Plan completado'); r(); }),
-    cancel: (id: string, reason: string) => cancelMut({ variables: { id, input: { reason } } }).then(() => { notifySuccess('Plan cancelado'); r(); }),
-    completeSession: (input: PlanMutationInput) => completeSessionMut({ variables: { input } }).then(() => { notifySuccess('Sesión completada'); r(); }),
-    createSessions: (planId: string) => createSessionsMut({ variables: { planId } }).then(() => { notifySuccess('Sesiones generadas'); r(); }),
+    create: (input: PlanMutationInput) => createMut({ variables: { input } }).then((res) => { notifySuccess('Plan de tratamiento creado'); r(); return res; }).catch((e) => { throw notifyMutationError(e, 'No se pudo crear el plan de tratamiento.'); }),
+    update: (id: string, input: PlanMutationInput) => updateMut({ variables: { id, input } }).then(() => { notifySuccess('Plan de tratamiento actualizado'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo actualizar el plan de tratamiento.'); }),
+    addItem: (input: PlanMutationInput) => addItemMut({ variables: { input } }).then(() => { notifySuccess('Tratamiento agregado al plan'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo agregar el tratamiento al plan.'); }),
+    archiveItem: (id: string) => archiveItemMut({ variables: { id } }).then(() => { notifySuccess('Tratamiento archivado del plan'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo archivar el tratamiento.'); }),
+    approve: (id: string) => approveMut({ variables: { id } }).then(() => { notifySuccess('Plan aprobado'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo aprobar el plan.'); }),
+    start: (id: string) => startMut({ variables: { id } }).then(() => { notifySuccess('Plan iniciado'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo iniciar el plan.'); }),
+    complete: (id: string) => completeMut({ variables: { id } }).then(() => { notifySuccess('Plan completado'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo completar el plan.'); }),
+    cancel: (id: string, reason: string) => cancelMut({ variables: { id, input: { reason } } }).then(() => { notifySuccess('Plan cancelado'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo cancelar el plan.'); }),
+    completeSession: (input: PlanMutationInput) => completeSessionMut({ variables: { input } }).then(() => { notifySuccess('Sesión completada'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo completar la sesión.'); }),
+    createSessions: (planId: string) => createSessionsMut({ variables: { planId } }).then(() => { notifySuccess('Sesiones generadas'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudieron generar las sesiones.'); }),
     refetch: r,
   };
 }
@@ -117,14 +118,14 @@ export function useTreatmentPlan(id: string) {
   const r = () => refetch();
   return {
     plan, loading, error: error?.message || null,
-    addItem: (input: PlanMutationInput) => addItemMut({ variables: { input } }).then(() => { notifySuccess('Tratamiento agregado al plan'); r(); }),
-    archiveItem: (id: string) => archiveItemMut({ variables: { id } }).then(() => { notifySuccess('Tratamiento archivado del plan'); r(); }),
-    approve: () => approveMut({ variables: { id } }).then(() => { notifySuccess('Plan aprobado'); r(); }),
-    start: () => startMut({ variables: { id } }).then(() => { notifySuccess('Plan iniciado'); r(); }),
-    complete: () => completeMut({ variables: { id } }).then(() => { notifySuccess('Plan completado'); r(); }),
-    cancel: (reason: string) => cancelMut({ variables: { id, input: { reason } } }).then(() => { notifySuccess('Plan cancelado'); r(); }),
-    completeSession: (input: PlanMutationInput) => completeSessionMut({ variables: { input } }).then(() => { notifySuccess('Sesión completada'); r(); }),
-    createSessions: () => createSessionsMut({ variables: { planId: id } }).then(() => { notifySuccess('Sesiones generadas'); r(); }),
+    addItem: (input: PlanMutationInput) => addItemMut({ variables: { input } }).then(() => { notifySuccess('Tratamiento agregado al plan'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo agregar el tratamiento al plan.'); }),
+    archiveItem: (id: string) => archiveItemMut({ variables: { id } }).then(() => { notifySuccess('Tratamiento archivado del plan'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo archivar el tratamiento.'); }),
+    approve: () => approveMut({ variables: { id } }).then(() => { notifySuccess('Plan aprobado'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo aprobar el plan.'); }),
+    start: () => startMut({ variables: { id } }).then(() => { notifySuccess('Plan iniciado'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo iniciar el plan.'); }),
+    complete: () => completeMut({ variables: { id } }).then(() => { notifySuccess('Plan completado'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo completar el plan.'); }),
+    cancel: (reason: string) => cancelMut({ variables: { id, input: { reason } } }).then(() => { notifySuccess('Plan cancelado'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo cancelar el plan.'); }),
+    completeSession: (input: PlanMutationInput) => completeSessionMut({ variables: { input } }).then(() => { notifySuccess('Sesión completada'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo completar la sesión.'); }),
+    createSessions: () => createSessionsMut({ variables: { planId: id } }).then(() => { notifySuccess('Sesiones generadas'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudieron generar las sesiones.'); }),
     refetch: r,
   };
 }

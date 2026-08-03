@@ -1,6 +1,7 @@
 import { gql } from '@apollo/client';
 import { useQuery, useMutation } from '@apollo/client/react';
 import { notifySuccess } from '@/lib/toast';
+import { notifyMutationError } from '@/lib/mutationErrors';
 
 export interface Appointment {
   id: string; patientId: string; staffId: string; treatmentId?: string;
@@ -100,13 +101,13 @@ export function useAppointments(filter?: AppointmentFilter) {
   return {
     appointments: data?.appointments ?? [],
     loading, error: error?.message || null,
-    create: (i: AppointmentInput) => createM({ variables: { input: i } }).then(() => { notifySuccess('Cita agendada'); ref(); }),
-    update: (id: string, i: AppointmentUpdateInput) => updateM({ variables: { id, input: i } }).then(() => { notifySuccess('Cita actualizada'); ref(); }),
-    reschedule: (id: string, i: AppointmentRescheduleInput) => rescheduleM({ variables: { id, input: i } }).then(() => { notifySuccess('Cita reprogramada'); ref(); }),
-    confirm: (id: string) => confirmM({ variables: { id } }).then(() => { notifySuccess('Cita confirmada'); ref(); }),
-    complete: (id: string) => completeM({ variables: { id } }).then(() => { notifySuccess('Cita completada'); ref(); }),
-    cancel: (id: string, reason?: string) => cancelM({ variables: { id, input: reason ? { cancellationReason: reason } : undefined } }).then(() => { notifySuccess('Cita cancelada'); ref(); }),
-    noShow: (id: string) => noShowM({ variables: { id } }).then(() => { notifySuccess('Cita marcada como no asistida'); ref(); }),
+    create: (i: AppointmentInput) => createM({ variables: { input: i } }).then(() => { notifySuccess('Cita agendada'); ref(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo agendar la cita.'); }),
+    update: (id: string, i: AppointmentUpdateInput) => updateM({ variables: { id, input: i } }).then(() => { notifySuccess('Cita actualizada'); ref(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo actualizar la cita.'); }),
+    reschedule: (id: string, i: AppointmentRescheduleInput) => rescheduleM({ variables: { id, input: i } }).then(() => { notifySuccess('Cita reprogramada'); ref(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo reprogramar la cita.'); }),
+    confirm: (id: string) => confirmM({ variables: { id } }).then(() => { notifySuccess('Cita confirmada'); ref(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo confirmar la cita.'); }),
+    complete: (id: string) => completeM({ variables: { id } }).then(() => { notifySuccess('Cita completada'); ref(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo completar la cita.'); }),
+    cancel: (id: string, reason?: string) => cancelM({ variables: { id, input: reason ? { cancellationReason: reason } : undefined } }).then(() => { notifySuccess('Cita cancelada'); ref(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo cancelar la cita.'); }),
+    noShow: (id: string) => noShowM({ variables: { id } }).then(() => { notifySuccess('Cita marcada como no asistida'); ref(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo marcar la cita como no asistida.'); }),
   };
 }
 

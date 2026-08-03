@@ -1,6 +1,7 @@
 import { gql } from '@apollo/client';
 import { useMutation, useQuery } from '@apollo/client/react';
 import { notifySuccess } from '@/lib/toast';
+import { notifyMutationError } from '@/lib/mutationErrors';
 import type { Page } from '@/types/gql';
 
 export type LaboratoryOrderStatus =
@@ -240,12 +241,12 @@ export function useLaboratoryOrders(filter?: LaboratoryOrderFilter, skip = 0, ta
     loading,
     error: error?.message || null,
     refetch: r,
-    requestOrder: (id: string) => requestMut({ variables: { id } }).then(() => { notifySuccess('Orden solicitada'); r(); }),
-    markSent: (id: string, sentAt: string) => sentMut({ variables: { id, input: { sentAt } } }).then(() => { notifySuccess('Orden enviada al laboratorio'); r(); }),
-    markInProgress: (id: string) => progressMut({ variables: { id } }).then(() => { notifySuccess('Orden en proceso'); r(); }),
-    markReady: (id: string) => readyMut({ variables: { id } }).then(() => { notifySuccess('Orden lista'); r(); }),
-    markDelivered: (id: string, input: { receivedAt?: string; deliveredAt?: string; finalCost?: number; notes?: string }) => deliverMut({ variables: { id, input } }).then(() => { notifySuccess('Orden entregada'); r(); }),
-    cancelOrder: (id: string, reason: string) => cancelMut({ variables: { id, input: { reason } } }).then(() => { notifySuccess('Orden cancelada'); r(); }),
+    requestOrder: (id: string) => requestMut({ variables: { id } }).then(() => { notifySuccess('Orden solicitada'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo solicitar la orden.'); }),
+    markSent: (id: string, sentAt: string) => sentMut({ variables: { id, input: { sentAt } } }).then(() => { notifySuccess('Orden enviada al laboratorio'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo marcar la orden como enviada.'); }),
+    markInProgress: (id: string) => progressMut({ variables: { id } }).then(() => { notifySuccess('Orden en proceso'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo marcar la orden en proceso.'); }),
+    markReady: (id: string) => readyMut({ variables: { id } }).then(() => { notifySuccess('Orden lista'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo marcar la orden como lista.'); }),
+    markDelivered: (id: string, input: { receivedAt?: string; deliveredAt?: string; finalCost?: number; notes?: string }) => deliverMut({ variables: { id, input } }).then(() => { notifySuccess('Orden entregada'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo marcar la orden como entregada.'); }),
+    cancelOrder: (id: string, reason: string) => cancelMut({ variables: { id, input: { reason } } }).then(() => { notifySuccess('Orden cancelada'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo cancelar la orden.'); }),
   };
 }
 
@@ -259,7 +260,7 @@ export function useLaboratoryOrder(id: string) {
     order: (data?.laboratoryOrderById || null) as LaboratoryOrder | null,
     loading,
     error: error?.message || null,
-    update: (input: Partial<LaboratoryOrderUpdateInput>) => updateMut({ variables: { id, input } }).then(() => { notifySuccess('Orden actualizada'); refetch(); }),
+    update: (input: Partial<LaboratoryOrderUpdateInput>) => updateMut({ variables: { id, input } }).then(() => { notifySuccess('Orden actualizada'); refetch(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo actualizar la orden.'); }),
     refetch,
   };
 }
@@ -278,10 +279,10 @@ export function useLaboratories(filter?: { search?: string; isActive?: boolean }
     total: data?.laboratories?.total || 0,
     loading,
     error: error?.message || null,
-    create: (input: Partial<Laboratory>) => createMut({ variables: { input } }).then(() => { notifySuccess('Laboratorio creado'); r(); }),
-    update: (id: string, input: Partial<Laboratory>) => updateMut({ variables: { id, input } }).then(() => { notifySuccess('Laboratorio actualizado'); r(); }),
-    deactivate: (id: string) => deactivateMut({ variables: { id } }).then(() => { notifySuccess('Laboratorio desactivado'); r(); }),
-    reactivate: (id: string) => reactivateMut({ variables: { id } }).then(() => { notifySuccess('Laboratorio reactivado'); r(); }),
+    create: (input: Partial<Laboratory>) => createMut({ variables: { input } }).then(() => { notifySuccess('Laboratorio creado'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo crear el laboratorio.'); }),
+    update: (id: string, input: Partial<Laboratory>) => updateMut({ variables: { id, input } }).then(() => { notifySuccess('Laboratorio actualizado'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo actualizar el laboratorio.'); }),
+    deactivate: (id: string) => deactivateMut({ variables: { id } }).then(() => { notifySuccess('Laboratorio desactivado'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo desactivar el laboratorio.'); }),
+    reactivate: (id: string) => reactivateMut({ variables: { id } }).then(() => { notifySuccess('Laboratorio reactivado'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo reactivar el laboratorio.'); }),
     refetch: r,
   };
 }
@@ -290,8 +291,8 @@ export function useLaboratoryOrderMutations() {
   const [createMut] = useMutation<CreateLaboratoryOrderMutationData>(CREATE_ORDER);
   const [updateMut] = useMutation<UpdateLaboratoryOrderMutationData>(UPDATE_ORDER);
   return {
-    createOrder: (input: LaboratoryOrderInput) => createMut({ variables: { input } }).then((res) => { notifySuccess('Orden de laboratorio creada'); return res; }),
+    createOrder: (input: LaboratoryOrderInput) => createMut({ variables: { input } }).then((res) => { notifySuccess('Orden de laboratorio creada'); return res; }).catch((e) => { throw notifyMutationError(e, 'No se pudo crear la orden de laboratorio.'); }),
     updateOrder: (id: string, input: LaboratoryOrderUpdateInput) =>
-      updateMut({ variables: { id, input } }).then((res) => { notifySuccess('Orden de laboratorio actualizada'); return res; }),
+      updateMut({ variables: { id, input } }).then((res) => { notifySuccess('Orden de laboratorio actualizada'); return res; }).catch((e) => { throw notifyMutationError(e, 'No se pudo actualizar la orden de laboratorio.'); }),
   };
 }

@@ -1,6 +1,7 @@
 import { gql, NetworkStatus } from '@apollo/client';
 import { useQuery, useMutation } from '@apollo/client/react';
 import { notifySuccess } from '@/lib/toast';
+import { notifyMutationError } from '@/lib/mutationErrors';
 import type { Page } from '@/types/gql';
 
 export interface Patient {
@@ -117,10 +118,18 @@ export function usePatients(search?: string, activeOnly?: boolean, selectedId?: 
     });
   };
 
-  const create = (input: PatientInput) => createMutation({ variables: { input } }).then(() => { notifySuccess('Paciente creado'); refetch(); });
-  const update = (id: string, input: Partial<PatientInput>) => updateMutation({ variables: { id, input } }).then(() => { notifySuccess('Paciente actualizado'); refetch(); });
-  const deactivate = (id: string) => deactivateMutation({ variables: { id } }).then(() => { notifySuccess('Paciente desactivado'); refetch(); });
-  const reactivate = (id: string) => reactivateMutation({ variables: { id } }).then(() => { notifySuccess('Paciente reactivado'); refetch(); });
+  const create = (input: PatientInput) => createMutation({ variables: { input } })
+    .then(() => { notifySuccess('Paciente creado'); refetch(); })
+    .catch((e) => { throw notifyMutationError(e, 'No se pudo crear el paciente.'); });
+  const update = (id: string, input: Partial<PatientInput>) => updateMutation({ variables: { id, input } })
+    .then(() => { notifySuccess('Paciente actualizado'); refetch(); })
+    .catch((e) => { throw notifyMutationError(e, 'No se pudo actualizar el paciente.'); });
+  const deactivate = (id: string) => deactivateMutation({ variables: { id } })
+    .then(() => { notifySuccess('Paciente desactivado'); refetch(); })
+    .catch((e) => { throw notifyMutationError(e, 'No se pudo desactivar el paciente.'); });
+  const reactivate = (id: string) => reactivateMutation({ variables: { id } })
+    .then(() => { notifySuccess('Paciente reactivado'); refetch(); })
+    .catch((e) => { throw notifyMutationError(e, 'No se pudo reactivar el paciente.'); });
 
   return {
     patients,
