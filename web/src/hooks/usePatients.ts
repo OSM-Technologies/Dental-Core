@@ -2,6 +2,7 @@ import { gql, NetworkStatus } from '@apollo/client';
 import { useQuery, useMutation } from '@apollo/client/react';
 import { notifySuccess } from '@/lib/toast';
 import { notifyMutationError } from '@/lib/mutationErrors';
+import { apolloClient } from '@/lib/apollo';
 import type { Page } from '@/types/gql';
 
 export interface Patient {
@@ -33,19 +34,29 @@ interface PatientByIdQueryData {
   patientById: Patient;
 }
 
+export const PATIENT_FIELDS = gql`
+  fragment PatientFields on PatientPayload {
+    id firstName lastName email phone dateOfBirth gender address
+    emergencyContactName emergencyContactPhone emergencyContactRelationship
+    isActive createdAt updatedAt
+  }
+`;
+
 export const PATIENTS_QUERY = gql`
+  ${PATIENT_FIELDS}
   query Patients($filter: PatientFilterInput, $skip: Int, $take: Int) {
     patients(filter: $filter, skip: $skip, take: $take) {
-      items { id firstName lastName email phone dateOfBirth gender address emergencyContactName emergencyContactPhone emergencyContactRelationship isActive createdAt updatedAt }
+      items { ...PatientFields }
       total skip take
     }
   }
 `;
 
 const PATIENT_BY_ID_QUERY = gql`
+  ${PATIENT_FIELDS}
   query PatientByIdForLookup($id: String!) {
     patientById(id: $id) {
-      id firstName lastName email phone dateOfBirth gender address emergencyContactName emergencyContactPhone emergencyContactRelationship isActive createdAt updatedAt
+      ...PatientFields
     }
   }
 `;
@@ -88,10 +99,18 @@ export function usePatients(search?: string, activeOnly?: boolean, selectedId?: 
     skip: !selectedId,
   });
 
-  const [createMutation] = useMutation(CREATE_MUTATION);
-  const [updateMutation] = useMutation(UPDATE_MUTATION);
-  const [deactivateMutation] = useMutation(DEACTIVATE_MUTATION);
-  const [reactivateMutation] = useMutation(REACTIVATE_MUTATION);
+  const [createMutation] = useMutation<{
+    createPatient: Patient;
+  }>(CREATE_MUTATION);
+  const [updateMutation] = useMutation<{ updatePatient: Patient }>(
+    UPDATE_MUTATION,
+  );
+  const [deactivateMutation] = useMutation<{ deactivatePatient: Patient }>(
+    DEACTIVATE_MUTATION,
+  );
+  const [reactivateMutation] = useMutation<{ reactivatePatient: Patient }>(
+    REACTIVATE_MUTATION,
+  );
 
   const pagePatients: Patient[] = data?.patients?.items || [];
   const selectedPatient = selectedData?.patientById;
@@ -119,17 +138,48 @@ export function usePatients(search?: string, activeOnly?: boolean, selectedId?: 
   };
 
   const create = (input: PatientInput) => createMutation({ variables: { input } })
-    .then(() => { notifySuccess('Paciente creado'); refetch(); })
+    .then(({ data }) => { notifySuccess('Paciente creado'); if (data?.createPatient) writePatientToCache(data.createPatient, true); else refetch(); })
     .catch((e) => { throw notifyMutationError(e, 'No se pudo crear el paciente.'); });
   const update = (id: string, input: Partial<PatientInput>) => updateMutation({ variables: { id, input } })
-    .then(() => { notifySuccess('Paciente actualizado'); refetch(); })
+    .then(({ data }) => { notifySuccess('Paciente actualizado'); if (data?.updatePatient) writePatientToCache(data.updatePatient, false); else refetch(); })
     .catch((e) => { throw notifyMutationError(e, 'No se pudo actualizar el paciente.'); });
   const deactivate = (id: string) => deactivateMutation({ variables: { id } })
-    .then(() => { notifySuccess('Paciente desactivado'); refetch(); })
+    .then(({ data }) => { notifySuccess('Paciente desactivado'); if (data?.deactivatePatient) writePatientToCache(data.deactivatePatient, false); else refetch(); })
     .catch((e) => { throw notifyMutationError(e, 'No se pudo desactivar el paciente.'); });
   const reactivate = (id: string) => reactivateMutation({ variables: { id } })
-    .then(() => { notifySuccess('Paciente reactivado'); refetch(); })
+    .then(({ data }) => { notifySuccess('Paciente reactivado'); if (data?.reactivatePatient) writePatientToCache(data.reactivatePatient, false); else refetch(); })
     .catch((e) => { throw notifyMutationError(e, 'No se pudo reactivar el paciente.'); });
+
+  function writePatientToCache(patient: Patient, isNew: boolean) {
+    apolloClient.cache.writeFragment({
+      id: `Patient:${patient.id}`,
+      fragment: PATIENT_FIELDS,
+      data: patient,
+    });
+
+    if (isNew) {
+      apolloClient.cache.modify({
+        fields: {
+          patients(existing, { readField, toReference }) {
+            const list = existing as Page<Patient> | null;
+            if (!list) return existing;
+            const items = list.items as Array<{ id?: string }>;
+            if (items.some((item) => readField('id', item) === patient.id)) {
+              return existing;
+            }
+            return {
+              ...list,
+              total: list.total + 1,
+              items: [
+                toReference({ __typename: 'Patient', id: patient.id }),
+                ...list.items,
+              ],
+            };
+          },
+        },
+      });
+    }
+  }
 
   return {
     patients,
