@@ -5,6 +5,7 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { PrismaService } from '../infrastructure/database/prisma/prisma.service';
+import type { Prisma } from '../generated/prisma/client';
 import {
   CreateAppointmentInput,
   UpdateAppointmentInput,
@@ -22,6 +23,40 @@ import {
 @Injectable()
 export class AppointmentSchedulingService {
   constructor(private readonly prisma: PrismaService) {}
+
+  private async withSerializableTransaction<T>(
+    operation: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    const maxAttempts = 3;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      try {
+        return await this.prisma.$transaction(operation, {
+          isolationLevel: 'Serializable',
+        });
+      } catch (error) {
+        if (!this.isWriteConflict(error)) throw error;
+        if (attempt === maxAttempts) {
+          throw new ConflictException(
+            'Appointment was modified concurrently. Please retry',
+          );
+        }
+      }
+    }
+
+    throw new ConflictException(
+      'Appointment was modified concurrently. Please retry',
+    );
+  }
+
+  private isWriteConflict(error: unknown): boolean {
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === 'P2034'
+    );
+  }
 
   async findAll(
     clinicId: string,
@@ -102,26 +137,31 @@ export class AppointmentSchedulingService {
       clinicId,
     );
     this.validateTimes(input.startAt, input.endAt, input.durationMinutes);
-    await this.checkConflict(
-      input.staffId,
-      new Date(input.startAt),
-      new Date(input.endAt),
-      clinicId,
-    );
 
-    const a = await this.prisma.appointment.create({
-      data: {
-        ...input,
+    const a = await this.withSerializableTransaction(async (tx) => {
+      await this.checkConflict(
+        input.staffId,
+        new Date(input.startAt),
+        new Date(input.endAt),
         clinicId,
-        startAt: new Date(input.startAt),
-        endAt: new Date(input.endAt),
-        createdById: userId,
-      },
-      include: {
-        patient: true,
-        staff: { include: { user: true } },
-        treatment: true,
-      },
+        undefined,
+        tx,
+      );
+
+      return tx.appointment.create({
+        data: {
+          ...input,
+          clinicId,
+          startAt: new Date(input.startAt),
+          endAt: new Date(input.endAt),
+          createdById: userId,
+        },
+        include: {
+          patient: true,
+          staff: { include: { user: true } },
+          treatment: true,
+        },
+      });
     });
     return this.map(a);
   }
@@ -165,26 +205,30 @@ export class AppointmentSchedulingService {
         'Cannot reschedule a completed appointment',
       );
     this.validateTimes(input.startAt, input.endAt, input.durationMinutes);
-    await this.checkConflict(
-      existing.staffId,
-      new Date(input.startAt),
-      new Date(input.endAt),
-      clinicId,
-      id,
-    );
 
-    const a = await this.prisma.appointment.update({
-      where: { id },
-      data: {
-        startAt: new Date(input.startAt),
-        endAt: new Date(input.endAt),
-        durationMinutes: input.durationMinutes,
-      },
-      include: {
-        patient: true,
-        staff: { include: { user: true } },
-        treatment: true,
-      },
+    const a = await this.withSerializableTransaction(async (tx) => {
+      await this.checkConflict(
+        existing.staffId,
+        new Date(input.startAt),
+        new Date(input.endAt),
+        clinicId,
+        id,
+        tx,
+      );
+
+      return tx.appointment.update({
+        where: { id },
+        data: {
+          startAt: new Date(input.startAt),
+          endAt: new Date(input.endAt),
+          durationMinutes: input.durationMinutes,
+        },
+        include: {
+          patient: true,
+          staff: { include: { user: true } },
+          treatment: true,
+        },
+      });
     });
     return this.map(a);
   }
@@ -404,6 +448,7 @@ export class AppointmentSchedulingService {
     endAt: Date,
     clinicId: string,
     excludeId?: string,
+    client: Prisma.TransactionClient | PrismaService = this.prisma,
   ): Promise<void> {
     const where: any = {
       staffId,
@@ -412,7 +457,7 @@ export class AppointmentSchedulingService {
       AND: [{ startAt: { lt: endAt } }, { endAt: { gt: startAt } }],
     };
     if (excludeId) where.id = { not: excludeId };
-    const conflict = await this.prisma.appointment.findFirst({ where });
+    const conflict = await client.appointment.findFirst({ where });
     if (conflict)
       throw new ConflictException(
         `Time conflict: ${conflict.startAt.toISOString()} - ${conflict.endAt.toISOString()}`,

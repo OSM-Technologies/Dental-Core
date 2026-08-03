@@ -14,6 +14,7 @@ const TOMORROW_END = isoDaysFromNow(1, 10, 0);
 const CLINIC_ID = 'clinic-1';
 
 const mockPrisma: any = {
+  $transaction: jest.fn(async (fn: any) => fn(mockPrisma)),
   appointment: {
     findMany: jest.fn(),
     findUnique: jest.fn(),
@@ -156,6 +157,34 @@ describe('AppointmentSchedulingService', () => {
       await expect(service.create(validInput, 'u1', CLINIC_ID)).rejects.toThrow(
         ConflictException,
       );
+    });
+
+    it('retries once on a serialization write conflict (P2034) then succeeds', async () => {
+      mockPrisma.appointment.create.mockResolvedValue(includeAppt());
+      mockPrisma.$transaction.mockRejectedValueOnce({ code: 'P2034' });
+
+      const r = await service.create(validInput, 'u1', CLINIC_ID);
+
+      expect(r.patientName).toBe('John Doe');
+      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(2);
+      expect(mockPrisma.$transaction).toHaveBeenNthCalledWith(
+        1,
+        expect.any(Function),
+        { isolationLevel: 'Serializable' },
+      );
+    });
+
+    it('throws ConflictException after repeated write conflicts', async () => {
+      mockPrisma.$transaction
+        .mockRejectedValueOnce({ code: 'P2034' })
+        .mockRejectedValueOnce({ code: 'P2034' })
+        .mockRejectedValueOnce({ code: 'P2034' });
+
+      await expect(service.create(validInput, 'u1', CLINIC_ID)).rejects.toThrow(
+        'Appointment was modified concurrently. Please retry',
+      );
+      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(3);
+      expect(mockPrisma.appointment.create).not.toHaveBeenCalled();
     });
   });
 
@@ -322,6 +351,26 @@ describe('AppointmentSchedulingService', () => {
           CLINIC_ID,
         ),
       ).rejects.toThrow(ConflictException);
+    });
+
+    it('reschedules inside a serializable transaction on retry', async () => {
+      mockPrisma.appointment.findFirst.mockResolvedValueOnce(includeAppt());
+      mockPrisma.appointment.findFirst.mockResolvedValue(null);
+      mockPrisma.appointment.update.mockResolvedValue(includeAppt());
+      mockPrisma.$transaction.mockRejectedValueOnce({ code: 'P2034' });
+
+      const r = await service.reschedule(
+        'a1',
+        {
+          startAt: isoDaysFromNow(3, 10, 0),
+          endAt: isoDaysFromNow(3, 11, 0),
+          durationMinutes: 60,
+        },
+        CLINIC_ID,
+      );
+
+      expect(r.id).toBe('a1');
+      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(2);
     });
   });
 

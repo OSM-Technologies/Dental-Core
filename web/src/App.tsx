@@ -1,5 +1,5 @@
 import { ApolloProvider } from '@apollo/client/react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { apolloClient } from './lib/apollo';
 import Login from './pages/Login';
 import ChangePassword from './pages/ChangePassword';
@@ -22,6 +22,7 @@ import LaboratoryOrderDetailPage from './pages/LaboratoryOrderDetailPage';
 import LaboratoriesPage from './pages/LaboratoriesPage';
 import AccessControlPage from './pages/AccessControlPage';
 import AuditLogsPage from './pages/AuditLogsPage';
+import { NotFoundPage } from './pages/NotFoundPage';
 import { PermissionRoute, ProtectedRoute } from './components/ProtectedRoute';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AppShell } from './components/navigation/AppShell';
@@ -59,8 +60,8 @@ function App() {
                 <Route path="/lab/laboratories" element={<PermissionRoute permission="laboratory.read"><LaboratoriesPage /></PermissionRoute>} />
                 <Route path="/lab/:orderId" element={<PermissionRoute permission="laboratory_order.read"><LaboratoryOrderDetailPage /></PermissionRoute>} />
                 <Route path="/lab/:orderId/edit" element={<PermissionRoute permission="laboratory_order.update"><LaboratoryOrderFormPage /></PermissionRoute>} />
+                <Route path="*" element={<NotFoundPage />} />
                 </Route>
-              <Route path="*" element={<Navigate to="/login" replace />} />
             </Routes>
           </BrowserRouter>
         </TooltipProvider>

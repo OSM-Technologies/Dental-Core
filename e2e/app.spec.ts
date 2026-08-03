@@ -851,4 +851,19 @@ test.describe('Session E2E', () => {
     await page.waitForURL('**/login', { timeout: 10000 });
     await expect(page.getByText('DentalCore').first()).toBeVisible();
   });
+
+  test('unknown routes show a 404 page when authenticated', async ({
+    page,
+  }) => {
+    await loginByRole(page, 'admin');
+
+    await page.goto('/this-route-does-not-exist');
+
+    await expect(
+      page.getByRole('heading', { name: 'Página no encontrada' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Volver al panel' }),
+    ).toHaveAttribute('href', '/dashboard');
+  });
 });
