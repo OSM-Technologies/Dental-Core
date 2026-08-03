@@ -51,7 +51,7 @@ describe('TreatmentPlanListPage PBAC', () => {
 
     renderPage();
 
-    expect(screen.getByRole('link', { name: 'New Plan' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Nuevo plan' })).toBeVisible();
     expect(screen.getByText('Total: $1500.00 MXN')).toBeVisible();
   });
 
@@ -60,7 +60,7 @@ describe('TreatmentPlanListPage PBAC', () => {
 
     renderPage();
 
-    expect(screen.queryByRole('link', { name: 'New Plan' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Nuevo plan' })).toBeNull();
     expect(screen.queryByText(/Total:/)).toBeNull();
     expect(screen.getByText('Plan inicial')).toBeVisible();
   });

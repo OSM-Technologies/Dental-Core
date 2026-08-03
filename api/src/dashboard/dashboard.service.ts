@@ -67,7 +67,6 @@ export class DashboardService {
         where: {
           clinicId,
           startAt: { gte: todayStart, lte: todayEnd },
-          status: { not: 'CANCELLED' },
           ...staffWhere,
         },
       }),

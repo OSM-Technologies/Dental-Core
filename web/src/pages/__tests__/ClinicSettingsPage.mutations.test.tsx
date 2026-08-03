@@ -65,27 +65,27 @@ describe('ClinicSettingsPage mutation safety', () => {
     clinicMocks.updateClinic.mockRejectedValueOnce(new Error('internal detail'));
     render(<ClinicSettingsPage />);
 
-    await user.click(screen.getByRole('button', { name: 'Edit Profile' }));
-    await user.clear(screen.getByLabelText('Clinic Name'));
-    await user.type(screen.getByLabelText('Clinic Name'), 'Clínica sin guardar');
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Editar perfil' }));
+    await user.clear(screen.getByLabelText('Nombre de la clínica'));
+    await user.type(screen.getByLabelText('Nombre de la clínica'), 'Clínica sin guardar');
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
 
     expect(await screen.findByText('No se pudo guardar el perfil de la clínica.')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeVisible();
-    expect(screen.getByLabelText('Clinic Name')).toHaveValue('Clínica sin guardar');
+    expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeVisible();
+    expect(screen.getByLabelText('Nombre de la clínica')).toHaveValue('Clínica sin guardar');
   });
 
   it('submits the values entered in the editable profile', async () => {
     const user = userEvent.setup();
     render(<ClinicSettingsPage />);
 
-    await user.click(screen.getByRole('button', { name: 'Edit Profile' }));
-    await user.clear(screen.getByLabelText('Clinic Name'));
-    await user.type(screen.getByLabelText('Clinic Name'), 'DentalCore Centro');
-    await user.clear(screen.getByLabelText('Email'));
-    await user.type(screen.getByLabelText('Email'), 'centro@dentalcore.test');
-    await user.type(screen.getByLabelText('Website'), 'https://dentalcore.test');
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Editar perfil' }));
+    await user.clear(screen.getByLabelText('Nombre de la clínica'));
+    await user.type(screen.getByLabelText('Nombre de la clínica'), 'DentalCore Centro');
+    await user.clear(screen.getByLabelText('Correo electrónico'));
+    await user.type(screen.getByLabelText('Correo electrónico'), 'centro@dentalcore.test');
+    await user.type(screen.getByLabelText('Sitio web'), 'https://dentalcore.test');
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
 
     expect(clinicMocks.updateClinic).toHaveBeenCalledWith({
       name: 'DentalCore Centro',
@@ -99,20 +99,20 @@ describe('ClinicSettingsPage mutation safety', () => {
       timezone: 'America/Mexico_City',
       logoUrl: '',
     });
-    expect(screen.getByRole('button', { name: 'Edit Profile' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Editar perfil' })).toBeVisible();
   });
 
   it('discards local profile changes when editing is cancelled', async () => {
     const user = userEvent.setup();
     render(<ClinicSettingsPage />);
 
-    await user.click(screen.getByRole('button', { name: 'Edit Profile' }));
-    await user.clear(screen.getByLabelText('Clinic Name'));
-    await user.type(screen.getByLabelText('Clinic Name'), 'No persistir');
-    await user.click(screen.getByRole('button', { name: 'Cancel Profile Editing' }));
-    await user.click(screen.getByRole('button', { name: 'Edit Profile' }));
+    await user.click(screen.getByRole('button', { name: 'Editar perfil' }));
+    await user.clear(screen.getByLabelText('Nombre de la clínica'));
+    await user.type(screen.getByLabelText('Nombre de la clínica'), 'No persistir');
+    await user.click(screen.getByRole('button', { name: 'Cancelar edición del perfil' }));
+    await user.click(screen.getByRole('button', { name: 'Editar perfil' }));
 
-    expect(screen.getByLabelText('Clinic Name')).toHaveValue('DentalCore Test');
+    expect(screen.getByLabelText('Nombre de la clínica')).toHaveValue('DentalCore Test');
     expect(clinicMocks.updateClinic).not.toHaveBeenCalled();
   });
 
@@ -120,26 +120,26 @@ describe('ClinicSettingsPage mutation safety', () => {
     const user = userEvent.setup();
     render(<ClinicSettingsPage />);
 
-    await user.click(screen.getByRole('button', { name: 'Edit Profile' }));
+    await user.click(screen.getByRole('button', { name: 'Editar perfil' }));
 
-    expect(screen.getByLabelText('Clinic Name')).toHaveAttribute('id', 'clinic-name');
-    expect(screen.getByLabelText('Email')).toHaveAttribute('id', 'clinic-email');
-    expect(screen.getByLabelText('Website')).toHaveAttribute('id', 'clinic-website');
-    expect(screen.getByLabelText('Timezone')).toHaveAttribute('id', 'clinic-timezone');
+    expect(screen.getByLabelText('Nombre de la clínica')).toHaveAttribute('id', 'clinic-name');
+    expect(screen.getByLabelText('Correo electrónico')).toHaveAttribute('id', 'clinic-email');
+    expect(screen.getByLabelText('Sitio web')).toHaveAttribute('id', 'clinic-website');
+    expect(screen.getByLabelText('Zona horaria')).toHaveAttribute('id', 'clinic-timezone');
     expect(screen.getByLabelText('Logo URL')).toHaveAttribute('id', 'clinic-logo');
-    expect(screen.getByRole('switch', { name: 'SMS Notifications' })).toBeVisible();
-    expect(screen.getByRole('switch', { name: 'Automated Sync' })).toBeVisible();
+    expect(screen.getByRole('switch', { name: 'Notificaciones por SMS' })).toBeVisible();
+    expect(screen.getByRole('switch', { name: 'Sincronización automática' })).toBeVisible();
   });
 
   it('submits timezone and logo with the profile', async () => {
     const user = userEvent.setup();
     render(<ClinicSettingsPage />);
 
-    await user.click(screen.getByRole('button', { name: 'Edit Profile' }));
-    await user.selectOptions(screen.getByLabelText('Timezone'), 'America/Monterrey');
+    await user.click(screen.getByRole('button', { name: 'Editar perfil' }));
+    await user.selectOptions(screen.getByLabelText('Zona horaria'), 'America/Monterrey');
     await user.clear(screen.getByLabelText('Logo URL'));
     await user.type(screen.getByLabelText('Logo URL'), 'https://dentalcore.test/logo.png');
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
 
     expect(clinicMocks.updateClinic).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -155,13 +155,13 @@ describe('ClinicSettingsPage mutation safety', () => {
 
     render(<ClinicSettingsPage />);
 
-    expect(screen.queryByRole('button', { name: 'Edit Profile' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Modify Schedule' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Editar perfil' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Modificar horario' })).toBeNull();
     expect(
-      screen.getByRole('switch', { name: 'SMS Notifications' }),
+      screen.getByRole('switch', { name: 'Notificaciones por SMS' }),
     ).toHaveAttribute('aria-disabled', 'true');
     expect(
-      screen.getByRole('switch', { name: 'Automated Sync' }),
+      screen.getByRole('switch', { name: 'Sincronización automática' }),
     ).toHaveAttribute('aria-disabled', 'true');
   });
 
@@ -170,11 +170,11 @@ describe('ClinicSettingsPage mutation safety', () => {
     clinicMocks.updateBusinessHours.mockResolvedValue(undefined);
     render(<ClinicSettingsPage />);
 
-    await user.click(screen.getByRole('button', { name: 'Modify Schedule' }));
+    await user.click(screen.getByRole('button', { name: 'Modificar horario' }));
 
-    const openHour = screen.getByRole('button', { name: 'Mon opening time hora' });
-    const openMinute = screen.getByRole('button', { name: 'Mon opening time minutos' });
-    const closeHour = screen.getByRole('button', { name: 'Mon closing time hora' });
+    const openHour = screen.getByRole('button', { name: 'Lun hora de apertura hora' });
+    const openMinute = screen.getByRole('button', { name: 'Lun hora de apertura minutos' });
+    const closeHour = screen.getByRole('button', { name: 'Lun hora de cierre hora' });
     expect(openHour).toHaveTextContent('08');
     expect(openMinute).toHaveTextContent('00');
     expect(closeHour).toHaveTextContent('18');
@@ -183,7 +183,7 @@ describe('ClinicSettingsPage mutation safety', () => {
     await user.click(screen.getByRole('option', { name: '09' }));
     await user.click(openMinute);
     await user.click(screen.getByRole('option', { name: '30' }));
-    await user.click(screen.getByRole('button', { name: 'Modify Schedule' }));
+    await user.click(screen.getByRole('button', { name: 'Guardar horario' }));
 
     expect(clinicMocks.updateBusinessHours).toHaveBeenCalledWith([
       { dayOfWeek: 1, openTime: '09:30', closeTime: '18:00', isClosed: false },

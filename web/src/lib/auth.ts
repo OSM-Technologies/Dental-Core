@@ -12,7 +12,6 @@ export interface StoredUser {
 
 export interface SessionData {
   accessToken: string;
-  refreshToken: string;
   user: StoredUser;
 }
 
@@ -22,7 +21,6 @@ const REFRESH_MUTATION = `
   mutation Refresh {
     refresh(input: {}) {
       accessToken
-      refreshToken
       user {
         id
         email
@@ -36,7 +34,6 @@ const REFRESH_MUTATION = `
 `;
 
 let memoryAccessToken: string | null = null;
-let memoryRefreshToken: string | null = null;
 let memoryUser: StoredUser | null = null;
 
 const SESSION_CHANNEL_NAME = 'dentalcore-auth';
@@ -47,7 +44,6 @@ function bootstrapFromWindow(): void {
     .__INITIAL_SESSION__;
   if (initial?.accessToken && initial.user) {
     memoryAccessToken = initial.accessToken;
-    memoryRefreshToken = initial.refreshToken ?? null;
     memoryUser = initial.user;
   }
 }
@@ -55,7 +51,6 @@ function bootstrapFromWindow(): void {
 export function setSession(session: SessionData): void {
   bootstrapFromWindow();
   memoryAccessToken = session.accessToken;
-  memoryRefreshToken = session.refreshToken;
   memoryUser = session.user;
   broadcastSessionEvent('logged-in');
 }
@@ -63,7 +58,6 @@ export function setSession(session: SessionData): void {
 export function clearSession(): void {
   const hadSession = !!memoryAccessToken || !!memoryUser;
   memoryAccessToken = null;
-  memoryRefreshToken = null;
   memoryUser = null;
   if (hadSession) broadcastSessionEvent('logged-out');
 }
@@ -71,11 +65,6 @@ export function clearSession(): void {
 export function getAccessToken(): string | null {
   bootstrapFromWindow();
   return memoryAccessToken;
-}
-
-export function getRefreshToken(): string | null {
-  bootstrapFromWindow();
-  return memoryRefreshToken;
 }
 
 export function getStoredUser(): StoredUser | null {
@@ -104,7 +93,7 @@ export async function refreshSession(): Promise<SessionData> {
     }
 
     const session = json.data?.refresh as SessionData | undefined;
-    if (!session?.accessToken || !session.refreshToken || !session.user) {
+    if (!session?.accessToken || !session.user) {
       throw new Error('Refresh failed');
     }
 
@@ -178,7 +167,9 @@ export function Can({
 function broadcastSessionEvent(event: SessionEvent): void {
   if (typeof BroadcastChannel === 'undefined') return;
   try {
-    new BroadcastChannel(SESSION_CHANNEL_NAME).postMessage(event);
+    const channel = new BroadcastChannel(SESSION_CHANNEL_NAME);
+    channel.postMessage(event);
+    channel.close();
   } catch {
     // Channel closed or unavailable — sync is best-effort.
   }

@@ -11,8 +11,9 @@ import { Clock, Globe, MapPin, Pencil, Phone, Mail, Image, Users, Building2, Che
 import { getAvatarColor, getInitials } from '@/lib/avatar';
 import { cn } from '@/lib/utils';
 import { DEFAULT_TIMEZONE, TIMEZONE_OPTIONS } from './timezones';
+import { ROLE_LABELS, enumLabel } from '@/lib/labels';
 
-const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
 interface ProfileProps {
   name: string;
@@ -42,14 +43,14 @@ export function AdminProfileCard({ name, address, city, state, zipCode, phone, e
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Building2 className="size-4 text-muted-foreground" />
-          Clinic Profile
+          Perfil de la clínica
         </CardTitle>
         <CardDescription>Información general de la clínica</CardDescription>
         {!editing && onEdit && (
           <CardAction>
-            <Button variant="outline" size="xs" onClick={onEdit} aria-label="Edit Profile">
+            <Button variant="outline" size="xs" onClick={onEdit} aria-label="Editar perfil">
               <Pencil data-icon="inline-start" />
-              Edit
+              Editar
             </Button>
           </CardAction>
         )}
@@ -78,46 +79,46 @@ export function AdminProfileCard({ name, address, city, state, zipCode, phone, e
         {editing ? (
           <>
             <FormField>
-              <Label htmlFor="clinic-name">Clinic Name</Label>
+              <Label htmlFor="clinic-name">Nombre de la clínica</Label>
               <Input id="clinic-name" value={name} onChange={(e) => onChange('name', e.target.value)} disabled={loading} />
             </FormField>
             <div className="grid gap-3 md:grid-cols-2">
               <FormField>
-                <Label htmlFor="clinic-address">Address</Label>
+                <Label htmlFor="clinic-address">Dirección</Label>
                 <Input id="clinic-address" value={address || ''} onChange={(e) => onChange('address', e.target.value)} disabled={loading} />
               </FormField>
               <FormField>
-                <Label htmlFor="clinic-city">City</Label>
+                <Label htmlFor="clinic-city">Ciudad</Label>
                 <Input id="clinic-city" value={city || ''} onChange={(e) => onChange('city', e.target.value)} disabled={loading} />
               </FormField>
             </div>
             <div className="grid gap-3 md:grid-cols-2">
               <FormField>
-                <Label htmlFor="clinic-state">State</Label>
+                <Label htmlFor="clinic-state">Estado</Label>
                 <Input id="clinic-state" value={state || ''} onChange={(e) => onChange('state', e.target.value)} disabled={loading} />
               </FormField>
               <FormField>
-                <Label htmlFor="clinic-zip">ZIP</Label>
+                <Label htmlFor="clinic-zip">Código postal</Label>
                 <Input id="clinic-zip" value={zipCode || ''} onChange={(e) => onChange('zipCode', e.target.value)} disabled={loading} />
               </FormField>
             </div>
             <div className="grid gap-3 md:grid-cols-2">
               <FormField>
-                <Label htmlFor="clinic-phone">Phone</Label>
+                <Label htmlFor="clinic-phone">Teléfono</Label>
                 <Input id="clinic-phone" value={phone || ''} onChange={(e) => onChange('phone', e.target.value)} disabled={loading} />
               </FormField>
               <FormField>
-                <Label htmlFor="clinic-email">Email</Label>
+                <Label htmlFor="clinic-email">Correo electrónico</Label>
                 <Input id="clinic-email" type="email" value={email || ''} onChange={(e) => onChange('email', e.target.value)} disabled={loading} />
               </FormField>
             </div>
             <div className="grid gap-3 md:grid-cols-2">
               <FormField>
-                <Label htmlFor="clinic-website">Website</Label>
+                <Label htmlFor="clinic-website">Sitio web</Label>
                 <Input id="clinic-website" type="url" value={website || ''} onChange={(e) => onChange('website', e.target.value)} disabled={loading} />
               </FormField>
               <FormField>
-                <Label htmlFor="clinic-timezone">Timezone</Label>
+                <Label htmlFor="clinic-timezone">Zona horaria</Label>
                 <NativeSelect id="clinic-timezone" value={timezone || TIMEZONE_OPTIONS[0]} onChange={(e) => onChange('timezone', e.target.value)} disabled={loading}>
                   {TIMEZONE_OPTIONS.map((tz) => <option key={tz} value={tz}>{tz}</option>)}
                 </NativeSelect>
@@ -128,13 +129,13 @@ export function AdminProfileCard({ name, address, city, state, zipCode, phone, e
               <Input id="clinic-logo" type="url" value={logoUrl || ''} onChange={(e) => onChange('logoUrl', e.target.value)} disabled={loading} placeholder="https://ejemplo.com/logo.png" />
             </FormField>
             <div className="grid grid-cols-2 gap-2">
-              <Button type="button" variant="outline" onClick={onCancel} disabled={loading} aria-label="Cancel Profile Editing">
+              <Button type="button" variant="outline" onClick={onCancel} disabled={loading} aria-label="Cancelar edición del perfil">
                 <X data-icon="inline-start" />
-                Cancel
+                Cancelar
               </Button>
               <Button type="button" onClick={onSave} loading={loading}>
                 <Check data-icon="inline-start" />
-                Save Changes
+                Guardar cambios
               </Button>
             </div>
           </>
@@ -189,14 +190,14 @@ export function BusinessHoursCard({ hours, editing, onChange, onSave, onCancel, 
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Clock className="size-4 text-muted-foreground" />
-          Business Hours
+          Horario de atención
         </CardTitle>
         <CardDescription>Horario de atención por día</CardDescription>
         {!editing && onEdit && (
           <CardAction>
-            <Button variant="outline" size="xs" onClick={onEdit} aria-label="Modify Schedule">
+            <Button variant="outline" size="xs" onClick={onEdit} aria-label="Modificar horario">
               <Pencil data-icon="inline-start" />
-              Edit
+              Editar
             </Button>
           </CardAction>
         )}
@@ -216,40 +217,40 @@ export function BusinessHoursCard({ hours, editing, onChange, onSave, onCancel, 
             {editing ? (
               h.isClosed ? (
                 <Button variant="link" size="xs" className="text-destructive" onClick={() => onChange(i, 'isClosed', false)}>
-                  Closed — tap to set hours
+                  Cerrado — seleccionar horario
                 </Button>
               ) : (
                 <div className="flex items-center justify-end gap-2.5">
                   <TimeSelect
                     value={h.openTime}
                     onChange={(value) => onChange(i, 'openTime', value)}
-                    ariaLabel={`${DAYS[h.dayOfWeek]} opening time`}
+                    ariaLabel={`${DAYS[h.dayOfWeek]} hora de apertura`}
                   />
-                  <span className="text-xs text-muted-foreground">to</span>
+                  <span className="text-xs text-muted-foreground">a</span>
                   <TimeSelect
                     value={h.closeTime}
                     onChange={(value) => onChange(i, 'closeTime', value)}
-                    ariaLabel={`${DAYS[h.dayOfWeek]} closing time`}
+                    ariaLabel={`${DAYS[h.dayOfWeek]} hora de cierre`}
                   />
-                  <Button variant="ghost" size="icon-xs" className="text-muted-foreground hover:text-destructive" onClick={() => onChange(i, 'isClosed', true)} aria-label="Close day">&times;</Button>
+                  <Button variant="ghost" size="icon-xs" className="text-muted-foreground hover:text-destructive" onClick={() => onChange(i, 'isClosed', true)} aria-label="Cerrar día">&times;</Button>
                 </div>
               )
             ) : (
               <span className={h.isClosed ? 'text-destructive' : 'text-muted-foreground'}>
-                {h.isClosed ? 'Closed' : `${h.openTime} - ${h.closeTime}`}
+                {h.isClosed ? 'Cerrado' : `${h.openTime} - ${h.closeTime}`}
               </span>
             )}
           </div>
         ))}
         {editing && (
           <div className="grid grid-cols-2 gap-2 pt-1">
-            <Button variant="outline" onClick={onCancel} loading={loading} aria-label="Cancel Schedule Editing">
+            <Button variant="outline" onClick={onCancel} loading={loading} aria-label="Cancelar edición del horario">
               <X data-icon="inline-start" />
-              Cancel
+              Cancelar
             </Button>
             <Button onClick={onSave} loading={loading} variant="secondary">
               <Check data-icon="inline-start" />
-              Modify Schedule
+              Guardar horario
             </Button>
           </div>
         )}
@@ -270,7 +271,7 @@ export function StaffManagementCard({ staff }: StaffProps) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Users className="size-4 text-muted-foreground" />
-          Staff Management
+          Personal
         </CardTitle>
         <CardDescription>
           {activeCount} de {staff.length} activos
@@ -291,15 +292,15 @@ export function StaffManagementCard({ staff }: StaffProps) {
               </div>
               <div className="min-w-0">
                 <div className="truncate font-medium">{s.userName}</div>
-                <div className="truncate text-xs text-muted-foreground">{s.role}</div>
+                <div className="truncate text-xs text-muted-foreground">{enumLabel(ROLE_LABELS, s.role)}</div>
               </div>
             </div>
             <Badge variant={s.isActive ? 'secondary' : 'outline'}>
-              {s.isActive ? 'ACTIVE' : 'INACTIVE'}
+              {s.isActive ? 'ACTIVO' : 'INACTIVO'}
             </Badge>
           </div>
         ))}
-        {staff.length === 0 && <p className="text-sm text-muted-foreground text-center py-4">No staff members</p>}
+        {staff.length === 0 && <p className="text-sm text-muted-foreground text-center py-4">No hay personal</p>}
       </CardContent>
     </Card>
   );
@@ -319,23 +320,23 @@ export function AppPreferencesCard({ smsEnabled, autoSyncEnabled, onToggle, edit
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Image className="size-4 text-muted-foreground" />
-          App Preferences
+          Preferencias de la aplicación
         </CardTitle>
         <CardDescription>Preferencias del sistema</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <Label htmlFor="clinic-sms-enabled">SMS Notifications</Label>
-            <div className="text-xs text-muted-foreground">Send automatic appointment reminders to patients.</div>
+            <Label htmlFor="clinic-sms-enabled">Notificaciones por SMS</Label>
+            <div className="text-xs text-muted-foreground">Enviar recordatorios automáticos de citas a pacientes.</div>
           </div>
           <Switch id="clinic-sms-enabled" checked={smsEnabled} onCheckedChange={(v) => onToggle('smsEnabled', v)} disabled={!editable || loading} />
         </div>
 
         <div className="flex items-center justify-between gap-3">
           <div>
-            <Label htmlFor="clinic-auto-sync">Automated Sync</Label>
-            <div className="text-xs text-muted-foreground">Keep local patient charts in sync with the cloud.</div>
+            <Label htmlFor="clinic-auto-sync">Sincronización automática</Label>
+            <div className="text-xs text-muted-foreground">Mantener los expedientes locales sincronizados con la nube.</div>
           </div>
           <Switch id="clinic-auto-sync" checked={autoSyncEnabled} onCheckedChange={(v) => onToggle('autoSyncEnabled', v)} disabled={!editable || loading} />
         </div>

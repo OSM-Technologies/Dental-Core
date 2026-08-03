@@ -70,9 +70,10 @@ describe('Patients and appointments GraphQL integration', () => {
     await prisma.$disconnect();
   });
 
-  it('allows reception to create patients and denies assistants without patient.create', async () => {
+  it('allows reception and assistants to create patients while denying users without patient.create', async () => {
     const reception = await loginAs(app, 'reception');
     const assistant = await loginAs(app, 'assistant');
+    const noAccess = await loginAs(app, 'noAccess');
     const unique = Date.now().toString().slice(-7);
 
     const forbidden = await graphqlRequest(app, {
@@ -87,17 +88,17 @@ describe('Patients and appointments GraphQL integration', () => {
           emergencyContactPhone: `556${unique}`,
         },
       },
-      token: assistant.accessToken,
+      token: noAccess.accessToken,
     });
     expectGraphqlError(forbidden, /patient\.create/i);
 
-    const allowed = await graphqlRequest<{
+    const assistantAllowed = await graphqlRequest<{
       createPatient: { id: string; phone: string; isActive: boolean };
     }>(app, {
       query: CREATE_PATIENT,
       variables: {
         input: {
-          firstName: 'Allowed',
+          firstName: 'Assistant',
           lastName: 'Patient',
           phone: `557${unique}`,
           dateOfBirth: '1990-01-01',
@@ -105,12 +106,32 @@ describe('Patients and appointments GraphQL integration', () => {
           emergencyContactPhone: `558${unique}`,
         },
       },
+      token: assistant.accessToken,
+    });
+    const assistantPatient = expectGraphqlSuccess(assistantAllowed).createPatient;
+    createdPatientIds.push(assistantPatient.id);
+    expect(assistantPatient.isActive).toBe(true);
+
+    const receptionAllowed = await graphqlRequest<{
+      createPatient: { id: string; phone: string; isActive: boolean };
+    }>(app, {
+      query: CREATE_PATIENT,
+      variables: {
+        input: {
+          firstName: 'Reception',
+          lastName: 'Patient',
+          phone: `559${unique}`,
+          dateOfBirth: '1990-01-01',
+          emergencyContactName: 'Emergency',
+          emergencyContactPhone: `550${unique}`,
+        },
+      },
       token: reception.accessToken,
     });
 
-    const patient = expectGraphqlSuccess(allowed).createPatient;
-    createdPatientIds.push(patient.id);
-    expect(patient.isActive).toBe(true);
+    const receptionPatient = expectGraphqlSuccess(receptionAllowed).createPatient;
+    createdPatientIds.push(receptionPatient.id);
+    expect(receptionPatient.isActive).toBe(true);
   });
 
   it('lists patients only for users with patient.read', async () => {

@@ -76,4 +76,43 @@ describe('PatientCombobox', () => {
     expect(patientMocks.loadMore).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText('Paciente')).toHaveValue('Ana Pérez');
   });
+
+  it('clears the selected id when the user replaces the selected label', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    patientMocks.usePatients.mockReturnValue({
+      patients: [
+        {
+          id: 'patient-1',
+          firstName: 'Ana',
+          lastName: 'Pérez',
+          email: null,
+          phone: '555-0101',
+        },
+      ],
+      loading: false,
+      loadingMore: false,
+      hasMore: false,
+      error: null,
+      loadMore: patientMocks.loadMore,
+    });
+
+    render(
+      <>
+        <label htmlFor="patient-lookup">Paciente</label>
+        <PatientCombobox
+          id="patient-lookup"
+          value="patient-1"
+          selectedLabel="Ana Pérez"
+          onValueChange={onValueChange}
+        />
+      </>,
+    );
+
+    const input = screen.getByLabelText('Paciente');
+    await user.clear(input);
+    await user.type(input, 'Luis');
+
+    expect(onValueChange).toHaveBeenCalledWith('');
+  });
 });

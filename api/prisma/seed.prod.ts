@@ -30,7 +30,12 @@ async function main() {
   const roleIds = await seedRoles(prisma, permissionIds);
   console.log(`  Roles: ${Object.keys(roleIds).length}`);
 
-  const removedTestUsers = await deleteTestUsers(prisma);
+  let removedTestUsers = 0;
+  try {
+    removedTestUsers = await deleteTestUsers(prisma);
+  } catch (err) {
+    console.warn(`  Test user cleanup skipped: ${(err as Error).message}`);
+  }
   if (removedTestUsers > 0) {
     console.log(`  Removed test users (.test): ${removedTestUsers}`);
   }

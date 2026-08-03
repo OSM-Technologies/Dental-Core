@@ -6,7 +6,10 @@ import {
   MedicalHistoryInput,
   CreateClinicalNoteInput,
   AmendClinicalNoteInput,
+  UpdateMedicalHistoryInput,
+  UpdateMedicationInput,
 } from './clinical-record.input';
+import { validateSync } from 'class-validator';
 
 describe('CreateClinicalRecordInput', () => {
   it('accepts required fields', () => {
@@ -32,6 +35,23 @@ describe('MedicalHistoryInput', () => {
     });
     expect(i.condition).toBe('Diabetes');
   });
+
+  it.each([
+    [MedicalHistoryInput, 'create'],
+    [UpdateMedicalHistoryInput, 'update'],
+  ])('accepts Date instances for diagnosedAt on %s', (InputClass) => {
+    const input = Object.assign(new InputClass(), {
+      clinicalRecordId: '550e8400-e29b-41d4-a716-446655440000',
+      condition: 'Diabetes',
+      diagnosedAt: new Date('2026-01-15T12:00:00.000Z'),
+    });
+
+    const dateError = validateSync(input).find(
+      (error) => error.property === 'diagnosedAt',
+    );
+
+    expect(dateError).toBeUndefined();
+  });
 });
 
 describe('AllergyInput', () => {
@@ -55,6 +75,24 @@ describe('MedicationInput', () => {
     });
     expect(i.name).toBe('Amoxicillin');
     expect(i.dosage).toBe('500mg');
+  });
+
+  it.each([
+    [MedicationInput, 'create'],
+    [UpdateMedicationInput, 'update'],
+  ])('accepts Date instances for medication dates on %s', (InputClass) => {
+    const input = Object.assign(new InputClass(), {
+      clinicalRecordId: '550e8400-e29b-41d4-a716-446655440000',
+      name: 'Amoxicillin',
+      startedAt: new Date('2026-01-15T12:00:00.000Z'),
+      endedAt: new Date('2026-01-20T12:00:00.000Z'),
+    });
+
+    const dateErrors = validateSync(input).filter((error) =>
+      ['startedAt', 'endedAt'].includes(error.property),
+    );
+
+    expect(dateErrors).toEqual([]);
   });
 });
 

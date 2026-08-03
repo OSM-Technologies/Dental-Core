@@ -1,6 +1,9 @@
 name: Deploy
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
 
 concurrency:
@@ -31,6 +34,10 @@ jobs:
           docker compose -f docker-compose.prod.yml \
             --env-file /opt/dental-core/.env \
             up -d --build --remove-orphans
+
+      - name: Sync compose to server
+        run: |
+          cp docker-compose.prod.yml /opt/dental-core/docker-compose.prod.yml
 
       - name: Verify API health
         run: |

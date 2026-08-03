@@ -36,7 +36,6 @@ const elena = {
 function seedSession(overrides: Partial<typeof elena> = {}) {
   setSession({
     accessToken: 'token',
-    refreshToken: 'refresh',
     user: { ...elena, ...overrides },
   });
 }
@@ -61,6 +60,13 @@ describe('UserMenu', () => {
     expect(screen.getByText('Elena Rodriguez')).toBeDefined();
     expect(screen.getByText('elena@dc.com')).toBeDefined();
     expect(screen.getByText('ER')).toBeDefined();
+
+    fireEvent.click(
+      document.querySelector(
+        '[data-slot="dropdown-menu-trigger"]',
+      ) as HTMLElement,
+    );
+    expect(screen.getByText('Odontólogo')).toBeDefined();
   });
 
   it('shows fallback initials when no user stored', () => {
@@ -71,7 +77,7 @@ describe('UserMenu', () => {
     );
 
     expect(screen.getByText('??')).toBeDefined();
-    expect(screen.getByText('Loading...')).toBeDefined();
+    expect(screen.getByText('Cargando...')).toBeDefined();
   });
 
   it('collapsed mode shows only avatar button', () => {

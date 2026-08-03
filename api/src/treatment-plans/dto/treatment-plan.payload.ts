@@ -17,6 +17,25 @@ export enum TreatmentPlanStatus {
 }
 registerEnumType(TreatmentPlanStatus, { name: 'TreatmentPlanStatus' });
 
+export enum PaymentMethod {
+  CASH = 'CASH',
+  CARD = 'CARD',
+  TRANSFER = 'TRANSFER',
+  OTHER = 'OTHER',
+}
+registerEnumType(PaymentMethod, { name: 'PaymentMethod' });
+
+@ObjectType()
+export class TreatmentPlanPaymentPayload {
+  @Field(() => ID) id: string;
+  @Field() treatmentPlanId: string;
+  @Field(() => Float) amount: number;
+  @Field(() => PaymentMethod) method: PaymentMethod;
+  @Field() paidAt: Date;
+  @Field() createdById: string;
+  @Field() createdAt: Date;
+}
+
 @ObjectType()
 export class TreatmentPlanItemPayload {
   @Field(() => ID) id: string;

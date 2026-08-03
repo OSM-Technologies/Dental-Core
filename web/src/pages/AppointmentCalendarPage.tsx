@@ -26,8 +26,11 @@ import { DatePicker } from '@/components/shared/DatePicker';
 import { ActionDialog } from '@/components/shared/ActionDialog';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { PatientCombobox } from '@/components/shared/PatientCombobox';
+import { TreatmentCombobox } from '@/components/shared/TreatmentCombobox';
+import type { TreatmentOption } from '@/hooks/useTreatmentOptions';
 import { ErrorAlert } from '@/components/shared/ErrorAlert';
 import { hasPermission } from '@/lib/auth';
+import { formatCurrencyMXN } from '@/lib/formatters';
 import { AppointmentCard, type AppointmentActionAccess } from '@/components/appointments/AppointmentCard';
 
 type ViewMode = 'day' | 'week';
@@ -122,6 +125,8 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, staff, c
   const [startHour, setStartHour] = useState(initialHour);
   const [startMinute, setStartMinute] = useState(initialMinute);
   const [staffSearch, setStaffSearch] = useState('');
+  const [selectedTreatment, setSelectedTreatment] =
+    useState<TreatmentOption | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -168,24 +173,40 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, staff, c
     const start = parseDateTime(form.startAt);
     const end = parseDateTime(form.endAt);
 
-    if (!form.patientId) e.patientId = 'Patient is required';
-    if (!form.staffId) e.staffId = 'Professional is required';
-    if (!start) e.startAt = 'Start date and time is required';
-    if (!end) e.endAt = 'End time could not be calculated';
-    if (start && end && end <= start) e.endAt = 'End time must be after start';
+    if (!form.patientId) e.patientId = 'Selecciona un paciente';
+    if (!form.staffId) e.staffId = 'Selecciona un profesional';
+    if (!start) e.startAt = 'Selecciona la fecha y hora de inicio';
+    if (!end) e.endAt = 'No se pudo calcular la hora de término';
+    if (start && end && end <= start) e.endAt = 'La hora de término debe ser posterior al inicio';
     const scheduleChanged = !isEdit
       || !initialStart
       || !start
       || start.getTime() !== initialStart.getTime()
       || form.durationMinutes !== initialDuration;
-    if (scheduleChanged && start && start.getTime() < Date.now() - 60_000) e.startAt = 'Start date cannot be in the past';
-    if (form.durationMinutes <= 0) e.durationMinutes = 'Must be positive';
+    if (scheduleChanged && start && start.getTime() < Date.now() - 60_000) e.startAt = 'La fecha de inicio no puede estar en el pasado';
+    if (form.durationMinutes <= 0) e.durationMinutes = 'La duración debe ser mayor a cero';
     setErrors(e);
     return Object.keys(e).length === 0;
   };
 
   const handleDuration = (d: number) => {
     updateStart(selectedStartDate, startHour, startMinute, d);
+  };
+
+  const handleTreatment = (
+    treatmentId: string,
+    treatment: TreatmentOption | null,
+  ) => {
+    set('treatmentId', treatmentId);
+    setSelectedTreatment(treatment);
+    if (treatment?.estimatedDuration && !scheduleDisabled) {
+      updateStart(
+        selectedStartDate,
+        startHour,
+        startMinute,
+        treatment.estimatedDuration,
+      );
+    }
   };
 
   const handleClose = () => {
@@ -217,7 +238,7 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, staff, c
   };
 
   const endDate = parseDateTime(form.endAt);
-  const endLabel = endDate ? formatTime(endDate.toISOString()) : 'Select start and duration';
+  const endLabel = endDate ? formatTime(endDate.toISOString()) : 'Selecciona inicio y duración';
   const startErrorId = errors.startAt ? 'appointment-start-error' : undefined;
   const patientErrorId = errors.patientId ? 'appointment-patient-error' : undefined;
   const staffErrorId = errors.staffId ? 'appointment-staff-error' : undefined;
@@ -226,11 +247,11 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, staff, c
     <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) handleClose(); }}>
       <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto" aria-busy={saving}>
         <DialogHeader>
-          <DialogTitle>{isEdit ? 'Edit Appointment' : 'New Appointment'}</DialogTitle>
+          <DialogTitle>{isEdit ? 'Editar cita' : 'Nueva cita'}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
           <FormField data-invalid={!!errors.patientId}>
-            <Label htmlFor="appointment-patient">Patient *</Label>
+            <Label htmlFor="appointment-patient">Paciente *</Label>
             <PatientCombobox
               id="appointment-patient"
               value={form.patientId}
@@ -244,14 +265,14 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, staff, c
           </FormField>
 
           <FormField data-invalid={!!errors.staffId}>
-            <Label htmlFor="appointment-staff">Professional *</Label>
+            <Label htmlFor="appointment-staff">Profesional *</Label>
             {!isEdit && staff.length > SEARCH_THRESHOLD && (
               <Input
                 id="appointment-staff-search"
                 value={staffSearch}
                 onChange={(event) => setStaffSearch(event.target.value)}
-                placeholder="Search by name, email, role or specialty"
-                aria-label="Search professionals"
+                placeholder="Buscar por nombre o especialidad"
+                aria-label="Buscar profesionales"
               />
             )}
             <NativeSelect
@@ -262,7 +283,7 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, staff, c
               aria-invalid={!!errors.staffId}
               aria-describedby={staffErrorId}
             >
-              <option value="">Select a professional</option>
+              <option value="">Seleccionar profesional</option>
               {visibleStaff.map((member) => (
                 <option key={member.id} value={member.id}>{formatProfessional(member)}</option>
               ))}
@@ -272,14 +293,14 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, staff, c
 
           <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(10rem,0.8fr)]">
             <FormField data-invalid={!!errors.startAt}>
-              <Label htmlFor="appointment-start-date">Start date *</Label>
+              <Label htmlFor="appointment-start-date">Fecha de inicio *</Label>
               <DatePicker
                 value={selectedStartDate}
                 onChange={(date) => updateStart(date)}
-                placeholder="Choose start date"
+                placeholder="Seleccionar fecha de inicio"
                 disablePast
                 id="appointment-start-date"
-                ariaLabel="Choose start date"
+                ariaLabel="Seleccionar fecha de inicio"
                 ariaInvalid={!!errors.startAt}
                 ariaDescribedby={startErrorId}
                 disabled={scheduleDisabled}
@@ -288,10 +309,10 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, staff, c
             </FormField>
 
             <FormField>
-              <p id="appointment-start-time-label" className="text-sm font-medium">Start time *</p>
+              <p id="appointment-start-time-label" className="text-sm font-medium">Hora de inicio *</p>
               <div className="grid grid-cols-2 gap-2" role="group" aria-labelledby="appointment-start-time-label">
                 <div className="space-y-1">
-                  <Label htmlFor="appointment-hour" className="text-xs text-muted-foreground">Hour</Label>
+                  <Label htmlFor="appointment-hour" className="text-xs text-muted-foreground">Hora</Label>
                   <NativeSelect
                     id="appointment-hour"
                     value={startHour}
@@ -304,7 +325,7 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, staff, c
                   </NativeSelect>
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="appointment-minute" className="text-xs text-muted-foreground">Minutes</Label>
+                  <Label htmlFor="appointment-minute" className="text-xs text-muted-foreground">Minutos</Label>
                   <NativeSelect
                     id="appointment-minute"
                     value={startMinute}
@@ -320,8 +341,24 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, staff, c
             </FormField>
           </div>
 
+          <FormField>
+            <Label htmlFor="appointment-treatment">Tratamiento</Label>
+            <TreatmentCombobox
+              id="appointment-treatment"
+              value={form.treatmentId || ''}
+              selectedLabel={appointment?.treatmentName}
+              onValueChange={handleTreatment}
+              disabled={detailsDisabled}
+            />
+            <FormDescription>
+              {selectedTreatment
+                ? `${formatCurrencyMXN(selectedTreatment.price)} · ${selectedTreatment.estimatedDuration} min`
+                : 'Opcional; el motivo de la cita se captura por separado.'}
+            </FormDescription>
+          </FormField>
+
           <FormField data-invalid={!!errors.durationMinutes}>
-            <p id="appointment-duration-label" className="text-sm font-medium">Duration</p>
+            <p id="appointment-duration-label" className="text-sm font-medium">Duración</p>
             <div
               className="flex flex-wrap gap-1.5"
               role="group"
@@ -344,12 +381,12 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, staff, c
                   </Button>
               ))}
             </div>
-            <FormDescription id="appointment-duration-description">Quick options in minutes.</FormDescription>
+            <FormDescription id="appointment-duration-description">Opciones rápidas en minutos.</FormDescription>
             {errors.durationMinutes && <FormMessage id="appointment-duration-error">{errors.durationMinutes}</FormMessage>}
           </FormField>
 
           <FormField data-invalid={!!errors.endAt}>
-            <p id="appointment-end-label" className="text-sm font-medium">End</p>
+            <p id="appointment-end-label" className="text-sm font-medium">Término</p>
             <div
               className="rounded-3xl border border-border/70 bg-muted/40 px-3 py-2 text-sm"
               role="status"
@@ -359,27 +396,27 @@ function AppointmentForm({ open, onClose, onSave, staffId, appointment, staff, c
               aria-live="polite"
             >
               <span className="text-muted-foreground">
-                Ends at <strong className="font-medium text-foreground">{endLabel}</strong>
+                Termina a las <strong className="font-medium text-foreground">{endLabel}</strong>
               </span>
             </div>
             {errors.endAt && <FormMessage id="appointment-end-error">{errors.endAt}</FormMessage>}
           </FormField>
 
           <FormField>
-            <Label htmlFor="appointment-reason">Reason</Label>
+            <Label htmlFor="appointment-reason">Motivo</Label>
             <Input id="appointment-reason" value={form.reason} onChange={e => set('reason', e.target.value)} disabled={detailsDisabled} />
           </FormField>
 
           <FormField>
-            <Label htmlFor="appointment-notes">Notes</Label>
-            <Input id="appointment-notes" value={form.notes} onChange={e => set('notes', e.target.value)} placeholder="Internal notes" disabled={detailsDisabled} />
+            <Label htmlFor="appointment-notes">Notas</Label>
+            <Input id="appointment-notes" value={form.notes} onChange={e => set('notes', e.target.value)} placeholder="Notas internas" disabled={detailsDisabled} />
           </FormField>
         </div>
         {submitError && <FormMessage role="alert">{submitError}</FormMessage>}
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={handleClose} disabled={saving}>Cancel</Button>
+          <Button type="button" variant="outline" onClick={handleClose} disabled={saving}>Cancelar</Button>
           <Button type="button" onClick={handleSubmit} disabled={saving}>
-            {saving ? 'Saving...' : isEdit ? 'Save Changes' : 'Create Appointment'}
+            {saving ? 'Guardando...' : isEdit ? 'Guardar cambios' : 'Crear cita'}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -528,31 +565,31 @@ export default function AppointmentCalendarPage() {
     <div className="min-h-svh bg-background">
       <div className="max-w-4xl mx-auto p-4 md:p-6">
         <PageHeader
-          title="Schedule"
-          count={`${appointments.length} appointments`}
-          action={canCreate ? <Button onClick={() => { setEditAppointment(undefined); setShowForm(true); }}><CalendarCheck2 data-icon="inline-start" /> New Appointment</Button> : undefined}
+          title="Agenda"
+          count={`${appointments.length} citas`}
+          action={canCreate ? <Button onClick={() => { setEditAppointment(undefined); setShowForm(true); }}><CalendarCheck2 data-icon="inline-start" /> Nueva cita</Button> : undefined}
         />
 
         <div className="flex items-center gap-4 mb-4 flex-wrap">
           <Tabs value={view} onValueChange={(v) => setView(v as ViewMode)}>
             <TabsList>
-              <TabsTrigger value="day">Day</TabsTrigger>
-              <TabsTrigger value="week">Week</TabsTrigger>
+              <TabsTrigger value="day">Día</TabsTrigger>
+              <TabsTrigger value="week">Semana</TabsTrigger>
             </TabsList>
           </Tabs>
           <DatePicker
             className="sm:w-44"
             value={parseDateValue(selectedDate)}
             onChange={(date) => setSelectedDate(toDateValue(date))}
-            ariaLabel="Choose schedule date"
+            ariaLabel="Seleccionar fecha de agenda"
           />
           <NativeSelect
             className="w-full sm:w-56"
             value={staffFilter}
             onChange={(event) => setStaffFilter(event.target.value)}
-            aria-label="Filter schedule by clinician"
+            aria-label="Filtrar agenda por profesional"
           >
-            <option value="">All professionals</option>
+            <option value="">Todos los profesionales</option>
             {staff.map((member) => (
               <option key={member.id} value={member.id}>{formatProfessional(member)}</option>
             ))}
@@ -564,33 +601,35 @@ export default function AppointmentCalendarPage() {
           {days.map(day => (
             <div key={day} className={view === 'week' ? '' : 'mb-4'}>
               <div className="text-sm font-semibold text-foreground mb-2">
-                {view === 'week' ? <><span className="block text-xs text-muted-foreground">{new Date(day + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'short' })}</span><span>{new Date(day + 'T00:00:00').getDate()}</span></> : formatDate(day + 'T00:00:00')}
+                {view === 'week' ? <><span className="block text-xs text-muted-foreground">{new Date(day + 'T00:00:00').toLocaleDateString('es-MX', { weekday: 'short' })}</span><span>{new Date(day + 'T00:00:00').getDate()}</span></> : formatDate(day + 'T00:00:00')}
               </div>
               {(grouped[day] || []).map(a => <AppointmentCard key={a.id} a={a} onAction={handleAction} access={actionAccess} pending={runningActionId === a.id} />)}
               {(!grouped[day] || grouped[day].length === 0) && (
-                <div className="text-xs text-muted-foreground py-2 text-center">No appointments</div>
+                <div className="text-xs text-muted-foreground py-2 text-center">No hay citas</div>
               )}
             </div>
           ))}
         </div>
       </div>
-      <AppointmentForm
-        key={editAppointment?.id || 'new'}
-        open={showForm}
-        onClose={() => { setShowForm(false); setEditAppointment(undefined); }}
-        onSave={saveAppointment}
-        staffId={staffFilter}
-        appointment={editAppointment}
-        staff={staff}
-        canUpdateDetails={!editAppointment || actionAccess.update}
-        canReschedule={!editAppointment || actionAccess.reschedule}
-      />
+      {showForm && (
+        <AppointmentForm
+          key={editAppointment?.id || 'new'}
+          open
+          onClose={() => { setShowForm(false); setEditAppointment(undefined); }}
+          onSave={saveAppointment}
+          staffId={staffFilter}
+          appointment={editAppointment}
+          staff={staff}
+          canUpdateDetails={!editAppointment || actionAccess.update}
+          canReschedule={!editAppointment || actionAccess.reschedule}
+        />
+      )}
       <ActionDialog
         open={!!cancelTarget}
-        title="Cancel Appointment"
-        label="Cancellation reason (optional)"
+        title="Cancelar cita"
+        label="Motivo de cancelación (opcional)"
         required={false}
-        confirmLabel="Cancel Appointment"
+        confirmLabel="Cancelar cita"
         errorMessage="No se pudo cancelar la cita."
         variant="destructive"
         onClose={() => setCancelTarget(null)}
@@ -598,9 +637,9 @@ export default function AppointmentCalendarPage() {
       />
       <ConfirmDialog
         open={!!noShowTarget}
-        title="Mark as No Show"
-        description="This will mark the appointment as missed."
-        confirmLabel="Mark No Show"
+        title="Marcar como no asistió"
+        description="La cita quedará registrada como inasistencia."
+        confirmLabel="Marcar como no asistió"
         errorMessage="No se pudo marcar la cita como no asistida."
         variant="destructive"
         onClose={() => setNoShowTarget(null)}

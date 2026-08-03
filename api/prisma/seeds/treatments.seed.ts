@@ -118,13 +118,14 @@ const TREATMENTS: TreatmentDef[] = [
 
 export async function seedTreatments(
   prisma: PrismaClient,
+  clinicId: string,
 ): Promise<{ count: number; activeIds: string[]; inactiveIds: string[] }> {
   const activeIds: string[] = [];
   const inactiveIds: string[] = [];
 
   for (const t of TREATMENTS) {
     const record = await prisma.treatment.upsert({
-      where: { name: t.name },
+      where: { clinicId_name: { clinicId, name: t.name } },
       update: {
         description: t.description,
         price: t.price,
@@ -132,6 +133,7 @@ export async function seedTreatments(
         isActive: t.isActive,
       },
       create: {
+        clinicId,
         name: t.name,
         description: t.description,
         price: t.price,
