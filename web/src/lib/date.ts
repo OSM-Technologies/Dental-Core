@@ -45,18 +45,22 @@ function dayNumber(day: string): number {
   );
 }
 
+function nextCalendarDay(day: string): string {
+  return new Date(dayNumber(day) + 86_400_000).toISOString().slice(0, 10);
+}
+
 export function startOfDateInTz(day: string, timeZone: string): Date {
-  let candidate = new Date(`${day}T00:00:00`);
-  for (let i = 0; i < 3; i++) {
-    const { day: candidateDay, seconds } = wallClock(candidate, timeZone);
-    if (candidateDay === day) {
-      return new Date(candidate.getTime() - seconds * 1000);
-    }
-    candidate = new Date(
-      candidate.getTime() + dayNumber(day) - dayNumber(candidateDay),
-    );
+  const target = dayNumber(day);
+  let candidate = target;
+
+  for (let i = 0; i < 4; i++) {
+    const wall = wallClock(new Date(candidate), timeZone);
+    const adjustment = target - (dayNumber(wall.day) + wall.seconds * 1000);
+    candidate += adjustment;
+    if (adjustment === 0) break;
   }
-  return candidate;
+
+  return new Date(candidate);
 }
 
 export function wallDayInTz(date: Date, timeZone: string): string {
@@ -67,6 +71,10 @@ export function startOfDayInTz(date: Date, timeZone: string): Date {
   return startOfDateInTz(wallDayInTz(date, timeZone), timeZone);
 }
 
+export function endOfDateInTz(day: string, timeZone: string): Date {
+  return new Date(startOfDateInTz(nextCalendarDay(day), timeZone).getTime() - 1);
+}
+
 export function endOfDayInTz(date: Date, timeZone: string): Date {
-  return new Date(startOfDayInTz(date, timeZone).getTime() + 86_400_000 - 1);
+  return endOfDateInTz(wallDayInTz(date, timeZone), timeZone);
 }

@@ -1,5 +1,6 @@
 import { gql } from '@apollo/client';
 import { useQuery } from '@apollo/client/react';
+import { useVisiblePolling } from './useVisiblePolling';
 
 const DASHBOARD_QUERY = gql`
   query DashboardSummary($input: DashboardFilterInput!) {
@@ -32,6 +33,7 @@ export function useDashboard(startDate: string, endDate: string) {
     variables: { input: { startDate, endDate } },
     fetchPolicy: 'cache-and-network',
   });
+  useVisiblePolling(refetch);
   return {
     dashboard: data?.dashboardSummary ?? undefined,
     loading, error: error?.message || null, refetch,

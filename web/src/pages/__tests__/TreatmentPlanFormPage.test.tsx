@@ -33,11 +33,11 @@ describe('TreatmentPlanFormPage accessibility', () => {
     const user = userEvent.setup();
     renderPage();
 
-    const title = screen.getByLabelText('Title *');
-    expect(screen.getByLabelText('Description')).toHaveAttribute('id', 'plan-description');
-    expect(screen.getByLabelText('Discount (MXN)')).toHaveAttribute('id', 'plan-discount');
+    const title = screen.getByLabelText('Título *');
+    expect(screen.getByLabelText('Descripción')).toHaveAttribute('id', 'plan-description');
+    expect(screen.getByLabelText('Descuento (MXN)')).toHaveAttribute('id', 'plan-discount');
 
-    await user.click(screen.getByRole('button', { name: 'Create Plan' }));
+    await user.click(screen.getByRole('button', { name: 'Crear plan' }));
 
     expect(title).toHaveAttribute('aria-invalid', 'true');
     expect(title).toHaveAttribute('aria-describedby', 'plan-title-error');

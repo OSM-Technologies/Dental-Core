@@ -1,6 +1,6 @@
 import { Field, InputType, Int } from '@nestjs/graphql';
-import { IsUUID, IsString, IsOptional, IsInt, IsNumber, Min, MaxLength, MinLength, IsIn } from 'class-validator';
-import { TreatmentPlanStatus } from './treatment-plan.payload';
+import { IsUUID, IsString, IsOptional, IsInt, IsNumber, Min, MaxLength, MinLength, IsIn, IsEnum, IsDate } from 'class-validator';
+import { PaymentMethod, TreatmentPlanStatus } from './treatment-plan.payload';
 
 @InputType()
 export class CreateTreatmentPlanInput {
@@ -204,6 +204,27 @@ export class CompleteSessionInput {
   @IsOptional()
   @IsUUID()
   appointmentId?: string;
+}
+
+@InputType()
+export class CreateTreatmentPlanPaymentInput {
+  @Field()
+  @IsUUID()
+  treatmentPlanId: string;
+
+  @Field()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  amount: number;
+
+  @Field(() => PaymentMethod)
+  @IsEnum(PaymentMethod)
+  method: PaymentMethod;
+
+  @Field({ nullable: true })
+  @IsOptional()
+  @IsDate()
+  paidAt?: Date;
 }
 
 @InputType()

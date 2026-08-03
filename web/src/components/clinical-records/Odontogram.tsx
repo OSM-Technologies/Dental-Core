@@ -38,9 +38,9 @@ const CONDITION_COLORS: Record<string, string> = {
 };
 
 const CONDITION_LABELS: Record<string, string> = {
-  HEALTHY: 'Healthy', CARIES: 'Caries', FILLED: 'Filled', CROWN: 'Crown',
-  MISSING: 'Missing', EXTRACTION_INDICATED: 'Extract', IMPLANT: 'Implant',
-  ROOT_CANAL: 'Root Canal', FRACTURED: 'Fractured', OBSERVATION: 'Observation', OTHER: 'Other',
+  HEALTHY: 'Sano', CARIES: 'Caries', FILLED: 'Obturado', CROWN: 'Corona',
+  MISSING: 'Ausente', EXTRACTION_INDICATED: 'Extracción', IMPLANT: 'Implante',
+  ROOT_CANAL: 'Endodoncia', FRACTURED: 'Fracturado', OBSERVATION: 'Observación', OTHER: 'Otro',
 };
 
 export interface ToothData { toothNumber: number; condition: string; notes?: string | null; }
@@ -69,12 +69,12 @@ export default function Odontogram({ teeth, selectedTooth, onSelect, readOnly = 
           ))}
         </div>
 
-        <svg viewBox="0 0 760 140" className="w-full" role="img" aria-label="Odontograma dental — FDI notation">
+        <svg viewBox="0 0 760 140" className="w-full" role="img" aria-label="Odontograma dental — notación FDI">
           {/* Quadrant labels */}
-          <text x="370" y="8" textAnchor="middle" className="text-[10px] fill-[rgba(29,43,46,0.50)] font-semibold">Upper Right (1)</text>
-          <text x="570" y="8" textAnchor="middle" className="text-[10px] fill-[rgba(29,43,46,0.50)] font-semibold">Upper Left (2)</text>
-          <text x="570" y="130" textAnchor="middle" className="text-[10px] fill-[rgba(29,43,46,0.50)] font-semibold">Lower Left (3)</text>
-          <text x="370" y="130" textAnchor="middle" className="text-[10px] fill-[rgba(29,43,46,0.50)] font-semibold">Lower Right (4)</text>
+          <text x="370" y="8" textAnchor="middle" className="text-[10px] fill-[rgba(29,43,46,0.50)] font-semibold">Superior derecho (1)</text>
+          <text x="570" y="8" textAnchor="middle" className="text-[10px] fill-[rgba(29,43,46,0.50)] font-semibold">Superior izquierdo (2)</text>
+          <text x="570" y="130" textAnchor="middle" className="text-[10px] fill-[rgba(29,43,46,0.50)] font-semibold">Inferior izquierdo (3)</text>
+          <text x="370" y="130" textAnchor="middle" className="text-[10px] fill-[rgba(29,43,46,0.50)] font-semibold">Inferior derecho (4)</text>
 
           {/* Center line */}
           <line x1="380" y1="0" x2="380" y2="140" stroke="rgba(29,43,46,0.12)" strokeWidth="1" strokeDasharray="4,4" />
@@ -92,7 +92,7 @@ export default function Odontogram({ teeth, selectedTooth, onSelect, readOnly = 
                 onClick={readOnly ? undefined : () => onSelect(tooth.num)}
                 className={readOnly ? undefined : 'cursor-pointer'}
                 role={readOnly ? undefined : 'button'}
-                aria-label={`Tooth ${tooth.num}: ${CONDITION_LABELS[condition]}`}
+                aria-label={`Diente ${tooth.num}: ${CONDITION_LABELS[condition]}`}
                 tabIndex={readOnly ? undefined : 0}
                 onKeyDown={readOnly ? undefined : (e) => { if (e.key === 'Enter' || e.key === ' ') onSelect(tooth.num); }}
               >
@@ -123,7 +123,7 @@ export default function Odontogram({ teeth, selectedTooth, onSelect, readOnly = 
           })}
         </svg>
 
-        {!readOnly && <p className="text-center text-xs text-[rgba(29,43,46,0.40)] mt-2">Click a tooth to view details and update its condition</p>}
+        {!readOnly && <p className="text-center text-xs text-[rgba(29,43,46,0.40)] mt-2">Selecciona un diente para consultar y actualizar su condición</p>}
       </div>
     </div>
   );

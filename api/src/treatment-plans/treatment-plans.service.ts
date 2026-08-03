@@ -12,12 +12,15 @@ import {
   CancelTreatmentPlanInput,
   TreatmentPlanFilterInput,
   CompleteSessionInput,
+  CreateTreatmentPlanPaymentInput,
 } from './dto/treatment-plan.input';
 import {
   TreatmentPlanPayload,
   TreatmentPlanItemPayload,
   TreatmentPlanSessionPayload,
   TreatmentPlanPagePayload,
+  PaymentMethod,
+  TreatmentPlanPaymentPayload,
 } from './dto/treatment-plan.payload';
 import type { Prisma } from '../generated/prisma/client';
 import type { AuditAction } from '../generated/prisma/enums';
@@ -53,6 +56,7 @@ export class TreatmentPlansService {
         include: {
           items: { orderBy: { displayOrder: 'asc' } },
           sessions: { orderBy: { sessionNumber: 'asc' } },
+          payments: true,
         },
       }),
       this.prisma.treatmentPlan.count({ where }),
@@ -66,6 +70,7 @@ export class TreatmentPlansService {
       include: {
         items: { orderBy: { displayOrder: 'asc' } },
         sessions: { orderBy: { sessionNumber: 'asc' } },
+        payments: true,
       },
     });
     if (!plan || plan.archivedAt)
@@ -107,7 +112,7 @@ export class TreatmentPlansService {
         createdById: userId,
         updatedById: userId,
       },
-      include: { items: true, sessions: true },
+      include: { items: true, sessions: true, payments: true },
     });
     await this.logAudit(
       userId,
@@ -147,6 +152,7 @@ export class TreatmentPlansService {
       include: {
         items: { orderBy: { displayOrder: 'asc' } },
         sessions: { orderBy: { sessionNumber: 'asc' } },
+        payments: true,
       },
     });
     await this.logAudit(
@@ -167,6 +173,7 @@ export class TreatmentPlansService {
     input: AddTreatmentPlanItemInput,
     userId: string,
     clinicId: string,
+    canOverridePrice = false,
   ): Promise<TreatmentPlanPayload> {
     const plan = await this.prisma.treatmentPlan.findFirst({
       where: { id: input.treatmentPlanId, clinicId },
@@ -176,8 +183,8 @@ export class TreatmentPlansService {
       throw new BadRequestException(
         `Cannot add items to a ${plan.status} plan`,
       );
-    const treatment = await this.prisma.treatment.findUnique({
-      where: { id: input.treatmentId },
+    const treatment = await this.prisma.treatment.findFirst({
+      where: { id: input.treatmentId, clinicId },
     });
     if (!treatment || !treatment.isActive)
       throw new BadRequestException('Treatment not found or inactive');
@@ -194,6 +201,15 @@ export class TreatmentPlansService {
       throw new BadRequestException('Invalid tooth number');
     const qty = input.quantity || 1;
     if (qty < 1) throw new BadRequestException('Quantity must be >= 1');
+    if (
+      input.unitPrice !== undefined &&
+      input.unitPrice !== Number(treatment.price) &&
+      !canOverridePrice
+    ) {
+      throw new BadRequestException(
+        'Financial permission is required to override the treatment price',
+      );
+    }
     const price = input.unitPrice ?? Number(treatment.price);
     if (price < 0) throw new BadRequestException('Price cannot be negative');
     const maxOrder = await this.prisma.treatmentPlanItem.aggregate({
@@ -243,6 +259,7 @@ export class TreatmentPlansService {
     input: UpdateTreatmentPlanItemInput,
     userId: string,
     clinicId: string,
+    canOverridePrice = false,
   ): Promise<TreatmentPlanPayload> {
     const item = await this.prisma.treatmentPlanItem.findFirst({
       where: { id, treatmentPlan: { clinicId } },
@@ -258,6 +275,11 @@ export class TreatmentPlansService {
     }
     if (input.unitPrice !== undefined) {
       if (input.unitPrice < 0) throw new BadRequestException('Price >= 0');
+      if (input.unitPrice !== Number(item.unitPrice) && !canOverridePrice) {
+        throw new BadRequestException(
+          'Financial permission is required to override the treatment price',
+        );
+      }
       data.unitPrice = input.unitPrice;
     }
     if (input.plannedSessions !== undefined) {
@@ -327,6 +349,7 @@ export class TreatmentPlansService {
       include: {
         items: { orderBy: { displayOrder: 'asc' } },
         sessions: { orderBy: { sessionNumber: 'asc' } },
+        payments: true,
       },
     });
     await this.logAudit(
@@ -362,6 +385,7 @@ export class TreatmentPlansService {
       include: {
         items: { orderBy: { displayOrder: 'asc' } },
         sessions: { orderBy: { sessionNumber: 'asc' } },
+        payments: true,
       },
     });
     await this.logAudit(
@@ -383,7 +407,7 @@ export class TreatmentPlansService {
   ): Promise<TreatmentPlanPayload> {
     const plan = await this.prisma.treatmentPlan.findFirst({
       where: { id, clinicId },
-      include: { items: true, sessions: true },
+      include: { items: true, sessions: true, payments: true },
     });
     if (!plan) throw new NotFoundException('Plan not found');
     if (plan.status !== 'IN_PROGRESS')
@@ -404,6 +428,7 @@ export class TreatmentPlansService {
       include: {
         items: { orderBy: { displayOrder: 'asc' } },
         sessions: { orderBy: { sessionNumber: 'asc' } },
+        payments: true,
       },
     });
     await this.logAudit(
@@ -444,6 +469,7 @@ export class TreatmentPlansService {
       include: {
         items: { orderBy: { displayOrder: 'asc' } },
         sessions: { orderBy: { sessionNumber: 'asc' } },
+        payments: true,
       },
     });
     await this.logAudit(
@@ -456,6 +482,101 @@ export class TreatmentPlansService {
       clinicId,
     );
     return this.mapPlan(updated);
+  }
+
+  // ═══ Payments ═══
+
+  async listPayments(
+    treatmentPlanId: string,
+    clinicId: string,
+  ): Promise<TreatmentPlanPaymentPayload[]> {
+    const plan = await this.prisma.treatmentPlan.findFirst({
+      where: { id: treatmentPlanId, clinicId },
+    });
+    if (!plan) throw new NotFoundException('Treatment plan not found');
+
+    const payments = await this.prisma.treatmentPlanPayment.findMany({
+      where: { treatmentPlanId, clinicId },
+      orderBy: [{ paidAt: 'desc' }, { createdAt: 'desc' }],
+    });
+    return payments.map((payment) => this.mapPayment(payment));
+  }
+
+  async createPayment(
+    input: CreateTreatmentPlanPaymentInput,
+    userId: string,
+    clinicId: string,
+  ): Promise<TreatmentPlanPaymentPayload> {
+    if (!Number.isFinite(input.amount) || input.amount <= 0) {
+      throw new BadRequestException('Payment amount must be greater than zero');
+    }
+
+    return this.prisma.$transaction(
+      async (tx) => {
+        const plan = await tx.treatmentPlan.findFirst({
+          where: { id: input.treatmentPlanId, clinicId },
+          include: { items: true, payments: true },
+        });
+        if (!plan) throw new NotFoundException('Treatment plan not found');
+        if (plan.archivedAt || plan.status === 'CANCELLED') {
+          throw new BadRequestException(
+            'Payments cannot be added to an archived or cancelled plan',
+          );
+        }
+
+        const activeItems = plan.items.filter((item) => !item.archivedAt);
+        const subtotalCents = activeItems.reduce(
+          (sum, item) => sum + Math.round(Number(item.subtotal) * 100),
+          0,
+        );
+        const discountCents = Math.round(
+          Number(plan.discountAmount || 0) * 100,
+        );
+        const totalCents = Math.max(subtotalCents - discountCents, 0);
+        const paidCents = plan.payments.reduce(
+          (sum, payment) => sum + Math.round(Number(payment.amount) * 100),
+          0,
+        );
+        const amountCents = Math.round(input.amount * 100);
+        const balanceCents = Math.max(totalCents - paidCents, 0);
+
+        if (amountCents > balanceCents) {
+          throw new BadRequestException(
+            'Payment amount exceeds the current balance',
+          );
+        }
+
+        const paidAt = input.paidAt ?? new Date();
+        const payment = await tx.treatmentPlanPayment.create({
+          data: {
+            treatmentPlanId: input.treatmentPlanId,
+            clinicId,
+            amount: amountCents / 100,
+            method: input.method,
+            paidAt,
+            createdById: userId,
+          },
+        });
+        await tx.auditLog.create({
+          data: {
+            userId,
+            clinicId,
+            action: 'TREATMENT_PLAN_PAYMENT_CREATED',
+            resourceType: 'TreatmentPlanPayment',
+            resourceId: payment.id,
+            metadata: {
+              patientId: plan.patientId,
+              planId: plan.id,
+              amount: amountCents / 100,
+              method: input.method,
+              paidAt: paidAt.toISOString(),
+            },
+          },
+        });
+        return this.mapPayment(payment);
+      },
+      { isolationLevel: 'Serializable' },
+    );
   }
 
   // ═══ Sessions ═══
@@ -566,6 +687,11 @@ export class TreatmentPlansService {
     );
     const discount = Number(p.discountAmount || 0);
     const finalTotal = Math.max(0, subtotal - discount);
+    const paidAmount = (p.payments || []).reduce(
+      (sum: number, payment: { amount: unknown }) =>
+        sum + Number(payment.amount),
+      0,
+    );
     const totalSessions = activeItems.reduce(
       (s: number, i: TPI) => s + i.plannedSessions,
       0,
@@ -591,8 +717,8 @@ export class TreatmentPlansService {
       discountAmount: discount || undefined,
       estimatedTotal: subtotal,
       finalTotal,
-      paidAmount: 0,
-      balance: finalTotal,
+      paidAmount,
+      balance: Math.max(finalTotal - paidAmount, 0),
       progressPercentage: progress,
       totalPlannedSessions: totalSessions,
       totalCompletedSessions: completedSessions,
@@ -609,7 +735,7 @@ export class TreatmentPlansService {
       archivedAt: p.archivedAt ?? undefined,
       createdAt: p.createdAt,
       updatedAt: p.updatedAt,
-      items: (p.items || []).map((i: TPI) => ({
+      items: activeItems.map((i: TPI) => ({
         id: i.id,
         treatmentPlanId: i.treatmentPlanId,
         treatmentId: i.treatmentId,
@@ -641,6 +767,26 @@ export class TreatmentPlansService {
         notes: s.notes ?? undefined,
         performedById: s.performedById ?? undefined,
       })),
+    };
+  }
+
+  private mapPayment(payment: {
+    id: string;
+    treatmentPlanId: string;
+    amount: unknown;
+    method: string;
+    paidAt: Date;
+    createdById: string;
+    createdAt: Date;
+  }): TreatmentPlanPaymentPayload {
+    return {
+      id: payment.id,
+      treatmentPlanId: payment.treatmentPlanId,
+      amount: Number(payment.amount),
+      method: payment.method as PaymentMethod,
+      paidAt: payment.paidAt,
+      createdById: payment.createdById,
+      createdAt: payment.createdAt,
     };
   }
 

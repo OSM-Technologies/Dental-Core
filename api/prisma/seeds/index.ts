@@ -44,7 +44,7 @@ export async function runAllSeeds(prisma: PrismaClient) {
     `  Staff: ${Object.keys(staffIds).length} (${dentistIds.length} active dentists)`,
   );
 
-  const treatmentData = await seedTreatments(prisma);
+  const treatmentData = await seedTreatments(prisma, clinicId);
   const allTreatmentIds = [
     ...treatmentData.activeIds,
     ...treatmentData.inactiveIds,

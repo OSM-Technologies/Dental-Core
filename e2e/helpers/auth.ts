@@ -100,7 +100,6 @@ export async function seedRoleSession(
     ({ token, storedUser }) => {
       window.__INITIAL_SESSION__ = {
         accessToken: token,
-        refreshToken: 'e2e-unused-refresh-token',
         user: storedUser,
       };
     },
@@ -115,7 +114,6 @@ export async function seedLocalSession(
   await page.addInitScript((storedPermissions) => {
     window.__INITIAL_SESSION__ = {
       accessToken: 'e2e-access-token',
-      refreshToken: 'e2e-refresh-token',
       user: {
         id: '00000000-0000-4000-8000-000000000019',
         email: 'noaccess@dentalcore.test',

@@ -15,6 +15,8 @@ jobs:
     name: Deploy to Production
     runs-on: [self-hosted, linux, x64]
     timeout-minutes: 30
+    env:
+      VITE_PUBLIC_SITE_URL: https://dentalcore.xyz
 
     steps:
       - name: Checkout

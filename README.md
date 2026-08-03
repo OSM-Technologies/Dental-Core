@@ -14,7 +14,7 @@ Asegúrate de tener instalados los siguientes componentes:
 - **Node.js** (v26 o superior) _(opcional, solo para desarrollo local fuera de Docker)_
 
 ### ⚙️ Configuración Inicial
-Crea el archivo `.env` en la raíz del proyecto con las variables de entorno requeridas por Docker Compose (`POSTGRES_USERNAME`, `POSTGRES_PASSWORD`, `POSTGRES_DATABASE`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`). Las variables obligatorias se validan al levantar los contenedores.
+Crea el archivo `.env` en la raíz del proyecto con las variables de entorno requeridas por Docker Compose (`POSTGRES_USERNAME`, `POSTGRES_PASSWORD`, `POSTGRES_DATABASE`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`). Para producción agrega también `VITE_PUBLIC_SITE_URL` con la URL pública absoluta (por ejemplo, `https://dentalcore.xyz`); se usa al compilar los metadatos de enlaces compartidos. Las variables obligatorias se validan al levantar los contenedores.
 
 ---
 

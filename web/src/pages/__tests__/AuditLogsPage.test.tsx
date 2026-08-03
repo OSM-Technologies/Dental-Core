@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import type { AuditLog } from '@/hooks/useAuditLogs';
+import { auditActionLabel, auditResourceLabel } from '@/lib/auditLogLabels';
 
 const baseLog: AuditLog = {
   id: 'log-1',
@@ -81,6 +82,13 @@ describe('AuditLogsPage', () => {
     expect(screen.getAllByText('Usuario actualizado').length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Admin DentalCore/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Cambios: firstName/).length).toBeGreaterThan(0);
+  });
+
+  it('translates treatment plan payment audit events', () => {
+    expect(auditActionLabel('TREATMENT_PLAN_PAYMENT_CREATED')).toBe(
+      'Pago de plan de tratamiento registrado',
+    );
+    expect(auditResourceLabel('TreatmentPlanPayment')).toBe('Pago de plan');
   });
 
   it('updates filters and clears them', () => {

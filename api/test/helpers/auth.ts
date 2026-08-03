@@ -33,7 +33,6 @@ const LOGIN_MUTATION = `
   mutation Login($input: LoginInput!) {
     login(input: $input) {
       accessToken
-      refreshToken
       user {
         id
         email
@@ -48,7 +47,7 @@ const LOGIN_MUTATION = `
 
 export interface LoginResult {
   accessToken: string;
-  refreshToken: string;
+  refreshCookie?: string;
   user: {
     id: string;
     email: string;
@@ -69,7 +68,12 @@ export async function loginAs(
   });
 
   const data = expectGraphqlSuccess(response);
-  return data.login;
+  const setCookie = response.headers['set-cookie'];
+  const cookieHeader = Array.isArray(setCookie) ? setCookie[0] : setCookie;
+  return {
+    ...data.login,
+    refreshCookie: cookieHeader?.split(';')[0],
+  };
 }
 
 export function authHeaders(token: string): { Authorization: string } {

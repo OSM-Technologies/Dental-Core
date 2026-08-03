@@ -95,6 +95,20 @@ describe('InventoryService', () => {
       const r = await service.listItems(CLINIC_ID);
       expect(r.items).toEqual([]);
       expect(r.total).toBe(0);
+      expect(mockPrisma.inventoryItem.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            clinicId: CLINIC_ID,
+            isActive: true,
+          }),
+        }),
+      );
+      expect(mockPrisma.inventoryItem.count).toHaveBeenCalledWith({
+        where: expect.objectContaining({
+          clinicId: CLINIC_ID,
+          isActive: true,
+        }),
+      });
     });
 
     it('creates item', async () => {

@@ -41,7 +41,6 @@ function mockRefreshSuccess() {
         data: {
           refresh: {
             accessToken: 'new-access',
-            refreshToken: 'new-refresh',
             user: refreshedUser,
           },
         },

@@ -828,8 +828,8 @@ export class LaboratoryOrdersService {
     await this.ensureLaboratory(input.laboratoryId, true, clinicId);
 
     if (input.treatmentId) {
-      const treatment = await this.prisma.treatment.findUnique({
-        where: { id: input.treatmentId },
+      const treatment = await this.prisma.treatment.findFirst({
+        where: { id: input.treatmentId, clinicId },
       });
       if (!treatment || !treatment.isActive) {
         throw new BadRequestException('Treatment not found or inactive');

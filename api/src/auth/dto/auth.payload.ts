@@ -1,4 +1,4 @@
-import { ObjectType, Field, ID } from '@nestjs/graphql';
+import { ObjectType, Field, ID, HideField } from '@nestjs/graphql';
 
 @ObjectType()
 export class UserPayload {
@@ -29,7 +29,7 @@ export class AuthPayload {
   @Field()
   accessToken: string;
 
-  @Field()
+  @HideField()
   refreshToken: string;
 
   @Field(() => UserPayload)

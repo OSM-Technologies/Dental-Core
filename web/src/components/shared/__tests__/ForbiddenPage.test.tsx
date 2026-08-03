@@ -12,7 +12,7 @@ describe('ForbiddenPage', () => {
     render(<ForbiddenPage />);
     expect(
       screen.getByText(
-        'Tu usuario no tiene permisos para abrir esta seccion.',
+        'Tu usuario no tiene permisos para abrir esta sección.',
       ),
     ).toBeDefined();
   });

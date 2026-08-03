@@ -1,5 +1,5 @@
 import { ApolloProvider } from '@apollo/client/react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom';
 import { apolloClient } from './lib/apollo';
 import Login from './pages/Login';
 import ChangePassword from './pages/ChangePassword';
@@ -38,6 +38,14 @@ function App() {
           <BrowserRouter>
             <Routes>
               <Route path="/login" element={<Login />} />
+              <Route
+                path="/"
+                element={
+                  <ProtectedRoute>
+                    <Navigate to="/dashboard" replace />
+                  </ProtectedRoute>
+                }
+              />
               <Route path="/change-password" element={<ProtectedRoute><ChangePassword /></ProtectedRoute>} />
               <Route element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
                 <Route path="/dashboard" element={<PermissionRoute permission="dashboard.read"><DashboardPage /></PermissionRoute>} />

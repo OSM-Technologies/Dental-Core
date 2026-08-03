@@ -94,7 +94,7 @@ describe('StaffManagementPage', () => {
       </MockedProvider>,
     );
 
-    expect(screen.getByText('Staff Management')).toBeDefined();
+    expect(screen.getByText('Personal')).toBeDefined();
     expect(document.querySelector('[data-slot="skeleton"]')).toBeDefined();
   });
 
@@ -107,7 +107,7 @@ describe('StaffManagementPage', () => {
       </MockedProvider>,
     );
 
-    expect(await screen.findByText('Error loading staff')).toBeDefined();
+    expect(await screen.findByText('No se pudo cargar el personal.')).toBeDefined();
   });
 
   it('shows empty state when no staff', async () => {
@@ -119,7 +119,7 @@ describe('StaffManagementPage', () => {
       </MockedProvider>,
     );
 
-    expect(await screen.findByText('No staff members found')).toBeDefined();
+    expect(await screen.findByText('No se encontró personal.')).toBeDefined();
   });
 
   it('renders staff list', async () => {
@@ -132,7 +132,7 @@ describe('StaffManagementPage', () => {
     );
 
     expect(await screen.findByText('Marcus Chen')).toBeDefined();
-    expect(screen.getByText('Staff Management')).toBeDefined();
+    expect(screen.getByText('Personal')).toBeDefined();
   });
 
   it('shows Add Member button', async () => {
@@ -144,7 +144,7 @@ describe('StaffManagementPage', () => {
       </MockedProvider>,
     );
 
-    expect(await screen.findByText('No staff members found')).toBeDefined();
-    expect(screen.getByText('Add Member')).toBeDefined();
+    expect(await screen.findByText('No se encontró personal.')).toBeDefined();
+    expect(screen.getByText('Agregar miembro')).toBeDefined();
   });
 });

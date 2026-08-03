@@ -19,12 +19,12 @@ export class ErrorBoundary extends Component<Props, State> {
         <div className="flex min-h-svh items-center justify-center bg-background p-4">
           <div className="text-center">
             <AlertTriangle className="size-12 text-destructive mx-auto mb-4" />
-            <h1 className="text-xl font-bold text-foreground mb-2">Something went wrong</h1>
+            <h1 className="text-xl font-bold text-foreground mb-2">Ocurrió un error</h1>
             <p className="text-sm text-muted-foreground mb-4">
-              {this.state.error?.message || 'An unexpected error occurred'}
+              No pudimos completar la operación. Intenta nuevamente.
             </p>
             <Button variant="link" onClick={() => { this.setState({ hasError: false, error: null }); window.location.href = '/login'; }}>
-              Return to login
+              Volver al inicio de sesión
             </Button>
           </div>
         </div>

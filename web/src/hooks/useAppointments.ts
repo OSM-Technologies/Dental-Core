@@ -3,6 +3,7 @@ import { useQuery, useMutation } from '@apollo/client/react';
 import { notifySuccess } from '@/lib/toast';
 import { notifyMutationError } from '@/lib/mutationErrors';
 import { apolloClient } from '@/lib/apollo';
+import { useVisiblePolling } from './useVisiblePolling';
 
 export interface Appointment {
   id: string; patientId: string; staffId: string; treatmentId?: string;
@@ -101,12 +102,15 @@ interface AppointmentMutationShape {
 
 export function useAppointments(filter?: AppointmentFilter) {
   const { data, loading, error, refetch } = useQuery<AppointmentsQueryData>(APPOINTMENTS_QUERY, { variables: { filter } });
-  const [createM] = useMutation<AppointmentMutationResult>(CREATE_MUTATION); const [updateM] = useMutation<AppointmentMutationShape>(UPDATE_MUTATION);
-  const [rescheduleM] = useMutation<AppointmentMutationResult>(RESCHEDULE_MUTATION); const [confirmM] = useMutation<AppointmentMutationShape>(CONFIRM_MUTATION);
-  const [completeM] = useMutation<AppointmentMutationShape>(COMPLETE_MUTATION); const [cancelM] = useMutation<AppointmentMutationShape>(CANCEL_MUTATION);
-  const [noShowM] = useMutation<AppointmentMutationShape>(NO_SHOW_MUTATION);
+  const [createM, createState] = useMutation<AppointmentMutationResult>(CREATE_MUTATION); const [updateM, updateState] = useMutation<AppointmentMutationShape>(UPDATE_MUTATION);
+  const [rescheduleM, rescheduleState] = useMutation<AppointmentMutationResult>(RESCHEDULE_MUTATION); const [confirmM, confirmState] = useMutation<AppointmentMutationShape>(CONFIRM_MUTATION);
+  const [completeM, completeState] = useMutation<AppointmentMutationShape>(COMPLETE_MUTATION); const [cancelM, cancelState] = useMutation<AppointmentMutationShape>(CANCEL_MUTATION);
+  const [noShowM, noShowState] = useMutation<AppointmentMutationShape>(NO_SHOW_MUTATION);
 
   const ref = () => refetch();
+  useVisiblePolling(refetch, {
+    paused: [createState.loading, updateState.loading, rescheduleState.loading, confirmState.loading, completeState.loading, cancelState.loading, noShowState.loading].some(Boolean),
+  });
   return {
     appointments: data?.appointments ?? [],
     loading, error: error?.message || null,

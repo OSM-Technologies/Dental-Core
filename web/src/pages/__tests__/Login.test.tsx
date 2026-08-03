@@ -20,7 +20,6 @@ const LOGIN_MUTATION = gql`
   mutation Login($input: LoginInput!) {
     login(input: $input) {
       accessToken
-      refreshToken
       mustChangePassword
       user {
         id email firstName lastName roles permissions
@@ -38,7 +37,7 @@ const mockLoginSuccess = {
     data: {
       login: {
         accessToken: 'test-access-token',
-        refreshToken: 'test-refresh-token',
+        mustChangePassword: false,
         user: {
           id: '1',
           email: 'dentist@dentalcore.com',
@@ -147,7 +146,7 @@ describe('Login Page', () => {
 
   it('shows loading state while submitting', async () => {
     const user = userEvent.setup();
-    renderLogin([mockLoginSuccess]);
+    renderLogin([{ ...mockLoginSuccess, delay: 1_000 }]);
 
     await user.type(screen.getByLabelText('Correo electrónico'), 'dentist@dentalcore.com');
     await user.type(screen.getByLabelText('Contraseña'), 'Password123!');

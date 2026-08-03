@@ -43,7 +43,7 @@ describe('NavConfig', () => {
 
     it('enables audit logs with audit permission', () => {
       expect(NAVIGATION.find((n) => n.path === '/access/audit-logs')).toMatchObject({
-        label: 'Auditoria',
+        label: 'Auditoría',
         permission: 'audit_log.read',
         enabled: true,
       });

@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Clock } from 'lucide-react';
+import { APPOINTMENT_STATUS_LABELS, enumLabel } from '@/lib/labels';
 
 export interface AppointmentActionAccess {
   update: boolean;
@@ -18,7 +19,7 @@ function formatTime(iso: string): string {
 }
 
 function getStatusLabel(status: string): string {
-  return status === 'NO_SHOW' ? 'No Show' : status.charAt(0) + status.slice(1).toLowerCase();
+  return enumLabel(APPOINTMENT_STATUS_LABELS, status);
 }
 
 const STATUS_VARIANTS: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
@@ -55,15 +56,15 @@ export function AppointmentCard({
         {a.reason && <div className="text-xs text-muted-foreground mt-1">{a.reason}</div>}
         <div className="flex gap-1 mt-2 flex-wrap">
           {a.status === 'SCHEDULED' && (
-            <>{access.confirm && <Button size="xs" variant="secondary" onClick={() => onAction('confirm', a.id)} disabled={pending}>Confirm</Button>}
-            {access.cancel && <Button size="xs" variant="ghost" className="text-destructive hover:bg-destructive/10" onClick={() => onAction('cancel', a.id)} disabled={pending}>Cancel</Button>}</>
+            <>{access.confirm && <Button size="xs" variant="secondary" onClick={() => onAction('confirm', a.id)} disabled={pending}>Confirmar</Button>}
+            {access.cancel && <Button size="xs" variant="ghost" className="text-destructive hover:bg-destructive/10" onClick={() => onAction('cancel', a.id)} disabled={pending}>Cancelar</Button>}</>
           )}
           {a.status === 'CONFIRMED' && (
-            <>{access.complete && <Button size="xs" variant="default" onClick={() => onAction('complete', a.id)} disabled={pending}>Complete</Button>}
-            {access.noShow && <Button size="xs" variant="ghost" className="text-destructive hover:bg-destructive/10" onClick={() => onAction('noshow', a.id)} disabled={pending}>No Show</Button>}</>
+            <>{access.complete && <Button size="xs" variant="default" onClick={() => onAction('complete', a.id)} disabled={pending}>Completar</Button>}
+            {access.noShow && <Button size="xs" variant="ghost" className="text-destructive hover:bg-destructive/10" onClick={() => onAction('noshow', a.id)} disabled={pending}>No asistió</Button>}</>
           )}
           {(access.update || access.reschedule) && (a.status === 'SCHEDULED' || a.status === 'CONFIRMED') && (
-            <Button size="xs" variant="ghost" onClick={() => onAction('edit', a.id)} disabled={pending}>Edit</Button>
+            <Button size="xs" variant="ghost" onClick={() => onAction('edit', a.id)} disabled={pending}>Editar</Button>
           )}
         </div>
       </CardContent>

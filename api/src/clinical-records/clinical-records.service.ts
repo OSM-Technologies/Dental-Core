@@ -478,32 +478,34 @@ export class ClinicalRecordsService {
     clinicId: string,
   ): Promise<ToothRecordPayload> {
     await this.findRecordOrFail(clinicalRecordId, clinicId);
-    let o = await this.prisma.odontogram.findFirst({
-      where: { clinicalRecordId, clinicalRecord: { clinicId } },
-    });
-    if (!o) {
-      o = await this.prisma.odontogram.create({
-        data: { clinicalRecordId, createdById: userId },
+    const tooth = await this.prisma.$transaction(async (tx) => {
+      let odontogram = await tx.odontogram.findFirst({
+        where: { clinicalRecordId, clinicalRecord: { clinicId } },
       });
-    }
-    await this.prisma.toothRecord.updateMany({
-      where: {
-        odontogramId: o.id,
-        toothNumber: input.toothNumber,
-        isCurrent: true,
-      },
-      data: { isCurrent: false, supersededAt: new Date() },
+      if (!odontogram) {
+        odontogram = await tx.odontogram.create({
+          data: { clinicalRecordId, createdById: userId },
+        });
+      }
+      await tx.toothRecord.updateMany({
+        where: {
+          odontogramId: odontogram.id,
+          toothNumber: input.toothNumber,
+          isCurrent: true,
+        },
+        data: { isCurrent: false, supersededAt: new Date() },
+      });
+      return tx.toothRecord.create({
+        data: {
+          odontogramId: odontogram.id,
+          toothNumber: input.toothNumber,
+          condition: input.condition as ToothCondition,
+          notes: input.notes?.trim() || undefined,
+          createdById: userId,
+        },
+      });
     });
-    const t = await this.prisma.toothRecord.create({
-      data: {
-        odontogramId: o.id,
-        toothNumber: input.toothNumber,
-        condition: input.condition as ToothCondition,
-        notes: input.notes?.trim() || undefined,
-        createdById: userId,
-      },
-    });
-    return this.mapTooth(t);
+    return this.mapTooth(tooth);
   }
 
   async getToothHistory(
@@ -766,7 +768,11 @@ export class ClinicalRecordsService {
     clinicId: string,
   ): Promise<ClinicalNotePayload[]> {
     const items = await this.prisma.clinicalNote.findMany({
-      where: { clinicalRecordId, clinicalRecord: { clinicId } },
+      where: {
+        clinicalRecordId,
+        clinicalRecord: { clinicId },
+        status: { not: 'ARCHIVED' },
+      },
       orderBy: { createdAt: 'desc' },
     });
     return items.map((n) => this.mapNote(n));

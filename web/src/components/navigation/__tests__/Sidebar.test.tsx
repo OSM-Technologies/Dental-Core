@@ -36,7 +36,6 @@ describe('Sidebar', () => {
     clearSession();
     setSession({
       accessToken: 'test-token',
-      refreshToken: 'test-refresh',
       user: {
         id: 'user-1',
         ...testUser,
@@ -51,7 +50,7 @@ describe('Sidebar', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText('Dashboard')).toBeDefined();
+    expect(screen.getByText('Tablero')).toBeDefined();
     expect(screen.getByText('Pacientes')).toBeDefined();
     expect(screen.getByText('Citas')).toBeDefined();
     expect(screen.getByText('Personal')).toBeDefined();
@@ -59,7 +58,7 @@ describe('Sidebar', () => {
     expect(screen.getByText('Inventario')).toBeDefined();
     expect(screen.getByText('Laboratorio')).toBeDefined();
     expect(screen.getByText('Accesos')).toBeDefined();
-    expect(screen.getByText('Auditoria')).toBeDefined();
+    expect(screen.getByText('Auditoría')).toBeDefined();
     expect(screen.getByText('Configuración')).toBeDefined();
   });
 
@@ -141,7 +140,7 @@ describe('Sidebar', () => {
 
     const currentPages = document.querySelectorAll('[aria-current="page"]');
     expect(currentPages.length).toBe(1);
-    expect(currentPages[0].textContent).toContain('Dashboard');
+    expect(currentPages[0].textContent).toContain('Tablero');
   });
 
   it('access and audit are never simultaneously active', () => {
@@ -153,12 +152,12 @@ describe('Sidebar', () => {
 
     const currentPages = document.querySelectorAll('[aria-current="page"]');
     expect(currentPages.length).toBe(1);
-    expect(currentPages[0].textContent).toContain('Auditoria');
+    expect(currentPages[0].textContent).toContain('Auditoría');
 
     const accesosLink = screen.getByText('Accesos').closest('a');
     expect(accesosLink?.className.split(/\s+/)).not.toContain('bg-muted');
 
-    const auditoriaLink = screen.getByText('Auditoria').closest('a');
+    const auditoriaLink = screen.getByText('Auditoría').closest('a');
     expect(auditoriaLink?.className.split(/\s+/)).toContain('bg-muted');
   });
 
@@ -173,7 +172,7 @@ describe('Sidebar', () => {
     expect(currentPages.length).toBe(1);
     expect(currentPages[0].textContent).toContain('Accesos');
 
-    const auditoriaLink = screen.getByText('Auditoria').closest('a');
+    const auditoriaLink = screen.getByText('Auditoría').closest('a');
     expect(auditoriaLink?.className.split(/\s+/)).not.toContain('bg-muted');
   });
 
@@ -187,7 +186,7 @@ describe('Sidebar', () => {
 
     const buttons = document.querySelectorAll('aside button');
     const toggleBtn = Array.from(buttons).find((b) =>
-      b.getAttribute('aria-label') === 'Collapse sidebar',
+      b.getAttribute('aria-label') === 'Contraer barra lateral',
     ) as HTMLElement;
     fireEvent.click(toggleBtn!);
     expect(onToggle).toHaveBeenCalledTimes(1);

@@ -27,7 +27,7 @@ describe('Odontogram', () => {
     const { container } = render(
       <Odontogram teeth={[]} selectedTooth={11} onSelect={vi.fn()} />,
     );
-    const tooth11 = container.querySelector('[aria-label="Tooth 11: Healthy"]');
+    const tooth11 = container.querySelector('[aria-label="Diente 11: Sano"]');
     expect(tooth11?.querySelector('rect')?.getAttribute('stroke')).toBe('#4FC3F7');
   });
 
@@ -36,7 +36,7 @@ describe('Odontogram', () => {
     const { container } = render(
       <Odontogram teeth={teeth} selectedTooth={null} onSelect={vi.fn()} />,
     );
-    const tooth11 = container.querySelector('[aria-label="Tooth 11: Caries"]');
+    const tooth11 = container.querySelector('[aria-label="Diente 11: Caries"]');
     expect(tooth11?.querySelector('rect')?.getAttribute('fill')).toBe(CONDITION_COLORS.CARIES);
   });
 
@@ -45,7 +45,7 @@ describe('Odontogram', () => {
     const { container } = render(
       <Odontogram teeth={[]} selectedTooth={null} onSelect={onSelect} />,
     );
-    const tooth48 = container.querySelector('[aria-label="Tooth 48: Healthy"]') as HTMLElement;
+    const tooth48 = container.querySelector('[aria-label="Diente 48: Sano"]') as HTMLElement;
     fireEvent.click(tooth48);
     expect(onSelect).toHaveBeenCalledWith(48);
   });
@@ -62,7 +62,7 @@ describe('Odontogram', () => {
     const { container } = render(
       <Odontogram teeth={[]} selectedTooth={null} onSelect={onSelect} />,
     );
-    const tooth11 = container.querySelector('[aria-label="Tooth 11: Healthy"]') as HTMLElement;
+    const tooth11 = container.querySelector('[aria-label="Diente 11: Sano"]') as HTMLElement;
     fireEvent.keyDown(tooth11, { key: 'Enter' });
     expect(onSelect).toHaveBeenCalledWith(11);
     fireEvent.keyDown(tooth11, { key: ' ' });

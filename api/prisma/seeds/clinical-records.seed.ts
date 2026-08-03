@@ -137,24 +137,30 @@ export async function seedClinicalRecords(
     ];
 
     for (const t of teethData) {
-      await prisma.toothRecord.upsert({
+      const currentTooth = await prisma.toothRecord.findFirst({
         where: {
-          odontogramId_toothNumber_isCurrent: {
-            odontogramId: odontogram.id,
-            toothNumber: t.toothNumber,
-            isCurrent: true,
-          },
-        },
-        update: { condition: t.condition, notes: t.notes },
-        create: {
           odontogramId: odontogram.id,
           toothNumber: t.toothNumber,
-          condition: t.condition,
-          notes: t.notes,
           isCurrent: true,
-          createdById: dentistId,
         },
       });
+      if (currentTooth) {
+        await prisma.toothRecord.update({
+          where: { id: currentTooth.id },
+          data: { condition: t.condition, notes: t.notes },
+        });
+      } else {
+        await prisma.toothRecord.create({
+          data: {
+            odontogramId: odontogram.id,
+            toothNumber: t.toothNumber,
+            condition: t.condition,
+            notes: t.notes,
+            isCurrent: true,
+            createdById: dentistId,
+          },
+        });
+      }
     }
 
     await prisma.diagnosis.upsert({
@@ -223,10 +229,14 @@ export async function seedClinicalRecords(
       });
 
       const resina = await prisma.treatment.findUnique({
-        where: { name: 'Resina dental' },
+        where: {
+          clinicId_name: { clinicId, name: 'Resina dental' },
+        },
       });
       const corona = await prisma.treatment.findUnique({
-        where: { name: 'Corona dental' },
+        where: {
+          clinicId_name: { clinicId, name: 'Corona dental' },
+        },
       });
 
       if (resina) {
@@ -411,27 +421,33 @@ export async function seedClinicalRecords(
       },
     });
 
-    await prisma.toothRecord.upsert({
+    const currentTooth = await prisma.toothRecord.findFirst({
       where: {
-        odontogramId_toothNumber_isCurrent: {
-          odontogramId: odontogram.id,
-          toothNumber: 55,
-          isCurrent: true,
-        },
-      },
-      update: {
-        condition: 'CARIES',
-        notes: 'Caries oclusal en molar temporal',
-      },
-      create: {
         odontogramId: odontogram.id,
         toothNumber: 55,
-        condition: 'CARIES',
-        notes: 'Caries oclusal en molar temporal',
         isCurrent: true,
-        createdById: USER_IDS.dentistC,
       },
     });
+    const toothData = {
+      condition: 'CARIES' as const,
+      notes: 'Caries oclusal en molar temporal',
+    };
+    if (currentTooth) {
+      await prisma.toothRecord.update({
+        where: { id: currentTooth.id },
+        data: toothData,
+      });
+    } else {
+      await prisma.toothRecord.create({
+        data: {
+          odontogramId: odontogram.id,
+          toothNumber: 55,
+          ...toothData,
+          isCurrent: true,
+          createdById: USER_IDS.dentistC,
+        },
+      });
+    }
 
     const existingNote = await prisma.clinicalNote.findFirst({
       where: { clinicalRecordId: record.id, noteType: 'INITIAL' },

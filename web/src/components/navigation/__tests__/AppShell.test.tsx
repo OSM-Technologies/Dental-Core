@@ -53,7 +53,7 @@ describe('AppShell', () => {
   it('toggles sidebar collapse via Redux', () => {
     const { store } = renderWithStore();
 
-    const toggleBtn = document.querySelector('[aria-label="Collapse sidebar"]') as HTMLElement;
+    const toggleBtn = document.querySelector('[aria-label="Contraer barra lateral"]') as HTMLElement;
     expect(toggleBtn).toBeDefined();
 
     fireEvent.click(toggleBtn!);

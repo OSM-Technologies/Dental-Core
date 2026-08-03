@@ -1,5 +1,5 @@
 import { Field, InputType, Int } from '@nestjs/graphql';
-import { IsUUID, IsString, IsOptional, IsInt, IsDateString, MaxLength, MinLength, IsIn, IsArray, Min } from 'class-validator';
+import { IsUUID, IsString, IsOptional, IsInt, IsDate, MaxLength, MinLength, IsIn, IsArray, Min } from 'class-validator';
 import { AllergySeverityGQL, ClinicalRecordStatus, ClinicalNoteTypeGQL } from './clinical-record.payload';
 
 @InputType()
@@ -61,7 +61,7 @@ export class MedicalHistoryInput {
 
   @Field({ nullable: true })
   @IsOptional()
-  @IsDateString()
+  @IsDate()
   diagnosedAt?: Date;
 }
 
@@ -82,7 +82,7 @@ export class UpdateMedicalHistoryInput {
 
   @Field({ nullable: true })
   @IsOptional()
-  @IsDateString()
+  @IsDate()
   diagnosedAt?: Date;
 }
 
@@ -175,12 +175,12 @@ export class MedicationInput {
 
   @Field({ nullable: true })
   @IsOptional()
-  @IsDateString()
+  @IsDate()
   startedAt?: Date;
 
   @Field({ nullable: true })
   @IsOptional()
-  @IsDateString()
+  @IsDate()
   endedAt?: Date;
 
   @Field({ nullable: true })
@@ -225,12 +225,12 @@ export class UpdateMedicationInput {
 
   @Field({ nullable: true })
   @IsOptional()
-  @IsDateString()
+  @IsDate()
   startedAt?: Date;
 
   @Field({ nullable: true })
   @IsOptional()
-  @IsDateString()
+  @IsDate()
   endedAt?: Date;
 
   @Field({ nullable: true })
@@ -445,12 +445,12 @@ export class AmendClinicalNoteInput {
 export class ClinicalTimelineFilterInput {
   @Field({ nullable: true })
   @IsOptional()
-  @IsDateString()
+  @IsDate()
   startDate?: Date;
 
   @Field({ nullable: true })
   @IsOptional()
-  @IsDateString()
+  @IsDate()
   endDate?: Date;
 
   @Field(() => [String], { nullable: true })

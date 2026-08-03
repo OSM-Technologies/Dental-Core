@@ -24,7 +24,7 @@ const mockPrisma: any = {
   },
   patient: { findUnique: jest.fn(), findFirst: jest.fn() },
   staffMember: { findMany: jest.fn(), findUnique: jest.fn(), findFirst: jest.fn() },
-  treatment: { findUnique: jest.fn() },
+  treatment: { findUnique: jest.fn(), findFirst: jest.fn() },
   businessHours: { findMany: jest.fn() },
   auditLog: { create: jest.fn().mockResolvedValue({}) },
 };

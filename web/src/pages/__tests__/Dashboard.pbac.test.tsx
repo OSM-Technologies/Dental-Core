@@ -67,13 +67,13 @@ describe('DashboardPage PBAC rendering', () => {
 
     renderPage();
 
-    expect(screen.queryByText('Est. Revenue')).toBeNull();
-    expect(screen.queryByText('Conf. Revenue')).toBeNull();
+    expect(screen.queryByText('Ingreso estimado')).toBeNull();
+    expect(screen.queryByText('Ingreso confirmado')).toBeNull();
     expect(screen.queryByText(/\$1,200\.00\s*MXN/)).toBeNull();
     expect(screen.queryByText(/\$450\.00\s*MXN/)).toBeNull();
-    expect(screen.queryByRole('button', { name: /new patient/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: /new appointment/i })).toBeNull();
-    expect(screen.getByRole('button', { name: /view patients/i })).toBeDefined();
+    expect(screen.queryByRole('button', { name: /nuevo paciente/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /nueva cita/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /ver pacientes/i })).toBeDefined();
   });
 
   it('shows revenue metrics and create actions with permissions', () => {
@@ -91,13 +91,13 @@ describe('DashboardPage PBAC rendering', () => {
 
     renderPage();
 
-    expect(screen.getByText('Est. Revenue')).toBeDefined();
-    expect(screen.getByText('Conf. Revenue')).toBeDefined();
+    expect(screen.getByText('Ingreso estimado')).toBeDefined();
+    expect(screen.getByText('Ingreso confirmado')).toBeDefined();
     expect(screen.getByText(/\$1,200\.00\s*MXN/)).toBeDefined();
     expect(screen.getByText(/\$450\.00\s*MXN/)).toBeDefined();
-    expect(screen.getByRole('button', { name: /new patient/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /nuevo paciente/i })).toBeDefined();
     expect(
-      screen.getByRole('button', { name: /new appointment/i }),
+      screen.getByRole('button', { name: /nueva cita/i }),
     ).toBeDefined();
   });
 });
@@ -125,16 +125,16 @@ describe('DashboardPage behavior', () => {
 
     renderPage();
 
-    expect(screen.getByText('Dashboard')).toBeDefined();
-    expect(screen.getByText('Total Patients')).toBeDefined();
+    expect(screen.getByText('Tablero')).toBeDefined();
+    expect(screen.getByText('Pacientes totales')).toBeDefined();
     expect(screen.getByText('12')).toBeDefined();
-    expect(screen.getByText('New Patients')).toBeDefined();
-    expect(screen.getByText('Appointments Today')).toBeDefined();
+    expect(screen.getByText('Pacientes nuevos')).toBeDefined();
+    expect(screen.getByText('Citas de hoy')).toBeDefined();
     expect(screen.getByText('4')).toBeDefined();
-    expect(screen.getByText('Completed')).toBeDefined();
-    expect(screen.getByText('Cancelled')).toBeDefined();
-    expect(screen.getByText('Est. Revenue')).toBeDefined();
-    expect(screen.getByText('Conf. Revenue')).toBeDefined();
+    expect(screen.getByText('Completadas')).toBeDefined();
+    expect(screen.getByText('Canceladas')).toBeDefined();
+    expect(screen.getByText('Ingreso estimado')).toBeDefined();
+    expect(screen.getByText('Ingreso confirmado')).toBeDefined();
   });
 
   it('navigates to patient from upcoming appointment', async () => {
@@ -184,13 +184,13 @@ describe('DashboardPage behavior', () => {
     renderPage();
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole('tab', { name: 'Custom' }));
+    await user.click(screen.getByRole('tab', { name: 'Personalizado' }));
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
 
-    await user.click(screen.getByLabelText('Start date'));
+    await user.click(screen.getByLabelText('Fecha inicial'));
     if (tomorrow.getMonth() !== new Date().getMonth()) {
-      await user.click(screen.getByRole('button', { name: /next month/i }));
+      await user.click(screen.getByRole('button', { name: /mes siguiente/i }));
     }
     const tomorrowCell = Array.from(document.querySelectorAll('[role="gridcell"]')).find(
       (cell) => cell.textContent?.trim() === String(tomorrow.getDate()) && !cell.closest('[class*="outside"]'),
@@ -198,9 +198,9 @@ describe('DashboardPage behavior', () => {
     expect(tomorrowCell).toBeDefined();
     await user.click(tomorrowCell!.querySelector('button') as HTMLElement);
 
-    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Start date must be before or equal to end date.');
+    expect(screen.getByRole('alert')).toHaveTextContent('La fecha inicial debe ser anterior o igual a la fecha final.');
     expect(refetch).not.toHaveBeenCalled();
   });
 
@@ -228,7 +228,7 @@ describe('DashboardPage behavior', () => {
 
     renderPage();
 
-    expect(screen.getByText('Failed to load dashboard')).toBeDefined();
+    expect(screen.getByText('No se pudo cargar el tablero.')).toBeDefined();
   });
 
   it('renders empty state when no data is available', () => {
@@ -241,6 +241,6 @@ describe('DashboardPage behavior', () => {
 
     renderPage();
 
-    expect(screen.getByText('No data available')).toBeDefined();
+    expect(screen.getByText('No hay datos disponibles.')).toBeDefined();
   });
 });

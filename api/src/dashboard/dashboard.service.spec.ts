@@ -186,6 +186,23 @@ describe('DashboardService', () => {
     expect(r.dentistOccupancy[0].occupancyPercent).toBe(15);
   });
 
+  it('calculates occupancy from appointment duration even without a treatment', async () => {
+    mockPrisma.appointment.groupBy.mockImplementation((args: any) => {
+      if (args.by[0] !== 'staffId') return Promise.resolve([]);
+
+      expect(args._sum).toEqual({ durationMinutes: true });
+      expect(args.where).not.toHaveProperty('treatmentId');
+      return Promise.resolve([occupiedGroup('s1', 75)]);
+    });
+
+    const r = await service.getSummary({
+      startDate: isoNextDayOfWeek(1, 8, 0),
+      endDate: isoNextDayOfWeek(1, 20, 0),
+    }, CLINIC_ID);
+
+    expect(r.dentistOccupancy[0].occupiedMinutes).toBe(75);
+  });
+
   it('multiplies available minutes across every business day in the range', async () => {
     const monday = isoNextDayOfWeek(1, 8, 0);
     const end = new Date(
@@ -277,6 +294,18 @@ describe('DashboardService', () => {
     }, CLINIC_ID);
     const todayCall = mockPrisma.appointment.count.mock.calls[0][0].where;
     expect(todayCall.staffId).toBe('550e8400-e29b-41d4-a716-446655440000');
+  });
+
+  it('counts every appointment in the clinic day regardless of status', async () => {
+    await service.getSummary({
+      startDate: isoDaysFromNow(1),
+      endDate: isoDaysFromNow(30),
+    }, CLINIC_ID);
+
+    const todayWhere = mockPrisma.appointment.count.mock.calls[0][0].where;
+    expect(todayWhere.startAt.gte).toBeInstanceOf(Date);
+    expect(todayWhere.startAt.lte).toBeInstanceOf(Date);
+    expect(todayWhere).not.toHaveProperty('status');
   });
 
   it('resolves the clinic timezone for today range', async () => {

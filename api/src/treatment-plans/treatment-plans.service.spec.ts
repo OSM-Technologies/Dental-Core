@@ -34,10 +34,15 @@ const mockPrisma: any = {
     update: jest.fn(),
     updateMany: jest.fn(),
   },
+  treatmentPlanPayment: {
+    findMany: jest.fn(),
+    create: jest.fn(),
+  },
   patient: { findUnique: jest.fn(), findFirst: jest.fn() },
   clinicalRecord: { findUnique: jest.fn() },
-  treatment: { findUnique: jest.fn() },
+  treatment: { findUnique: jest.fn(), findFirst: jest.fn() },
   auditLog: { create: jest.fn() },
+  $transaction: jest.fn(),
 };
 
 describe('TreatmentPlansService', () => {
@@ -47,6 +52,10 @@ describe('TreatmentPlansService', () => {
     jest.clearAllMocks();
     mockPrisma.auditLog.create.mockResolvedValue({});
     mockPrisma.treatmentPlan.count.mockResolvedValue(0);
+    mockPrisma.$transaction.mockImplementation(
+      async (callback: (client: typeof mockPrisma) => Promise<unknown>) =>
+        callback(mockPrisma),
+    );
     const mod: TestingModule = await Test.createTestingModule({
       providers: [
         TreatmentPlansService,
@@ -89,6 +98,57 @@ describe('TreatmentPlansService', () => {
       mockPrisma.treatmentPlan.findFirst.mockResolvedValue(plan);
       const r = await service.findById('tp1', CLINIC_ID);
       expect(r.id).toBe('tp1');
+    });
+
+    it('returns only active items and calculates totals from the same set', async () => {
+      const now = new Date();
+      const item = {
+        id: 'item-active',
+        treatmentPlanId: 'tp1',
+        treatmentId: 'treatment-1',
+        treatmentSnapshot: { name: 'Limpieza' },
+        quantity: 1,
+        unitPrice: 120,
+        subtotal: 120,
+        estimatedDurationMinutes: 30,
+        plannedSessions: 1,
+        completedSessions: 0,
+        displayOrder: 0,
+        createdById: 'u1',
+        archivedAt: null,
+        createdAt: now,
+      };
+      mockPrisma.treatmentPlan.findFirst.mockResolvedValue({
+        id: 'tp1',
+        patientId: 'p1',
+        title: 'Plan',
+        status: 'DRAFT',
+        archivedAt: null,
+        items: [
+          item,
+          {
+            ...item,
+            id: 'item-archived',
+            subtotal: 999,
+            archivedAt: now,
+          },
+        ],
+        sessions: [],
+        payments: [],
+        createdById: 'u1',
+        updatedById: null,
+        createdAt: now,
+        updatedAt: now,
+        discountAmount: 0,
+        clinicalRecordId: null,
+        description: null,
+      });
+
+      const result = await service.findById('tp1', CLINIC_ID);
+
+      expect(result.items.map(({ id }) => id)).toEqual(['item-active']);
+      expect(result.estimatedTotal).toBe(120);
+      expect(result.finalTotal).toBe(120);
     });
 
     it('throws if archived', async () => {
@@ -308,7 +368,7 @@ describe('TreatmentPlansService', () => {
       mockPrisma.treatmentPlan.findFirst.mockResolvedValue(
         makePlan({ status: 'DRAFT' }),
       );
-      mockPrisma.treatment.findUnique.mockResolvedValue({
+      mockPrisma.treatment.findFirst.mockResolvedValue({
         id: 't1',
         name: 'Cleaning',
         description: 'Teeth cleaning',
@@ -340,6 +400,58 @@ describe('TreatmentPlansService', () => {
       );
     });
 
+    it('rejects a manual price override without financial permission', async () => {
+      mockPrisma.treatmentPlan.findFirst.mockResolvedValue(
+        makePlan({ status: 'PROPOSED' }),
+      );
+      mockPrisma.treatment.findFirst.mockResolvedValue({
+        id: 't1',
+        clinicId: CLINIC_ID,
+        name: 'Cleaning',
+        description: 'Teeth cleaning',
+        price: 120,
+        estimatedDuration: 30,
+        isActive: true,
+      });
+
+      await expect(
+        service.addItem(
+          {
+            treatmentPlanId: 'tp1',
+            treatmentId: 't1',
+            unitPrice: 100,
+          },
+          'u1',
+          CLINIC_ID,
+          false,
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(mockPrisma.treatmentPlanItem.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects editing an item price without financial permission', async () => {
+      mockPrisma.treatmentPlanItem.findFirst.mockResolvedValue({
+        id: 'i1',
+        treatmentPlanId: 'tp1',
+        unitPrice: 120,
+        quantity: 1,
+        treatmentPlan: makePlan({ status: 'PROPOSED' }),
+      });
+
+      await expect(
+        service.updateItem(
+          'i1',
+          { unitPrice: 100 },
+          'u1',
+          CLINIC_ID,
+          false,
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(mockPrisma.treatmentPlanItem.update).not.toHaveBeenCalled();
+    });
+
     it('removes item (archive)', async () => {
       const item = {
         id: 'i1',
@@ -361,6 +473,130 @@ describe('TreatmentPlansService', () => {
           data: expect.objectContaining({ archivedAt: expect.any(Date) }),
         }),
       );
+    });
+  });
+
+  describe('payments', () => {
+    const payablePlan = (overrides: Record<string, unknown> = {}) => ({
+      id: 'tp1',
+      clinicId: CLINIC_ID,
+      patientId: 'p1',
+      status: 'APPROVED',
+      archivedAt: null,
+      discountAmount: 20,
+      items: [
+        { subtotal: 120, archivedAt: null, plannedSessions: 1, completedSessions: 0 },
+      ],
+      payments: [{ amount: 25 }],
+      ...overrides,
+    });
+
+    it('lists payments only for a plan in the current clinic', async () => {
+      mockPrisma.treatmentPlan.findFirst.mockResolvedValue(payablePlan());
+      mockPrisma.treatmentPlanPayment.findMany.mockResolvedValue([
+        {
+          id: 'payment-1',
+          treatmentPlanId: 'tp1',
+          amount: 25,
+          method: 'CARD',
+          paidAt: new Date('2026-08-03T12:00:00.000Z'),
+          createdById: 'u1',
+          createdAt: new Date('2026-08-03T12:00:00.000Z'),
+        },
+      ]);
+
+      const payments = await service.listPayments('tp1', CLINIC_ID);
+
+      expect(payments).toHaveLength(1);
+      expect(mockPrisma.treatmentPlan.findFirst).toHaveBeenCalledWith({
+        where: { id: 'tp1', clinicId: CLINIC_ID },
+      });
+    });
+
+    it('creates a payment and audit entry transactionally', async () => {
+      mockPrisma.treatmentPlan.findFirst.mockResolvedValue(payablePlan());
+      mockPrisma.treatmentPlanPayment.create.mockResolvedValue({
+        id: 'payment-2',
+        treatmentPlanId: 'tp1',
+        amount: 50,
+        method: 'TRANSFER',
+        paidAt: new Date('2026-08-03T12:00:00.000Z'),
+        createdById: 'u1',
+        createdAt: new Date('2026-08-03T12:00:00.000Z'),
+      });
+
+      const payment = await service.createPayment(
+        {
+          treatmentPlanId: 'tp1',
+          amount: 50,
+          method: 'TRANSFER',
+          paidAt: new Date('2026-08-03T12:00:00.000Z'),
+        },
+        'u1',
+        CLINIC_ID,
+      );
+
+      expect(payment.amount).toBe(50);
+      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.auditLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          action: 'TREATMENT_PLAN_PAYMENT_CREATED',
+          resourceType: 'TreatmentPlanPayment',
+          clinicId: CLINIC_ID,
+          userId: 'u1',
+          metadata: expect.objectContaining({
+            planId: 'tp1',
+            amount: 50,
+            method: 'TRANSFER',
+          }),
+        }),
+      });
+    });
+
+    it('rejects overpayment against the balance inside the transaction', async () => {
+      mockPrisma.treatmentPlan.findFirst.mockResolvedValue(payablePlan());
+
+      await expect(
+        service.createPayment(
+          { treatmentPlanId: 'tp1', amount: 76, method: 'CASH' },
+          'u1',
+          CLINIC_ID,
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(mockPrisma.treatmentPlanPayment.create).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['CANCELLED', null],
+      ['APPROVED', new Date()],
+    ])('rejects payments for status %s with archivedAt %p', async (status, archivedAt) => {
+      mockPrisma.treatmentPlan.findFirst.mockResolvedValue(
+        payablePlan({ status, archivedAt }),
+      );
+
+      await expect(
+        service.createPayment(
+          { treatmentPlanId: 'tp1', amount: 10, method: 'OTHER' },
+          'u1',
+          CLINIC_ID,
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('does not expose a plan from another clinic', async () => {
+      mockPrisma.treatmentPlan.findFirst.mockResolvedValue(null);
+
+      await expect(service.listPayments('tp1', CLINIC_ID)).rejects.toThrow(
+        NotFoundException,
+      );
+      await expect(
+        service.createPayment(
+          { treatmentPlanId: 'tp1', amount: 10, method: 'CASH' },
+          'u1',
+          CLINIC_ID,
+        ),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 

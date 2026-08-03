@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import {
@@ -16,12 +16,14 @@ const actions = {
   cancel: vi.fn(),
   completeSession: vi.fn(),
   createSessions: vi.fn(),
+  createPayment: vi.fn(),
 };
 
 const useTreatmentPlanMock = vi.fn();
 const ALL_PLAN_PERMISSIONS = [
   'treatment_plan.read',
   'treatment_plan.financial.read',
+  'treatment_plan.payment.create',
   'treatment_plan.approve',
   'treatment_plan.start',
   'treatment_plan.complete',
@@ -35,6 +37,21 @@ const ALL_PLAN_PERMISSIONS = [
 
 vi.mock('@/hooks/useTreatmentPlans', () => ({
   useTreatmentPlan: (...args: unknown[]) => useTreatmentPlanMock(...args),
+}));
+
+vi.mock('@/hooks/useTreatmentOptions', () => ({
+  useTreatmentOptions: vi.fn(() => ({
+    treatments: [
+      {
+        id: 'treatment-1',
+        name: 'Brackets',
+        price: 250,
+        estimatedDuration: 60,
+      },
+    ],
+    loading: false,
+    error: null,
+  })),
 }));
 
 import TreatmentPlanDetailPage from '@/pages/TreatmentPlanDetailPage';
@@ -109,7 +126,7 @@ describe('TreatmentPlanDetailPage PBAC rendering', () => {
 
     renderPage();
 
-    expect(screen.queryByText('Financial Summary')).toBeNull();
+    expect(screen.queryByText('Resumen financiero')).toBeNull();
     expect(screen.queryByText(/\$250\.00\s*MXN/)).toBeNull();
     expect(screen.queryByText(/\$200\.00\s*MXN/)).toBeNull();
   });
@@ -121,7 +138,7 @@ describe('TreatmentPlanDetailPage PBAC rendering', () => {
 
     renderPage();
 
-    expect(screen.getByText('Financial Summary')).toBeDefined();
+    expect(screen.getByText('Resumen financiero')).toBeDefined();
     expect(screen.getAllByText(/\$250\.00\s*MXN/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/\$200\.00\s*MXN/).length).toBeGreaterThan(0);
   });
@@ -146,7 +163,7 @@ describe('TreatmentPlanDetailPage PBAC rendering', () => {
     seedTestSession({ permissions: ALL_PLAN_PERMISSIONS });
     renderPage();
 
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
     await user.type(screen.getByLabelText('Motivo de cancelación'), 'Cambio de plan');
     await user.click(screen.getByRole('button', { name: 'Cancelar plan' }));
 
@@ -159,11 +176,11 @@ describe('TreatmentPlanDetailPage PBAC rendering', () => {
 
     renderPage();
 
-    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Aprobar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cancelar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Agregar' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Archivar/ })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Lab orders' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Órdenes de laboratorio' })).toBeNull();
   });
 });
 
@@ -201,10 +218,10 @@ describe('TreatmentPlanDetailPage behavior', () => {
     renderPage();
 
     expect(screen.getByText('Ortodoncia')).toBeDefined();
-    expect(screen.getByText('IN_PROGRESS')).toBeDefined();
-    expect(screen.getByText('Progress')).toBeDefined();
+    expect(screen.getByText('En progreso')).toBeDefined();
+    expect(screen.getByText('Progreso')).toBeDefined();
     expect(screen.getByText('50%')).toBeDefined();
-    expect(screen.getByText('2/4 sessions')).toBeDefined();
+    expect(screen.getByText('2/4 sesiones')).toBeDefined();
   });
 
   it('renders items list', () => {
@@ -266,7 +283,7 @@ describe('TreatmentPlanDetailPage behavior', () => {
 
     renderPage();
 
-    expect(screen.getByText('Treatments (2)')).toBeDefined();
+    expect(screen.getByText('Tratamientos (2)')).toBeDefined();
     expect(screen.getByText('Brackets')).toBeDefined();
     expect(screen.getByText('Limpieza')).toBeDefined();
   });
@@ -291,12 +308,12 @@ describe('TreatmentPlanDetailPage behavior', () => {
     }));
     renderPage();
 
-    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.click(screen.getByRole('button', { name: 'Agregar' }));
 
-    expect(screen.getByLabelText('Treatment ID')).toHaveAttribute('id', 'plan-item-treatment');
-    expect(screen.getByLabelText('Quantity')).toHaveAttribute('id', 'plan-item-quantity');
-    expect(screen.getByLabelText('Unit price')).toHaveAttribute('id', 'plan-item-price');
-    expect(screen.getByLabelText('Sessions')).toHaveAttribute('id', 'plan-item-sessions');
+    expect(screen.getByLabelText('Tratamiento')).toHaveAttribute('id', 'plan-item-treatment');
+    expect(screen.getByLabelText('Cantidad')).toHaveAttribute('id', 'plan-item-quantity');
+    expect(screen.getByLabelText('Precio unitario')).toHaveAttribute('id', 'plan-item-price');
+    expect(screen.getByLabelText('Sesiones')).toHaveAttribute('id', 'plan-item-sessions');
   });
 
   it('renders sessions list', () => {
@@ -350,9 +367,63 @@ describe('TreatmentPlanDetailPage behavior', () => {
 
     renderPage();
 
-    expect(screen.getByText('Sessions')).toBeDefined();
+    expect(screen.getByText('Sesiones')).toBeDefined();
     expect(screen.getByText('#1')).toBeDefined();
     expect(screen.getByText('#2')).toBeDefined();
+  });
+
+  it('registers an append-only payment from the financial summary', async () => {
+    const user = userEvent.setup();
+    useTreatmentPlanMock.mockImplementation(() => ({
+      plan: {
+        id: 'plan-1',
+        patientId: 'patient-1',
+        title: 'Ortodoncia',
+        status: 'APPROVED',
+        discountAmount: 0,
+        estimatedTotal: 500,
+        finalTotal: 500,
+        paidAmount: 100,
+        balance: 400,
+        progressPercentage: 0,
+        totalPlannedSessions: 0,
+        totalCompletedSessions: 0,
+        items: [],
+        sessions: [],
+      },
+      payments: [
+        {
+          id: 'payment-1',
+          treatmentPlanId: 'plan-1',
+          amount: 100,
+          method: 'CARD',
+          paidAt: '2026-08-03T12:00:00.000Z',
+          createdById: 'user-1',
+          createdAt: '2026-08-03T12:00:00.000Z',
+        },
+      ],
+      paymentsLoading: false,
+      loading: false,
+      error: null,
+      ...actions,
+    }));
+    renderPage();
+
+    expect(screen.getByText('Tarjeta')).toBeDefined();
+    await user.click(screen.getByRole('button', { name: 'Registrar pago' }));
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Monto'), '150');
+    await user.selectOptions(
+      within(dialog).getByLabelText('Método de pago'),
+      'TRANSFER',
+    );
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Registrar pago' }),
+    );
+
+    expect(actions.createPayment).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 150, method: 'TRANSFER' }),
+    );
   });
 
   it('renders loading skeleton', () => {
@@ -378,6 +449,6 @@ describe('TreatmentPlanDetailPage behavior', () => {
 
     renderPage();
 
-    expect(screen.getByText('Failed to load plan')).toBeDefined();
+    expect(screen.getByText('No se pudo cargar el plan de tratamiento.')).toBeDefined();
   });
 });

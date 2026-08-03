@@ -3,7 +3,6 @@ import {
   clearSession,
   getAccessToken,
   getEffectivePermissions,
-  getRefreshToken,
   getStoredUser,
   hasAllPermissions,
   hasAnyPermission,
@@ -25,7 +24,6 @@ const user = {
 
 const session = {
   accessToken: 'access-token',
-  refreshToken: 'refresh-token',
   user,
 };
 
@@ -74,11 +72,10 @@ describe('auth session helpers', () => {
     clearSession();
   });
 
-  it('stores and returns the complete session in memory', () => {
+  it('stores and returns the access session in memory', () => {
     setSession(session);
 
     expect(getAccessToken()).toBe('access-token');
-    expect(getRefreshToken()).toBe('refresh-token');
     expect(getStoredUser()).toEqual(user);
   });
 
@@ -90,13 +87,12 @@ describe('auth session helpers', () => {
     expect(localStorage.getItem('user')).toBeNull();
   });
 
-  it('clears access token, refresh token and user', () => {
+  it('clears access token and user', () => {
     setSession(session);
 
     clearSession();
 
     expect(getAccessToken()).toBeNull();
-    expect(getRefreshToken()).toBeNull();
     expect(getStoredUser()).toBeNull();
   });
 
@@ -116,7 +112,6 @@ describe('auth session helpers', () => {
           data: {
             refresh: {
               accessToken: 'new-access',
-              refreshToken: 'new-refresh',
               user: {
                 ...user,
                 roles: ['ADMIN'],
@@ -135,7 +130,6 @@ describe('auth session helpers', () => {
     );
     expect(refreshed.accessToken).toBe('new-access');
     expect(getAccessToken()).toBe('new-access');
-    expect(getRefreshToken()).toBe('new-refresh');
     expect(getStoredUser()?.permissions).toEqual([
       'role.read',
       'permission.read',
@@ -154,7 +148,6 @@ describe('auth session helpers', () => {
 
     await expect(refreshSession()).rejects.toThrow('Session revoked');
     expect(getAccessToken()).toBeNull();
-    expect(getRefreshToken()).toBeNull();
     expect(getStoredUser()).toBeNull();
   });
 
