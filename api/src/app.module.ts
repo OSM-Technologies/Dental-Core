@@ -23,6 +23,7 @@ import { InventoryModule } from './inventory/inventory.module';
 import { LaboratoryOrdersModule } from './laboratory-orders/laboratory-orders.module';
 import { PbacModule } from './pbac/pbac.module';
 import { AuditLogsModule } from './audit-logs/audit-logs.module';
+import { PatientDetailModule } from './patient-detail/patient-detail.module';
 import { HealthController } from './health.controller';
 
 const isProduction = process.env.NODE_ENV === 'production';
@@ -46,6 +47,7 @@ const isProduction = process.env.NODE_ENV === 'production';
     LaboratoryOrdersModule,
     PbacModule,
     AuditLogsModule,
+    PatientDetailModule,
     GraphQLModule.forRoot<ApolloDriverConfig>({
       driver: ApolloDriver,
       autoSchemaFile: true,

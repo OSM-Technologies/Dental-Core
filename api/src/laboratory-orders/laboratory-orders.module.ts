@@ -7,5 +7,6 @@ import { LaboratoryOrdersService } from './laboratory-orders.service';
 @Module({
   imports: [DatabaseModule, AuthModule],
   providers: [LaboratoryOrdersService, LaboratoryOrdersResolver],
+  exports: [LaboratoryOrdersService],
 })
 export class LaboratoryOrdersModule {}
