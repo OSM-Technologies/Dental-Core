@@ -200,6 +200,7 @@ export async function deleteTestUsers(prisma: PrismaClient): Promise<number> {
   await prisma.userRole.deleteMany({ where: { userId: { in: ids } } });
   await prisma.userPermission.deleteMany({ where: { userId: { in: ids } } });
   await prisma.session.deleteMany({ where: { userId: { in: ids } } });
+  await prisma.auditLog.deleteMany({ where: { userId: { in: ids } } });
 
   const result = await prisma.user.deleteMany({ where: { id: { in: ids } } });
   return result.count;
