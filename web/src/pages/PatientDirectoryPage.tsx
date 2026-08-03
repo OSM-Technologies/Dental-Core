@@ -117,8 +117,8 @@ function PatientCard({
         </div>
         <div className="flex flex-wrap gap-1 sm:ml-auto sm:shrink-0 sm:justify-end">
           <Link to={`/patients/${patient.id}`} className={buttonVariants({ variant: 'secondary', size: 'xs' })}>Perfil</Link>
-          {canReadRecord && <Link to={`/patients/${patient.id}/records`} className={buttonVariants({ variant: 'secondary', className: 'text-xs h-7 px-2' })}>Expediente</Link>}
-          {canReadPlans && <Link to={`/patients/${patient.id}/treatment-plans`} className={buttonVariants({ variant: 'secondary', className: 'text-xs h-7 px-2' })}>Planes</Link>}
+          {canReadRecord && <Link to={`/patients/${patient.id}/records`} className={buttonVariants({ variant: 'secondary', size: 'xs' })}>Expediente</Link>}
+          {canReadPlans && <Link to={`/patients/${patient.id}/treatment-plans`} className={buttonVariants({ variant: 'secondary', size: 'xs' })}>Planes</Link>}
           {canReadLab && <Link to={`/lab?patientId=${patient.id}`} className={buttonVariants({ variant: 'secondary', size: 'xs' })}>Lab</Link>}
           {canUpdate && <Button variant="secondary" size="xs" onClick={onEdit} disabled={pending}>Editar</Button>}
           {canToggle && (
