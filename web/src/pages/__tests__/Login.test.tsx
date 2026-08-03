@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { MockedProvider } from '@apollo/client/testing/react';
 import { gql } from '@apollo/client';
 import Login from '../Login';
+import { getAccessToken, getStoredUser } from '@/lib/auth';
 
 const renderLogin = (mocks: unknown[] = []) =>
   render(
@@ -124,7 +125,7 @@ describe('Login Page', () => {
     expect(errorMessage).toBeDefined();
   });
 
-  it('stores tokens on successful login', async () => {
+  it('stores session in memory on successful login (no localStorage)', async () => {
     const user = userEvent.setup();
     const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
 
@@ -135,12 +136,12 @@ describe('Login Page', () => {
     await user.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
 
     await vi.waitFor(() => {
-      expect(setItemSpy).toHaveBeenCalledWith('accessToken', 'test-access-token');
+      expect(getAccessToken()).toBe('test-access-token');
     });
-    expect(setItemSpy).toHaveBeenCalledWith('refreshToken', 'test-refresh-token');
-    expect(setItemSpy).toHaveBeenCalledWith(
-      'user',
-      JSON.stringify(mockLoginSuccess.result.data.login.user),
+    expect(getStoredUser()?.email).toBe('dentist@dentalcore.com');
+    expect(setItemSpy).not.toHaveBeenCalledWith(
+      'accessToken',
+      expect.any(String),
     );
   });
 

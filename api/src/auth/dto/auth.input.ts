@@ -2,6 +2,7 @@ import { InputType, Field } from '@nestjs/graphql';
 import {
   IsEmail,
   IsNotEmpty,
+  IsOptional,
   IsString,
   Matches,
   MaxLength,
@@ -22,14 +23,21 @@ export class LoginInput {
 
 @InputType()
 export class RefreshInput {
-  @Field()
+  @Field({ nullable: true, description: 'Refresh token from the request body. Falls back to the refresh_token httpOnly cookie when omitted.' })
+  @IsOptional()
   @IsString()
   @IsNotEmpty()
-  refreshToken: string;
+  refreshToken?: string;
 }
 
 @InputType()
 export class ChangeMyPasswordInput {
+  @Field()
+  @IsString()
+  @MinLength(8)
+  @MaxLength(128)
+  currentPassword: string;
+
   @Field()
   @IsString()
   @MinLength(8)

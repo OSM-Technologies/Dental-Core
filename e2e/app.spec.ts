@@ -824,22 +824,24 @@ test.describe('Session E2E', () => {
     await expect(page.getByText('DentalCore').first()).toBeVisible();
   });
 
-  test('session persists across tabs', async ({ page, context }) => {
+  test('session persists across tabs via httpOnly refresh cookie', async ({
+    page,
+    context,
+  }) => {
     await loginByRole(page, 'admin');
     await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 
-    const accessToken = await page.evaluate(() => localStorage.getItem('accessToken'));
-    const refreshToken = await page.evaluate(() => localStorage.getItem('refreshToken'));
-
-    expect(accessToken).toBeTruthy();
-    expect(refreshToken).toBeTruthy();
+    const cookies = await context.cookies();
+    const refreshCookie = cookies.find((c) => c.name === 'refresh_token');
+    expect(refreshCookie).toBeTruthy();
+    expect(refreshCookie!.httpOnly).toBe(true);
 
     const newPage = await context.newPage();
     await newPage.goto('/dashboard');
 
-    const tokenInNewTab = await newPage.evaluate(() => localStorage.getItem('accessToken'));
-    expect(tokenInNewTab).toBe(accessToken);
-    await expect(newPage.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+    await expect(
+      newPage.getByRole('heading', { name: 'Dashboard' }),
+    ).toBeVisible();
 
     await newPage.close();
   });

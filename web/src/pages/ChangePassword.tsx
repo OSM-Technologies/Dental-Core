@@ -23,6 +23,7 @@ const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
 
 export default function ChangePassword() {
   const navigate = useNavigate();
+  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -34,7 +35,17 @@ export default function ChangePassword() {
       notifySuccess('Contraseña actualizada');
       navigate('/dashboard', { replace: true });
     },
-    onError: () => {
+    onError: (err) => {
+      const errObj = err as {
+        message?: string;
+        graphQLErrors?: { message?: string }[];
+      };
+      const message =
+        errObj?.graphQLErrors?.[0]?.message || errObj?.message;
+      if (message === 'Invalid current password') {
+        setError('La contraseña actual es incorrecta.');
+        return;
+      }
       setSaveError('No se pudo cambiar la contraseña. Inténtalo de nuevo.');
     },
   });
@@ -43,6 +54,10 @@ export default function ChangePassword() {
     e.preventDefault();
     setError('');
     setSaveError('');
+    if (!currentPassword) {
+      setError('La contraseña actual es obligatoria.');
+      return;
+    }
     if (!newPassword) {
       setError('La nueva contraseña es obligatoria.');
       return;
@@ -55,7 +70,9 @@ export default function ChangePassword() {
       setError('Las contraseñas no coinciden.');
       return;
     }
-    changePassword({ variables: { input: { newPassword } } });
+    changePassword({
+      variables: { input: { currentPassword, newPassword } },
+    });
   };
 
   return (
@@ -81,6 +98,24 @@ export default function ChangePassword() {
                 <AlertDescription>{error || saveError}</AlertDescription>
               </Alert>
             )}
+
+            <FormField>
+              <Label htmlFor="current-password">Contraseña actual</Label>
+              <div className="relative">
+                <Lock className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  id="current-password"
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="Tu contraseña actual"
+                  value={currentPassword}
+                  onChange={(e) => { setCurrentPassword(e.target.value); setError(''); }}
+                  className={cn('pl-10 pr-10')}
+                  aria-invalid={!!error}
+                  aria-describedby={error ? 'change-password-error' : undefined}
+                  autoComplete="current-password"
+                />
+              </div>
+            </FormField>
 
             <FormField>
               <Label htmlFor="new-password">Nueva contraseña</Label>

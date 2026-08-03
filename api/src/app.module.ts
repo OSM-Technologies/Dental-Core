@@ -4,7 +4,7 @@ import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 import depthLimit from 'graphql-depth-limit';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { GqlThrottlerGuard } from './auth/guards/gql-throttler.guard';
 
 import { ConfigModule } from './config/config.module';
@@ -53,7 +53,10 @@ const isProduction = process.env.NODE_ENV === 'production';
       playground: false,
       introspection: false,
       validationRules: [depthLimit(7)],
-      context: ({ req }: { req: Request }) => ({ req }),
+      context: ({ req, res }: { req: Request; res: Response }) => ({
+        req,
+        res,
+      }),
       formatError: (formattedError) => {
         if (isProduction) {
           const { extensions, ...rest } = formattedError;

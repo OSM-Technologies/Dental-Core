@@ -1,10 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useNavigate } from 'react-router-dom';
 import {
   checkPermissions,
   clearSession,
   getAccessToken,
-  getRefreshToken,
+  onSessionEvent,
   refreshSession,
 } from '@/lib/auth';
 import { ForbiddenPage } from '@/components/shared/ForbiddenPage';
@@ -13,12 +13,12 @@ type AuthState = 'authenticated' | 'refreshing' | 'unauthenticated';
 
 function getInitialAuthState(): AuthState {
   if (getAccessToken()) return 'authenticated';
-  if (getRefreshToken()) return 'refreshing';
-  return 'unauthenticated';
+  return 'refreshing';
 }
 
 export function ProtectedRoute({ children }: { children?: ReactNode }) {
   const [authState, setAuthState] = useState<AuthState>(getInitialAuthState);
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (authState !== 'refreshing') return;
@@ -40,6 +40,16 @@ export function ProtectedRoute({ children }: { children?: ReactNode }) {
       cancelled = true;
     };
   }, [authState]);
+
+  useEffect(() => {
+    return onSessionEvent((event) => {
+      if (event === 'logged-out') {
+        clearSession();
+        setAuthState('unauthenticated');
+        navigate('/login', { replace: true });
+      }
+    });
+  }, [navigate]);
 
   if (authState === 'refreshing') return null;
   if (authState === 'unauthenticated') return <Navigate to="/login" replace />;

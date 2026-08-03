@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearSession,
   getAccessToken,
@@ -8,8 +8,10 @@ import {
   hasAllPermissions,
   hasAnyPermission,
   hasPermission,
+  onSessionEvent,
   refreshSession,
   setSession,
+  type SessionEvent,
 } from '../auth';
 
 const user = {
@@ -21,38 +23,75 @@ const user = {
   permissions: ['patient.read'],
 };
 
+const session = {
+  accessToken: 'access-token',
+  refreshToken: 'refresh-token',
+  user,
+};
+
+const originalBroadcastChannel =
+  typeof BroadcastChannel !== 'undefined' ? BroadcastChannel : undefined;
+
+function mockBroadcastChannel() {
+  const listeners: ((event: MessageEvent) => void)[] = [];
+  const MockChannel = vi.fn(function (this: {
+    onmessage: ((event: MessageEvent) => void) | null;
+    postMessage: (data: unknown) => void;
+    close: () => void;
+  }) {
+    let handler: ((event: MessageEvent) => void) | null = null;
+    Object.defineProperty(this, 'onmessage', {
+      get: () => handler,
+      set: (value: ((event: MessageEvent) => void) | null) => {
+        handler = value;
+        if (value) {
+          listeners.push(value);
+        }
+      },
+    });
+    this.postMessage = (data: unknown) => {
+      listeners.forEach((listener) =>
+        listener({ data } as MessageEvent),
+      );
+    };
+    this.close = () => undefined;
+  });
+  vi.stubGlobal('BroadcastChannel', MockChannel);
+  return MockChannel;
+}
+
 describe('auth session helpers', () => {
   beforeEach(() => {
-    localStorage.clear();
     vi.restoreAllMocks();
+    if (originalBroadcastChannel) {
+      vi.stubGlobal('BroadcastChannel', originalBroadcastChannel);
+    }
+    delete (window as unknown as Record<string, unknown>).__INITIAL_SESSION__;
+    clearSession();
   });
 
-  it('stores and returns the complete session', () => {
-    setSession({
-      accessToken: 'access-token',
-      refreshToken: 'refresh-token',
-      user,
-    });
+  afterEach(() => {
+    clearSession();
+  });
+
+  it('stores and returns the complete session in memory', () => {
+    setSession(session);
 
     expect(getAccessToken()).toBe('access-token');
     expect(getRefreshToken()).toBe('refresh-token');
     expect(getStoredUser()).toEqual(user);
   });
 
-  it('treats empty tokens as missing', () => {
-    localStorage.setItem('accessToken', '');
-    localStorage.setItem('refreshToken', '');
+  it('does not write tokens to localStorage', () => {
+    setSession(session);
 
-    expect(getAccessToken()).toBeNull();
-    expect(getRefreshToken()).toBeNull();
+    expect(localStorage.getItem('accessToken')).toBeNull();
+    expect(localStorage.getItem('refreshToken')).toBeNull();
+    expect(localStorage.getItem('user')).toBeNull();
   });
 
   it('clears access token, refresh token and user', () => {
-    setSession({
-      accessToken: 'access-token',
-      refreshToken: 'refresh-token',
-      user,
-    });
+    setSession(session);
 
     clearSession();
 
@@ -61,8 +100,15 @@ describe('auth session helpers', () => {
     expect(getStoredUser()).toBeNull();
   });
 
-  it('refreshes and updates stored permissions', async () => {
-    localStorage.setItem('refreshToken', 'old-refresh');
+  it('boots from __INITIAL_SESSION__ window hook', () => {
+    (window as unknown as Record<string, unknown>).__INITIAL_SESSION__ = session;
+
+    expect(getAccessToken()).toBe('access-token');
+    expect(getStoredUser()).toEqual(user);
+  });
+
+  it('refreshes via cookie-backed fetch and updates permissions', async () => {
+    setSession({ ...session, accessToken: 'old-access' });
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,
       json: () =>
@@ -81,10 +127,13 @@ describe('auth session helpers', () => {
         }),
     } as Response);
 
-    const session = await refreshSession();
+    const refreshed = await refreshSession();
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(session.accessToken).toBe('new-access');
+    expect(fetchMock.mock.calls[0][1]).toEqual(
+      expect.objectContaining({ credentials: 'include' }),
+    );
+    expect(refreshed.accessToken).toBe('new-access');
     expect(getAccessToken()).toBe('new-access');
     expect(getRefreshToken()).toBe('new-refresh');
     expect(getStoredUser()?.permissions).toEqual([
@@ -93,10 +142,8 @@ describe('auth session helpers', () => {
     ]);
   });
 
-  it('throws and clears storage when refresh fails', async () => {
-    localStorage.setItem('accessToken', 'old-access');
-    localStorage.setItem('refreshToken', 'old-refresh');
-    localStorage.setItem('user', JSON.stringify(user));
+  it('throws and clears session when refresh fails', async () => {
+    setSession(session);
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,
       json: () =>
@@ -111,10 +158,32 @@ describe('auth session helpers', () => {
     expect(getStoredUser()).toBeNull();
   });
 
+  it('broadcasts logged-out on clearSession to other tabs', () => {
+    void mockBroadcastChannel();
+    const received: SessionEvent[] = [];
+    const unsubscribe = onSessionEvent((event) => received.push(event));
+
+    setSession(session);
+    clearSession();
+
+    expect(received).toContain('logged-out');
+    unsubscribe();
+  });
+
+  it('broadcasts logged-in on setSession to other tabs', () => {
+    void mockBroadcastChannel();
+    const received: SessionEvent[] = [];
+    const unsubscribe = onSessionEvent((event) => received.push(event));
+
+    setSession(session);
+
+    expect(received).toContain('logged-in');
+    unsubscribe();
+  });
+
   it('checks permissions without wildcard bypass', () => {
     setSession({
-      accessToken: 'access-token',
-      refreshToken: 'refresh-token',
+      ...session,
       user: {
         ...user,
         permissions: ['patient.read', '*'],

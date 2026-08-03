@@ -119,10 +119,11 @@ export class AuthService {
   }
 
   async refresh(input: RefreshInput): Promise<AuthPayload> {
+    const refreshToken = input.refreshToken ?? '';
     const result = await this.prisma.$transaction<RefreshResult>(async (tx) => {
       let payload: RefreshTokenPayload;
       try {
-        payload = await this.jwtService.verifyAsync(input.refreshToken, {
+        payload = await this.jwtService.verifyAsync(refreshToken, {
           secret: this.jwtRefreshSecret,
         });
       } catch {
@@ -161,7 +162,7 @@ export class AuthService {
       }
 
       const valid = await bcrypt.compare(
-        input.refreshToken,
+        refreshToken,
         session.refreshTokenHash,
       );
       if (!valid) {
@@ -224,13 +225,29 @@ export class AuthService {
     };
   }
 
-  async changeMyPassword(userId: string, newPassword: string): Promise<boolean> {
+  async changeMyPassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<boolean> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       include: { credential: true },
     });
     if (!user)
       throw new UnauthorizedException('Invalid credentials');
+
+    if (!user.credential) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
+    const currentValid = await bcrypt.compare(
+      currentPassword,
+      user.credential.passwordHash,
+    );
+    if (!currentValid) {
+      throw new UnauthorizedException('Invalid current password');
+    }
 
     const passwordHash = await bcrypt.hash(newPassword, 12);
 

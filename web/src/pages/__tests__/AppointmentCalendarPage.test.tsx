@@ -211,7 +211,7 @@ describe('AppointmentCalendarPage appointment form', () => {
     const today = new Date();
     const fakeNow = new Date(today);
     fakeNow.setUTCHours(7, 0, 0, 0);
-    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(fakeNow.getTime());
+    vi.spyOn(Date, 'now').mockReturnValue(fakeNow.getTime());
     const user = userEvent.setup();
     const start = new Date(today);
     start.setUTCHours(9, 0, 0, 0);

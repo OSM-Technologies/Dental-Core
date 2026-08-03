@@ -1,5 +1,5 @@
 import { validate } from 'class-validator';
-import { LoginInput, RefreshInput } from './auth.input';
+import { ChangeMyPasswordInput, LoginInput, RefreshInput } from './auth.input';
 
 describe('LoginInput validation', () => {
   it('passes with valid email and password', async () => {
@@ -65,5 +65,43 @@ describe('RefreshInput validation', () => {
 
     const errors = await validate(input);
     expect(errors).toHaveLength(1);
+  });
+});
+
+describe('ChangeMyPasswordInput validation', () => {
+  function buildInput(): ChangeMyPasswordInput {
+    const input = new ChangeMyPasswordInput();
+    input.currentPassword = 'Current123!';
+    input.newPassword = 'NewPass123!';
+    return input;
+  }
+
+  it('passes with valid current and new passwords', async () => {
+    const errors = await validate(buildInput());
+    expect(errors).toHaveLength(0);
+  });
+
+  it('fails when current password is missing', async () => {
+    const input = buildInput();
+    input.currentPassword = '';
+
+    const errors = await validate(input);
+    expect(errors.some((e) => e.property === 'currentPassword')).toBe(true);
+  });
+
+  it('fails when current password is shorter than 8 characters', async () => {
+    const input = buildInput();
+    input.currentPassword = 'Short1';
+
+    const errors = await validate(input);
+    expect(errors.some((e) => e.property === 'currentPassword')).toBe(true);
+  });
+
+  it('fails when new password has no letter or number', async () => {
+    const input = buildInput();
+    input.newPassword = '!!!!!!!!';
+
+    const errors = await validate(input);
+    expect(errors.some((e) => e.property === 'newPassword')).toBe(true);
   });
 });

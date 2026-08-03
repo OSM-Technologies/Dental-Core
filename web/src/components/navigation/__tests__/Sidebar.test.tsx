@@ -1,7 +1,8 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Sidebar } from '../Sidebar';
+import { clearSession, setSession } from '@/lib/auth';
 
 vi.mock('@/lib/apollo', () => ({
   apolloClient: { clearStore: vi.fn(() => Promise.resolve()) },
@@ -22,19 +23,25 @@ const allNavPermissions = [
   'clinic_settings.read',
 ];
 
+const testUser = {
+  firstName: 'Admin',
+  lastName: 'DentalCore',
+  email: 'admin@dentalcore.test',
+  roles: ['ADMIN'],
+  permissions: allNavPermissions,
+};
+
 describe('Sidebar', () => {
   beforeEach(() => {
-    localStorage.clear();
-    localStorage.setItem(
-      'user',
-      JSON.stringify({
-        firstName: 'Admin',
-        lastName: 'DentalCore',
-        email: 'admin@dentalcore.test',
-        roles: ['ADMIN'],
-        permissions: allNavPermissions,
-      }),
-    );
+    clearSession();
+    setSession({
+      accessToken: 'test-token',
+      refreshToken: 'test-refresh',
+      user: {
+        id: 'user-1',
+        ...testUser,
+      },
+    });
   });
 
   it('renders all navigation links', () => {

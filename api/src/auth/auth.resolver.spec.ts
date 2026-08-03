@@ -1,7 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import type { Request, Response } from 'express';
 import { AuthResolver } from './auth.resolver';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { ConfigService } from '../config/config.service';
 import { LoginInput, RefreshInput } from './dto/auth.input';
 import { AuthPayload, UserPayload } from './dto/auth.payload';
 
@@ -16,6 +18,48 @@ const mockAuthService = {
   getCurrentUser: jest.fn(),
 };
 
+const mockConfigService = {
+  get: jest.fn((key: string) => {
+    const configs: Record<string, unknown> = {
+      jwt: {
+        accessSecret: 'test-access-secret',
+        refreshSecret: 'test-refresh-secret',
+        accessExpires: '15m',
+        refreshExpires: '7d',
+      },
+      app: {
+        nodeEnv: 'test',
+        port: 3000,
+        corsOrigin: 'http://localhost:5173',
+      },
+    };
+    return configs[key];
+  }),
+};
+
+function mockResponse(): Response {
+  const headers: Record<string, string | string[]> = {};
+  const res = {
+    setHeader: jest.fn((name: string, value: string | string[]) => {
+      headers[name] = value;
+    }),
+    getHeader: jest.fn((name: string) => headers[name]),
+  } as unknown as Response;
+  return res;
+}
+
+function mockContext(cookieHeader?: string): {
+  req: Request;
+  res: Response;
+} {
+  return {
+    req: {
+      headers: cookieHeader ? { cookie: cookieHeader } : {},
+    } as unknown as Request,
+    res: mockResponse(),
+  };
+}
+
 describe('AuthResolver', () => {
   let resolver: AuthResolver;
   let service: typeof mockAuthService;
@@ -26,6 +70,7 @@ describe('AuthResolver', () => {
       providers: [
         AuthResolver,
         { provide: AuthService, useValue: mockAuthService },
+        { provide: ConfigService, useValue: mockConfigService },
       ],
     })
       .overrideGuard(JwtAuthGuard)
@@ -50,52 +95,122 @@ describe('AuthResolver', () => {
   };
 
   describe('login', () => {
-    it('returns AuthPayload on valid credentials', async () => {
+    it('returns AuthPayload and sets refresh token cookie on valid credentials', async () => {
       const input: LoginInput = {
         email: 'dentist@dentalcore.com',
         password: 'Password123!',
       };
       service.login.mockResolvedValue(mockPayload);
+      const ctx = mockContext();
 
-      const result = await resolver.login(input);
+      const result = await resolver.login(input, ctx);
 
       expect(result.accessToken).toBe('access-token-abc');
       expect(result.refreshToken).toBe('refresh-token-xyz');
       expect(result.user.email).toBe('dentist@dentalcore.com');
       expect(service.login).toHaveBeenCalledWith(input);
+      expect(ctx.res.setHeader).toHaveBeenCalledWith(
+        'Set-Cookie',
+        expect.arrayContaining([
+          expect.stringContaining('refresh_token=refresh-token-xyz'),
+          expect.stringContaining('HttpOnly'),
+          expect.stringContaining('SameSite=Strict'),
+        ]),
+      );
+    });
+
+    it('uses secure cookies in production', async () => {
+      const prodConfigService = {
+        get: jest.fn((key: string) => {
+          const configs: Record<string, unknown> = {
+            jwt: {
+              accessSecret: 'a',
+              refreshSecret: 'b',
+              accessExpires: '15m',
+              refreshExpires: '7d',
+            },
+            app: {
+              nodeEnv: 'production',
+              port: 3000,
+              corsOrigin: 'https://app.example.com',
+            },
+          };
+          return configs[key];
+        }),
+      };
+      const prodModule: TestingModule = await Test.createTestingModule({
+        providers: [
+          AuthResolver,
+          { provide: AuthService, useValue: mockAuthService },
+          { provide: ConfigService, useValue: prodConfigService },
+        ],
+      })
+        .overrideGuard(JwtAuthGuard)
+        .useValue({ canActivate: jest.fn().mockReturnValue(true) })
+        .compile();
+      const prodResolver = prodModule.get<AuthResolver>(AuthResolver);
+
+      service.login.mockResolvedValue(mockPayload);
+      const ctx = mockContext();
+      await prodResolver.login(
+        { email: 'dentist@dentalcore.com', password: 'Password123!' },
+        ctx,
+      );
+
+      expect(ctx.res.setHeader).toHaveBeenCalledWith(
+        'Set-Cookie',
+        expect.arrayContaining([expect.stringContaining('Secure')]),
+      );
     });
 
     it('propagates UnauthorizedException from service', async () => {
       service.login.mockRejectedValue(new Error('Invalid credentials'));
 
       await expect(
-        resolver.login({ email: 'bad@email.com', password: 'wrong' }),
+        resolver.login({ email: 'bad@email.com', password: 'wrong' }, mockContext()),
       ).rejects.toThrow('Invalid credentials');
     });
   });
 
   describe('refresh', () => {
-    it('returns new tokens for valid refresh token', async () => {
-      const input: RefreshInput = { refreshToken: 'old-refresh' };
+    it('uses the cookie token when the body does not provide one', async () => {
+      const input: RefreshInput = {};
+      service.refresh.mockResolvedValue(mockPayload);
+      const ctx = mockContext('refresh_token=cookie-token; other=x');
+
+      const result = await resolver.refresh(input, ctx);
+
+      expect(service.refresh).toHaveBeenCalledWith({ refreshToken: 'cookie-token' });
+      expect(result.accessToken).toBe('access-token-abc');
+      expect(ctx.res.setHeader).toHaveBeenCalledWith(
+        'Set-Cookie',
+        expect.arrayContaining([
+          expect.stringContaining('refresh_token=refresh-token-xyz'),
+          expect.stringContaining('HttpOnly'),
+        ]),
+      );
+    });
+
+    it('falls back to the body token when the cookie is absent', async () => {
+      const input: RefreshInput = { refreshToken: 'body-token' };
       service.refresh.mockResolvedValue(mockPayload);
 
-      const result = await resolver.refresh(input);
+      await resolver.refresh(input, mockContext());
 
-      expect(result.accessToken).toBe('access-token-abc');
-      expect(service.refresh).toHaveBeenCalledWith(input);
+      expect(service.refresh).toHaveBeenCalledWith({ refreshToken: 'body-token' });
     });
 
     it('propagates error for invalid refresh token', async () => {
       service.refresh.mockRejectedValue(new Error('Invalid refresh token'));
 
       await expect(
-        resolver.refresh({ refreshToken: 'bad-token' }),
+        resolver.refresh({ refreshToken: 'bad-token' }, mockContext()),
       ).rejects.toThrow('Invalid refresh token');
     });
   });
 
   describe('logout', () => {
-    it('returns success on logout', async () => {
+    it('returns success and clears the refresh cookie', async () => {
       const user = {
         sub: 'user-1',
         email: 'a@b.com',
@@ -103,11 +218,19 @@ describe('AuthResolver', () => {
         permissions: [],
       };
       service.logout.mockResolvedValue(true);
+      const ctx = mockContext();
 
-      const result = await resolver.logout(user);
+      const result = await resolver.logout(user, ctx);
 
       expect(result.success).toBe(true);
       expect(service.logout).toHaveBeenCalledWith('user-1');
+      expect(ctx.res.setHeader).toHaveBeenCalledWith(
+        'Set-Cookie',
+        expect.arrayContaining([
+          expect.stringContaining('refresh_token='),
+          expect.stringContaining('Max-Age=0'),
+        ]),
+      );
     });
 
     it('propagates error from service', async () => {
@@ -119,7 +242,9 @@ describe('AuthResolver', () => {
       };
       service.logout.mockRejectedValue(new Error('Logout failed'));
 
-      await expect(resolver.logout(user)).rejects.toThrow('Logout failed');
+      await expect(resolver.logout(user, mockContext())).rejects.toThrow(
+        'Logout failed',
+      );
     });
   });
 

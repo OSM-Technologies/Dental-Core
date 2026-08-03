@@ -6,7 +6,7 @@ import { getApiUrl } from './env';
 
 const API_URL = getApiUrl();
 
-const httpLink = createHttpLink({ uri: API_URL });
+const httpLink = createHttpLink({ uri: API_URL, credentials: 'include' });
 
 const authLink = setContext((_, { headers }) => {
   const token = getAccessToken();
