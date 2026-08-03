@@ -35,7 +35,7 @@ import { DatePicker } from '@/components/shared/DatePicker';
 import { isCalendarDateAfter, toLocalDateInputValue } from '@/lib/date';
 import { hasPermission } from '@/lib/auth';
 
-const PHONE_FORMAT_MESSAGE = 'Enter 7 to 15 digits. Country code is optional.';
+const PHONE_FORMAT_MESSAGE = 'Ingresa entre 7 y 15 dígitos. El código de país es opcional.';
 
 function normalizePhone(value: string): string {
   return value.trim().replace(/[\s()-]/g, '');
@@ -217,7 +217,7 @@ function PatientDialog({ open, patient, onClose, onSave }: {
           <div className="grid gap-3 md:grid-cols-2">
             <FormField data-invalid={!!errors.email}>
               <Label htmlFor="patient-email">Correo electrónico</Label>
-              <Input id="patient-email" value={form.email} onChange={(e) => set('email', e.target.value)} type="email" placeholder="patient@example.com" aria-invalid={!!errors.email} aria-describedby={errors.email ? 'patient-email-error' : undefined} />
+              <Input id="patient-email" value={form.email} onChange={(e) => set('email', e.target.value)} type="email" placeholder="paciente@ejemplo.com" aria-invalid={!!errors.email} aria-describedby={errors.email ? 'patient-email-error' : undefined} />
               {errors.email && <FormMessage id="patient-email-error">{errors.email}</FormMessage>}
             </FormField>
             <FormField data-invalid={!!errors.phone}>

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   E2E_CREDENTIALS,
   loginByRole,
@@ -11,6 +11,15 @@ import { STAFF_IDS, USER_IDS } from '../api/prisma/seeds/constants';
 
 const WRONG_PASSWORD = 'WrongPass1';
 const NONEXISTENT_EMAIL = 'noexist@dentalcore.test';
+
+async function focusWithTab(page: Page, target: Locator, maxTabs = 80) {
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  for (let index = 0; index < maxTabs; index += 1) {
+    await page.keyboard.press('Tab');
+    if (await target.evaluate((element) => element === document.activeElement)) return;
+  }
+  throw new Error(`Could not reach target with Tab after ${maxTabs} attempts`);
+}
 
 test.describe('Authentication E2E', () => {
   test.beforeEach(async ({ page }) => {
@@ -187,6 +196,80 @@ test.describe('Dashboard E2E', () => {
     await expect(page.getByText('Resumen operativo')).toBeVisible();
     await expect(page.getByText('Pacientes totales')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Nuevo paciente' })).toBeVisible();
+  });
+});
+
+test.describe('Patient accessibility and date picker stability E2E', () => {
+  test.beforeEach(async ({ page }) => {
+    await loginByRole(page, 'dentist');
+    await page.goto('/patients');
+  });
+
+  test('keeps the patient dialog stable through repeated historical date selection', async ({ page }) => {
+    test.setTimeout(90_000);
+    const rendererErrors: string[] = [];
+    page.on('pageerror', (error) => rendererErrors.push(error.message));
+    page.on('console', (message) => {
+      if (message.type() === 'error') rendererErrors.push(message.text());
+    });
+
+    for (let iteration = 0; iteration < 12; iteration += 1) {
+      await page.getByRole('button', { name: 'Nuevo paciente' }).click();
+      const patientDialog = page.locator('[data-slot="dialog-content"]');
+      await expect(patientDialog).toBeVisible();
+
+      const marker = `Paciente estrés ${iteration}`;
+      await patientDialog.locator('#patient-first-name').fill(marker);
+      await patientDialog.getByLabel('Fecha de nacimiento *').click();
+
+      const calendar = page.locator('[data-slot="calendar"]');
+      await calendar.locator('button[aria-haspopup="listbox"]').nth(1).click();
+      await page
+        .getByRole('listbox', { name: 'Seleccionar año' })
+        .getByRole('option', { name: '1985', exact: true })
+        .click();
+      await calendar.getByRole('grid').locator('button:not([disabled])').first().click();
+
+      await expect(patientDialog).toBeVisible();
+      await expect(patientDialog.locator('#patient-first-name')).toHaveValue(marker);
+      await expect(patientDialog.getByLabel('Fecha de nacimiento *')).toContainText('1985');
+      await expect(page.locator('[data-slot="popover-content"]')).toBeHidden();
+
+      await page.keyboard.press('Escape');
+      await expect(patientDialog).toBeHidden();
+    }
+
+    expect(rendererErrors).toEqual([]);
+  });
+
+  test('reaches patient links with Tab and toggles clinical notes from the keyboard', async ({ page }) => {
+    const profileLink = page.getByRole('link', { name: 'Perfil' }).first();
+    const profileHref = await profileLink.getAttribute('href');
+    expect(profileHref).toBeTruthy();
+    await focusWithTab(page, profileLink);
+    await page.keyboard.press('Enter');
+    await page.waitForURL(`**${profileHref}`);
+
+    await page.goto('/patients');
+    await page.getByRole('searchbox').fill('Juan');
+    const recordLink = page
+      .locator('[data-slot="card"]')
+      .filter({ hasText: 'Juan Perez' })
+      .getByRole('link', { name: 'Expediente' });
+    await expect(recordLink).toBeVisible();
+    const recordHref = await recordLink.getAttribute('href');
+    expect(recordHref).toBeTruthy();
+    await focusWithTab(page, recordLink);
+    await page.keyboard.press('Enter');
+    await page.waitForURL(`**${recordHref}`);
+
+    const notesToggle = page.getByRole('button', { name: /Notas clínicas/ });
+    await focusWithTab(page, notesToggle);
+    await expect(notesToggle).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('Enter');
+    await expect(notesToggle).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Space');
+    await expect(notesToggle).toHaveAttribute('aria-expanded', 'false');
   });
 });
 

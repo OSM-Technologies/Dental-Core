@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { axe } from 'jest-axe';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { clearTestSession, seedTestSession } from '@/test-utils/auth';
 
@@ -114,6 +115,48 @@ describe('ClinicalRecordPage', () => {
     expect(screen.getByText('Penicillin')).toBeDefined();
   });
 
+  it('renders clinical date metadata entirely in es-MX', async () => {
+    const user = userEvent.setup();
+    const { useClinicalRecord } = await import('@/hooks/useClinicalRecord');
+    (useClinicalRecord as any).mockReturnValue({
+      ...mockData,
+      historyItems: [{
+        ...mockData.historyItems[0],
+        diagnosedAt: '2025-02-03T12:00:00.000Z',
+      }],
+      medicationItems: [{
+        ...mockData.medicationItems[0],
+        startedAt: '2025-03-04T12:00:00.000Z',
+        endedAt: '2025-04-05T12:00:00.000Z',
+      }],
+      noteItems: [{
+        id: 'n1',
+        noteType: 'PROGRESS',
+        status: 'AMENDED',
+        generalNote: 'Evolución favorable',
+        amendedAt: '2025-05-06T12:00:00.000Z',
+        amendmentReason: 'Corrección de captura',
+      }],
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/patients/p1/records']}>
+        <Routes>
+          <Route path="/patients/:patientId/records" element={<ClinicalRecordPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Antecedentes médicos/ }));
+    await user.click(screen.getByRole('button', { name: /Medicamentos/ }));
+    await user.click(screen.getByRole('button', { name: /Notas clínicas/ }));
+
+    expect(screen.getByText(/Diagnosticado el:/)).toBeVisible();
+    expect(screen.getByText(/Desde/)).toHaveTextContent(/Hasta/);
+    expect(screen.getByText(/Modificada:/)).toHaveTextContent('Corrección de captura');
+    expect(screen.queryByText(/Diagnosed:|Since|Until|Amended:/)).toBeNull();
+  });
+
   it('renders navigation actions as accessible links without nested buttons', () => {
     render(
       <MemoryRouter initialEntries={['/patients/p1/records']}>
@@ -130,6 +173,39 @@ describe('ClinicalRecordPage', () => {
     expect(backLink.querySelector('button')).toBeNull();
     expect(labOrdersLink.tagName).toBe('A');
     expect(labOrdersLink.querySelector('button')).toBeNull();
+  });
+
+  it('has no detectable accessibility violations in the populated record', async () => {
+    const { container } = render(
+      <MemoryRouter initialEntries={['/patients/p1/records']}>
+        <Routes>
+          <Route path="/patients/:patientId/records" element={<ClinicalRecordPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('toggles clinical notes with Enter and Space', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/patients/p1/records']}>
+        <Routes>
+          <Route path="/patients/:patientId/records" element={<ClinicalRecordPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    const notesToggle = screen.getByRole('button', { name: /Notas clínicas/ });
+    notesToggle.focus();
+    expect(notesToggle).toHaveAttribute('aria-expanded', 'false');
+
+    await user.keyboard('{Enter}');
+    expect(notesToggle).toHaveAttribute('aria-expanded', 'true');
+
+    await user.keyboard(' ');
+    expect(notesToggle).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('shows loading skeleton when loading', async () => {

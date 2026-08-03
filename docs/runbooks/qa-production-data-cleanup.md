@@ -15,6 +15,30 @@ Este procedimiento es deliberadamente manual y no forma parte de una migración 
 
 4. Guardar el checksum y la ubicación protegida del backup en el ticket de cambio.
 
+### Registro obligatorio en el ticket
+
+Antes de ejecutar cualquier `DELETE`, completar y someter a revisión este registro. No pegar `DATABASE_URL`, contraseñas ni otros secretos.
+
+| Evidencia | Valor requerido |
+| --- | --- |
+| Ticket / motivo | Identificador y descripción de B29/B30 |
+| Ambiente | Host lógico y base objetivo, sin credenciales |
+| Clínica | `id`, nombre y dominio verificados |
+| Ventana | Inicio, fin y responsable de detener escrituras |
+| Backup | Ruta protegida, checksum, tamaño y resultado de `pg_restore --list` |
+| Operador | Nombre y hora de ejecución |
+| Revisor | Segunda persona y aprobación explícita |
+| Transacción de ensayo | Hora, IDs y resultado del `ROLLBACK` |
+| Transacción final | Hora, mismos IDs y aprobación para `COMMIT` |
+
+Registrar cada candidato por separado:
+
+| Entidad | UUID exacto | Motivo | Conteos de relaciones | Decisión |
+| --- | --- | --- | --- | --- |
+| Ejemplo: paciente | `UUID_REVISADO` | Dato QA confirmado | citas: 0; expediente: 0; planes: 0; laboratorio: 0 | conservar / eliminar |
+
+`UUID_REVISADO` es un marcador documental, no un valor ejecutable. La tabla final debe contener UUIDs reales obtenidos exclusivamente de las consultas de lectura de este runbook.
+
 ## 2. Identificación y vista previa
 
 Ejecutar solo consultas de lectura. Sustituir `:clinic_id` por el UUID confirmado.
@@ -124,6 +148,8 @@ ROLLBACK;
 ```
 
 Solo después de una segunda revisión por otra persona se repite la transacción con los mismos IDs y se sustituye `ROLLBACK` por `COMMIT`.
+
+Guardar tanto la salida del ensayo con `ROLLBACK` como la salida de la transacción aprobada. Si los IDs o los conteos cambian entre ambas ejecuciones, no hacer `COMMIT`: reiniciar la revisión desde el paso 2.
 
 ## 4. Verificación posterior
 

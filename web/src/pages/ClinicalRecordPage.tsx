@@ -342,7 +342,7 @@ export default function ClinicalRecordPage() {
       {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <Card><CardContent className="p-4 space-y-2 text-sm">
-          <h3 className="font-semibold text-muted-foreground text-xs uppercase tracking-wide">Información personal</h3>
+          <h2 className="font-semibold text-muted-foreground text-xs uppercase tracking-wide">Información personal</h2>
           <div className="space-y-1">
             {summary.age != null && <p>Edad: <span className="font-medium">{summary.age} años</span></p>}
             {summary.gender && <p>Género: <span className="font-medium">{enumLabel(GENDER_LABELS, summary.gender)}</span></p>}
@@ -350,7 +350,7 @@ export default function ClinicalRecordPage() {
           </div>
         </CardContent></Card>
         <Card><CardContent className="p-4 space-y-2 text-sm">
-          <h3 className="font-semibold text-muted-foreground text-xs uppercase tracking-wide">Contacto</h3>
+          <h2 className="font-semibold text-muted-foreground text-xs uppercase tracking-wide">Contacto</h2>
           <div className="space-y-1">
             {summary.phone && <p className="flex items-center gap-2"><Phone size={14} className="text-muted-foreground/60" />{summary.phone}</p>}
             {summary.email && <p className="flex items-center gap-2"><Mail size={14} className="text-muted-foreground/60" />{summary.email}</p>}
@@ -358,14 +358,14 @@ export default function ClinicalRecordPage() {
           </div>
         </CardContent></Card>
         <Card><CardContent className="p-4 space-y-2 text-sm">
-          <h3 className="font-semibold text-muted-foreground text-xs uppercase tracking-wide">Citas</h3>
+          <h2 className="font-semibold text-muted-foreground text-xs uppercase tracking-wide">Citas</h2>
           <div className="space-y-1">
             {summary.lastVisit && <p className="flex items-center gap-2"><Clock size={14} className="text-muted-foreground/60" />Última visita: {new Date(summary.lastVisit).toLocaleDateString('es-MX')}</p>}
             {summary.nextAppointment && <p className="flex items-center gap-2 text-secondary font-medium"><Calendar size={14} />Próxima: {new Date(summary.nextAppointment).toLocaleDateString('es-MX')}</p>}
           </div>
         </CardContent></Card>
         <Card><CardContent className="p-4 space-y-2 text-sm">
-          <h3 className="font-semibold text-muted-foreground text-xs uppercase tracking-wide">Estado del expediente</h3>
+          <h2 className="font-semibold text-muted-foreground text-xs uppercase tracking-wide">Estado del expediente</h2>
           <span className={`font-semibold px-2 py-0.5 rounded-full text-xs ${summary.recordStatus === 'ACTIVE' ? 'bg-secondary/10 text-secondary' : 'bg-muted text-muted-foreground'}`}>{enumLabel(CLINICAL_RECORD_STATUS_LABELS, summary.recordStatus || 'NONE')}</span>
         </CardContent></Card>
       </div>
@@ -383,7 +383,7 @@ export default function ClinicalRecordPage() {
                   <div>
                     <p className="font-medium">{h.condition}</p>
                     {h.description && <p className="text-xs text-muted-foreground">{h.description}</p>}
-                    {h.diagnosedAt && <p className="text-xs text-muted-foreground/60">Diagnosed: {new Date(h.diagnosedAt).toLocaleDateString()}</p>}
+                    {h.diagnosedAt && <p className="text-xs text-muted-foreground/60">Diagnosticado el: {new Date(h.diagnosedAt).toLocaleDateString('es-MX')}</p>}
                   </div>
                   {canArchiveHistory && h.isActive && <Button variant="destructive" size="xs" onClick={() => setArchiveTarget({ type: 'history', id: h.id, label: h.condition })}>Archivar</Button>}
                 </div>
@@ -430,8 +430,8 @@ export default function ClinicalRecordPage() {
                     <p className="font-medium">{m.name}{m.dosage ? ` — ${m.dosage}` : ''}</p>
                     <p className="text-xs text-muted-foreground">
                       {[m.frequency, m.route].filter(Boolean).join(' · ')}
-                      {m.startedAt && ` · Since ${new Date(m.startedAt).toLocaleDateString()}`}
-                      {m.endedAt && ` · Until ${new Date(m.endedAt).toLocaleDateString()}`}
+                      {m.startedAt && ` · Desde ${new Date(m.startedAt).toLocaleDateString('es-MX')}`}
+                      {m.endedAt && ` · Hasta ${new Date(m.endedAt).toLocaleDateString('es-MX')}`}
                     </p>
                     {m.notes && <p className="text-xs text-muted-foreground/60">{m.notes}</p>}
                   </div>
@@ -570,7 +570,7 @@ export default function ClinicalRecordPage() {
                       {n.generalNote && <p>{n.generalNote.slice(0, 120)}</p>}
                     </div>
                   )}
-                  {n.amendedAt && <p className="text-xs text-muted-foreground/40 mt-1">Amended: {new Date(n.amendedAt).toLocaleString()}{n.amendmentReason ? ` — ${n.amendmentReason}` : ''}</p>}
+                  {n.amendedAt && <p className="text-xs text-muted-foreground/40 mt-1">Modificada: {new Date(n.amendedAt).toLocaleString('es-MX')}{n.amendmentReason ? ` — ${n.amendmentReason}` : ''}</p>}
                 </div>
               ))}
             </div>
@@ -580,7 +580,7 @@ export default function ClinicalRecordPage() {
 
       {/* General Notes */}
       {record?.generalNotes && (
-        <Card><CardContent className="p-4"><h3 className="font-semibold text-muted-foreground text-xs uppercase tracking-wide mb-2">Notas clínicas</h3><p className="text-sm whitespace-pre-wrap">{record.generalNotes}</p></CardContent></Card>
+        <Card><CardContent className="p-4"><h2 className="font-semibold text-muted-foreground text-xs uppercase tracking-wide mb-2">Notas clínicas</h2><p className="text-sm whitespace-pre-wrap">{record.generalNotes}</p></CardContent></Card>
       )}
 
       </>) : null}

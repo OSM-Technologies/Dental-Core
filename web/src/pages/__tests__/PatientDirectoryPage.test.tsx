@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { axe } from 'jest-axe';
 import { MemoryRouter } from 'react-router-dom';
 import { clearTestSession, seedTestSession } from '@/test-utils/auth';
 
@@ -141,6 +142,18 @@ describe('PatientDirectoryPage patient form', () => {
     expect(birthDate).toHaveAttribute('aria-describedby', 'patient-date-of-birth-error');
   });
 
+  it('shows phone validation entirely in es-MX', async () => {
+    const user = userEvent.setup();
+    const dialog = await openNewPatientDialog();
+
+    fillRequiredPatientFields(dialog, '123', '456');
+    await user.click(within(dialog).getByRole('button', { name: /agregar paciente/i }));
+
+    expect(within(dialog).getAllByText('Ingresa entre 7 y 15 dígitos. El código de país es opcional.')).toHaveLength(2);
+    expect(within(dialog).queryByText(/Enter 7 to 15 digits/i)).not.toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Correo electrónico')).toHaveAttribute('placeholder', 'paciente@ejemplo.com');
+  });
+
   it('does not allow a future date of birth from the calendar', async () => {
     const user = userEvent.setup();
     const dialog = await openNewPatientDialog();
@@ -198,6 +211,22 @@ describe('PatientDirectoryPage patient form', () => {
     expect(screen.getByRole('link', { name: 'Lab' })).toHaveClass('h-6', 'px-2.5', 'text-xs');
     expect(screen.getByRole('button', { name: 'Editar' })).toHaveClass('h-6', 'px-2.5', 'text-xs');
     expect(screen.getByRole('button', { name: 'Desactivar' })).toHaveClass('h-6', 'px-2.5', 'text-xs');
+  });
+
+  it('has no detectable accessibility violations with patient actions', async () => {
+    patientsMock.patients = [{
+      id: 'patient-1',
+      firstName: 'Ana',
+      lastName: 'Pérez',
+      phone: '5551234567',
+      dateOfBirth: '1990-01-01',
+      emergencyContactName: 'Luis',
+      emergencyContactPhone: '5559876543',
+      isActive: true,
+    }];
+    const { container } = renderPage();
+
+    expect(await axe(container)).toHaveNoViolations();
   });
 
   it('requires confirmation before deactivating a patient', async () => {
