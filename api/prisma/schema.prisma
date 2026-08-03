@@ -86,6 +86,13 @@ enum AuditAction {
   LABORATORY_ORDER_COST_CHANGED
   LABORATORY_ORDER_LABORATORY_CHANGED
   LABORATORY_ORDER_EXPECTED_DELIVERY_CHANGED
+  PATIENT_CREATED
+  PATIENT_UPDATED
+  PATIENT_DEACTIVATED
+  PATIENT_REACTIVATED
+  APPOINTMENT_CANCELLED
+  INVENTORY_MOVEMENT_CREATED
+  INVENTORY_MOVEMENT_REVERSED
 }
 
 // ═══════════════════════════════════════════
@@ -357,7 +364,7 @@ model AuditLog {
 
   createdAt DateTime @default(now())
 
-  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user User? @relation(fields: [userId], references: [id], onDelete: Restrict)
 
   @@index([userId])
   @@index([clinicId])

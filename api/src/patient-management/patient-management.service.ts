@@ -63,6 +63,7 @@ export class PatientManagementService {
 
   async create(
     input: CreatePatientInput,
+    userId: string,
     clinicId: string,
   ): Promise<PatientPayload> {
     const normalized = this.normalize(input as Record<string, any>);
@@ -76,12 +77,14 @@ export class PatientManagementService {
         dateOfBirth: new Date(normalized.dateOfBirth as string),
       } as any,
     });
+    await this.audit(userId, clinicId, 'PATIENT_CREATED', result.id);
     return this.map(result);
   }
 
   async update(
     id: string,
     input: UpdatePatientInput,
+    userId: string,
     clinicId: string,
   ): Promise<PatientPayload> {
     const patient = await this.prisma.patient.findFirst({
@@ -110,10 +113,20 @@ export class PatientManagementService {
           }
         : normalized) as any,
     });
+    await this.audit(userId, clinicId, 'PATIENT_UPDATED', id, {
+      changes: {
+        before: this.auditableFields(patient),
+        after: this.auditableFields(result),
+      },
+    });
     return this.map(result);
   }
 
-  async deactivate(id: string, clinicId: string): Promise<PatientPayload> {
+  async deactivate(
+    id: string,
+    userId: string,
+    clinicId: string,
+  ): Promise<PatientPayload> {
     const patient = await this.prisma.patient.findFirst({
       where: { id, clinicId },
     });
@@ -123,10 +136,17 @@ export class PatientManagementService {
       where: { id },
       data: { isActive: false },
     });
+    await this.audit(userId, clinicId, 'PATIENT_DEACTIVATED', id, {
+      isActive: false,
+    });
     return this.map(result);
   }
 
-  async reactivate(id: string, clinicId: string): Promise<PatientPayload> {
+  async reactivate(
+    id: string,
+    userId: string,
+    clinicId: string,
+  ): Promise<PatientPayload> {
     const patient = await this.prisma.patient.findFirst({
       where: { id, clinicId },
     });
@@ -136,7 +156,46 @@ export class PatientManagementService {
       where: { id },
       data: { isActive: true },
     });
+    await this.audit(userId, clinicId, 'PATIENT_REACTIVATED', id, {
+      isActive: true,
+    });
     return this.map(result);
+  }
+
+  private async audit(
+    userId: string,
+    clinicId: string,
+    action: string,
+    resourceId: string,
+    metadata?: Record<string, unknown>,
+  ): Promise<void> {
+    await this.prisma.auditLog.create({
+      data: {
+        userId,
+        clinicId,
+        action: action as any,
+        resourceType: 'patient',
+        resourceId,
+        metadata: metadata as any,
+      },
+    });
+  }
+
+  private auditableFields(p: Patient): Record<string, unknown> {
+    return {
+      firstName: p.firstName,
+      lastName: p.lastName,
+      email: p.email ?? undefined,
+      phone: p.phone,
+      address: p.address ?? undefined,
+      dateOfBirth: p.dateOfBirth,
+      gender: p.gender ?? undefined,
+      emergencyContactName: p.emergencyContactName,
+      emergencyContactPhone: p.emergencyContactPhone,
+      emergencyContactRelationship:
+        p.emergencyContactRelationship ?? undefined,
+      isActive: p.isActive,
+    };
   }
 
   private map(p: Patient): PatientPayload {

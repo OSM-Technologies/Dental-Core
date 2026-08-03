@@ -199,14 +199,14 @@ describe('AppointmentSchedulingResolver', () => {
       mockService.cancel.mockResolvedValue({ ...mockAppointment, status: 'CANCELLED', cancellationReason: 'Patient request' });
       const input: CancelAppointmentInput = { cancellationReason: 'Patient request' };
       const result = await resolver.cancelAppointment(mockUser, 'a1', input);
-      expect(mockService.cancel).toHaveBeenCalledWith('a1', input, 'clinic-1');
+      expect(mockService.cancel).toHaveBeenCalledWith('a1', input, 'user-1', 'clinic-1');
       expect(result.status).toBe('CANCELLED');
     });
 
     it('delegates without reason', async () => {
       mockService.cancel.mockResolvedValue({ ...mockAppointment, status: 'CANCELLED' });
       const result = await resolver.cancelAppointment(mockUser, 'a1');
-      expect(mockService.cancel).toHaveBeenCalledWith('a1', undefined, 'clinic-1');
+      expect(mockService.cancel).toHaveBeenCalledWith('a1', undefined, 'user-1', 'clinic-1');
       expect(result.status).toBe('CANCELLED');
     });
   });

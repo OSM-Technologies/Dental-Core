@@ -44,7 +44,7 @@ export class PatientManagementResolver {
     @CurrentUser() user: JwtPayload,
     @Args('input') input: CreatePatientInput,
   ): Promise<PatientPayload> {
-    return this.service.create(input, requireClinicId(user));
+    return this.service.create(input, user.sub, requireClinicId(user));
   }
 
   @Mutation(() => PatientPayload)
@@ -54,7 +54,7 @@ export class PatientManagementResolver {
     @Args('id') id: string,
     @Args('input') input: UpdatePatientInput,
   ): Promise<PatientPayload> {
-    return this.service.update(id, input, requireClinicId(user));
+    return this.service.update(id, input, user.sub, requireClinicId(user));
   }
 
   @Mutation(() => PatientPayload)
@@ -63,7 +63,7 @@ export class PatientManagementResolver {
     @CurrentUser() user: JwtPayload,
     @Args('id') id: string,
   ): Promise<PatientPayload> {
-    return this.service.deactivate(id, requireClinicId(user));
+    return this.service.deactivate(id, user.sub, requireClinicId(user));
   }
 
   @Mutation(() => PatientPayload)
@@ -72,6 +72,6 @@ export class PatientManagementResolver {
     @CurrentUser() user: JwtPayload,
     @Args('id') id: string,
   ): Promise<PatientPayload> {
-    return this.service.reactivate(id, requireClinicId(user));
+    return this.service.reactivate(id, user.sub, requireClinicId(user));
   }
 }

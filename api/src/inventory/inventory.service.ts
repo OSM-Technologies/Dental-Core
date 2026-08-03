@@ -162,9 +162,28 @@ export class InventoryService {
 
       await tx.inventoryItem.update({ where: { id: itemId }, data: { currentStock: res } });
 
-      return tx.inventoryMovement.create({
+      const movement = await tx.inventoryMovement.create({
         data: { inventoryItemId: itemId, locationId: extra?.locationId || undefined, batchId: extra?.batchId || undefined, movementType: type, quantity: qty, unitCost: extra?.unitCost || undefined, previousStock: prev, resultingStock: res, reason: extra?.reason?.trim() || undefined, referenceType: extra?.referenceType || undefined, referenceId: extra?.referenceId || undefined, appointmentId: extra?.appointmentId || undefined, treatmentPlanId: extra?.treatmentPlanId || undefined, treatmentPlanItemId: extra?.treatmentPlanItemId || undefined, performedById: userId },
       });
+
+      await tx.auditLog.create({
+        data: {
+          userId,
+          clinicId,
+          action: 'INVENTORY_MOVEMENT_CREATED',
+          resourceType: 'inventoryMovement',
+          resourceId: movement.id,
+          metadata: {
+            movementType: type,
+            quantity: qty,
+            previousStock: prev,
+            resultingStock: res,
+            reason: extra?.reason?.trim() || undefined,
+          },
+        },
+      });
+
+      return movement;
     });
   }
 
@@ -274,6 +293,21 @@ export class InventoryService {
           resultingStock,
           reason: `Reversal: ${reason}`,
           performedById: userId,
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          userId,
+          clinicId,
+          action: 'INVENTORY_MOVEMENT_REVERSED',
+          resourceType: 'inventoryMovement',
+          resourceId: movement.id,
+          metadata: {
+            movementType: movement.movementType,
+            quantity,
+            reason,
+          },
         },
       });
 

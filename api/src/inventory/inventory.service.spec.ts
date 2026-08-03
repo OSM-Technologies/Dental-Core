@@ -28,6 +28,7 @@ const mockPrisma: any = {
     update: jest.fn(),
   },
   inventoryLocation: { findMany: jest.fn(), create: jest.fn() },
+  auditLog: { create: jest.fn().mockResolvedValue({}) },
 };
 
 const mockItem = {
@@ -126,6 +127,18 @@ describe('InventoryService', () => {
       mockPrisma.inventoryMovement.create.mockResolvedValue({ id: 'm1', movementType: 'STOCK_IN', quantity: 10, resultingStock: 60 });
       const r = await service.registerStockIn({ inventoryItemId: 'i1', quantity: 10 }, 'u1', CLINIC_ID);
       expect(r.resultingStock).toBe(60);
+      expect(mockPrisma.auditLog.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            userId: 'u1',
+            clinicId: CLINIC_ID,
+            action: 'INVENTORY_MOVEMENT_CREATED',
+            resourceType: 'inventoryMovement',
+            resourceId: 'm1',
+            metadata: expect.objectContaining({ movementType: 'STOCK_IN' }),
+          }),
+        }),
+      );
     });
 
     it('registers consumption and decreases stock', async () => {
@@ -274,6 +287,18 @@ describe('InventoryService', () => {
           quantity: 10,
         }),
       });
+      expect(mockPrisma.auditLog.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            userId: 'u1',
+            clinicId: CLINIC_ID,
+            action: 'INVENTORY_MOVEMENT_REVERSED',
+            resourceType: 'inventoryMovement',
+            resourceId: 'm1',
+            metadata: expect.objectContaining({ reason: 'Mistake' }),
+          }),
+        }),
+      );
     });
 
     it('reverses an outbound movement by returning its quantity', async () => {

@@ -228,6 +228,7 @@ export class AppointmentSchedulingService {
   async cancel(
     id: string,
     input: CancelAppointmentInput | undefined,
+    userId: string,
     clinicId: string,
   ): Promise<AppointmentPayload> {
     const existing = await this.checkExists(id, clinicId);
@@ -244,6 +245,18 @@ export class AppointmentSchedulingService {
         patient: true,
         staff: { include: { user: true } },
         treatment: true,
+      },
+    });
+    await this.prisma.auditLog.create({
+      data: {
+        userId,
+        clinicId,
+        action: 'APPOINTMENT_CANCELLED',
+        resourceType: 'appointment',
+        resourceId: id,
+        metadata: {
+          cancellationReason: a.cancellationReason ?? undefined,
+        } as any,
       },
     });
     return this.map(a);

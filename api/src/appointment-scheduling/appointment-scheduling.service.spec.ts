@@ -25,6 +25,7 @@ const mockPrisma: any = {
   staffMember: { findMany: jest.fn(), findUnique: jest.fn(), findFirst: jest.fn() },
   treatment: { findUnique: jest.fn() },
   businessHours: { findMany: jest.fn() },
+  auditLog: { create: jest.fn().mockResolvedValue({}) },
 };
 
 const activePatient = {
@@ -182,8 +183,19 @@ describe('AppointmentSchedulingService', () => {
       mockPrisma.appointment.update.mockResolvedValue(
         includeAppt({ status: 'CANCELLED', cancelledAt: new Date() }),
       );
-      const r = await service.cancel('a1', undefined, CLINIC_ID);
+      const r = await service.cancel('a1', undefined, 'user-1', CLINIC_ID);
       expect(r.status).toBe('CANCELLED');
+      expect(mockPrisma.auditLog.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            userId: 'user-1',
+            clinicId: CLINIC_ID,
+            action: 'APPOINTMENT_CANCELLED',
+            resourceType: 'appointment',
+            resourceId: 'a1',
+          }),
+        }),
+      );
     });
 
     it('no-show: SCHEDULED -> NO_SHOW', async () => {
@@ -198,9 +210,10 @@ describe('AppointmentSchedulingService', () => {
       mockPrisma.appointment.findFirst.mockResolvedValue(
         includeAppt({ status: 'COMPLETED' }),
       );
-      await expect(service.cancel('a1', undefined, CLINIC_ID)).rejects.toThrow(
+      await expect(service.cancel('a1', undefined, 'user-1', CLINIC_ID)).rejects.toThrow(
         'Cannot cancel a completed',
       );
+      expect(mockPrisma.auditLog.create).not.toHaveBeenCalled();
     });
 
     it('throws: complete cancelled appointment', async () => {
@@ -326,10 +339,21 @@ describe('AppointmentSchedulingService', () => {
     it('cancel: requires reason for scheduled appointment (service validation)', async () => {
       mockPrisma.appointment.findFirst.mockResolvedValue(includeAppt());
       mockPrisma.appointment.update.mockResolvedValue(
-        includeAppt({ status: 'CANCELLED', cancelledAt: new Date() }),
+        includeAppt({
+          status: 'CANCELLED',
+          cancelledAt: new Date(),
+          cancellationReason: 'Patient cancelled',
+        }),
       );
-      const r = await service.cancel('a1', { cancellationReason: 'Patient cancelled' }, CLINIC_ID);
+      const r = await service.cancel('a1', { cancellationReason: 'Patient cancelled' }, 'user-1', CLINIC_ID);
       expect(r.status).toBe('CANCELLED');
+      expect(mockPrisma.auditLog.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            metadata: { cancellationReason: 'Patient cancelled' },
+          }),
+        }),
+      );
     });
 
     it('throws: schedule appointment in the past', async () => {

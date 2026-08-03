@@ -117,7 +117,7 @@ export class AppointmentSchedulingResolver {
     @Args('id') id: string,
     @Args('input', { nullable: true }) input?: CancelAppointmentInput,
   ): Promise<AppointmentPayload> {
-    return this.service.cancel(id, input, requireClinicId(user));
+    return this.service.cancel(id, input, user.sub, requireClinicId(user));
   }
 
   @Mutation(() => AppointmentPayload)

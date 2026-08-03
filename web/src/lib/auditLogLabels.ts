@@ -53,6 +53,13 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   LABORATORY_ORDER_COST_CHANGED: 'Costo de laboratorio actualizado',
   LABORATORY_ORDER_LABORATORY_CHANGED: 'Laboratorio de orden actualizado',
   LABORATORY_ORDER_EXPECTED_DELIVERY_CHANGED: 'Entrega esperada actualizada',
+  PATIENT_CREATED: 'Paciente creado',
+  PATIENT_UPDATED: 'Paciente actualizado',
+  PATIENT_DEACTIVATED: 'Paciente desactivado',
+  PATIENT_REACTIVATED: 'Paciente reactivado',
+  APPOINTMENT_CANCELLED: 'Cita cancelada',
+  INVENTORY_MOVEMENT_CREATED: 'Movimiento de inventario',
+  INVENTORY_MOVEMENT_REVERSED: 'Movimiento de inventario revertido',
 };
 
 export const AUDIT_ACTION_OPTIONS = Object.entries(AUDIT_ACTION_LABELS).map(
@@ -73,6 +80,9 @@ const RESOURCE_LABELS: Record<string, string> = {
   laboratory: 'Laboratorio',
   LaboratoryOrder: 'Orden',
   laboratoryOrder: 'Orden',
+  patient: 'Paciente',
+  appointment: 'Cita',
+  inventoryMovement: 'Movimiento',
 };
 
 export function abbreviateUuid(id?: string | null): string {
