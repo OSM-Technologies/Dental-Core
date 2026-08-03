@@ -131,6 +131,21 @@ export default function DashboardPage() {
     setRangeError('');
   };
 
+  const selectCustomStart = (date: Date) => {
+    const day = toLocalDateInputValue(date);
+    setCustomStart(startOfDateInTz(day, timezone).toISOString());
+    setRangeLabel('custom');
+    setRangeError('');
+  };
+
+  const selectCustomEnd = (date: Date) => {
+    const day = toLocalDateInputValue(date);
+    const start = startOfDateInTz(day, timezone);
+    setCustomEnd(endOfDayInTz(start, timezone).toISOString());
+    setRangeLabel('custom');
+    setRangeError('');
+  };
+
   if (loading) {
     return (
       <div className="min-h-svh bg-background">
@@ -190,8 +205,8 @@ export default function DashboardPage() {
           </div>
           {rangeLabel === 'custom' && (
             <div className="mt-3 flex flex-col items-stretch gap-2 sm:flex-row sm:items-end">
-              <DatePicker ariaLabel="Start date" className="w-full sm:w-40" value={customStart ? new Date(customStart) : null} onChange={(date) => { setCustomStart(new Date(`${toLocalDateInputValue(date)}T00:00:00`).toISOString()); setRangeLabel('custom'); setRangeError(''); }} ariaInvalid={!!rangeError} ariaDescribedby={rangeError ? 'dashboard-date-range-error' : undefined} />
-              <DatePicker ariaLabel="End date" className="w-full sm:w-40" value={customEnd ? new Date(customEnd) : null} onChange={(date) => { setCustomEnd(new Date(`${toLocalDateInputValue(date)}T23:59:59.999`).toISOString()); setRangeLabel('custom'); setRangeError(''); }} ariaInvalid={!!rangeError} ariaDescribedby={rangeError ? 'dashboard-date-range-error' : undefined} />
+              <DatePicker ariaLabel="Start date" className="w-full sm:w-40" value={customStart ? new Date(customStart) : null} onChange={selectCustomStart} ariaInvalid={!!rangeError} ariaDescribedby={rangeError ? 'dashboard-date-range-error' : undefined} />
+              <DatePicker ariaLabel="End date" className="w-full sm:w-40" value={customEnd ? new Date(customEnd) : null} onChange={selectCustomEnd} ariaInvalid={!!rangeError} ariaDescribedby={rangeError ? 'dashboard-date-range-error' : undefined} />
               <Button variant="secondary" size="sm" onClick={applyCustomRange}>Apply</Button>
               {rangeError && <p id="dashboard-date-range-error" role="alert" className="text-sm text-destructive sm:col-span-full">{rangeError}</p>}
             </div>
