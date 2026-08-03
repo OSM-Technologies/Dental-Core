@@ -1,7 +1,9 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "sourceMap": false
+    "sourceMap": false,
+    "rootDir": "src"
   },
-  "exclude": ["node_modules", "dist", "test", "prisma/seeds", "**/*.spec.ts", "**/*.e2e-spec.ts"]
+  "include": ["src"],
+  "exclude": ["node_modules", "dist", "test", "**/*.spec.ts", "**/*.e2e-spec.ts"]
 }

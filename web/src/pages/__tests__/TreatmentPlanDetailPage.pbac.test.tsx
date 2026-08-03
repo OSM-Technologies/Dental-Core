@@ -110,8 +110,8 @@ describe('TreatmentPlanDetailPage PBAC rendering', () => {
     renderPage();
 
     expect(screen.queryByText('Financial Summary')).toBeNull();
-    expect(screen.queryByText('$250.00')).toBeNull();
-    expect(screen.queryByText('$200.00 MXN')).toBeNull();
+    expect(screen.queryByText(/\$250\.00\s*MXN/)).toBeNull();
+    expect(screen.queryByText(/\$200\.00\s*MXN/)).toBeNull();
   });
 
   it('shows financial values with treatment_plan.financial.read', () => {
@@ -122,8 +122,8 @@ describe('TreatmentPlanDetailPage PBAC rendering', () => {
     renderPage();
 
     expect(screen.getByText('Financial Summary')).toBeDefined();
-    expect(screen.getAllByText('$250.00').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('$200.00 MXN').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\$250\.00\s*MXN/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\$200\.00\s*MXN/).length).toBeGreaterThan(0);
   });
 
   it('confirms before archiving a treatment', async () => {

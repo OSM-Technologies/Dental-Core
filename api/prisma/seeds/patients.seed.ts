@@ -9,7 +9,6 @@ interface PatientDef {
   dateOfBirth: Date;
   gender: string | null;
   address: string | null;
-  allergies: string | null;
   emergencyContactName: string;
   emergencyContactPhone: string;
   emergencyContactRelationship: string | null;
@@ -28,7 +27,6 @@ const PATIENTS: PatientDef[] = [
     dateOfBirth: new Date('1985-03-15'),
     gender: 'FEMALE',
     address: 'Calle Independencia 101, Centro',
-    allergies: null,
     emergencyContactName: 'Jose Gonzalez',
     emergencyContactPhone: '+52 449 200 0001',
     emergencyContactRelationship: 'ESPOSO',
@@ -43,7 +41,6 @@ const PATIENTS: PatientDef[] = [
     dateOfBirth: new Date('1990-07-22'),
     gender: 'MALE',
     address: 'Av. Universidad 202, Zona Norte',
-    allergies: 'Penicilina',
     emergencyContactName: 'Lucia Perez',
     emergencyContactPhone: '+52 449 200 0002',
     emergencyContactRelationship: 'ESPOSA',
@@ -58,7 +55,6 @@ const PATIENTS: PatientDef[] = [
     dateOfBirth: new Date('2000-11-08'),
     gender: 'FEMALE',
     address: 'Calle Morelos 303, Barrio San Marcos',
-    allergies: null,
     emergencyContactName: 'Marta Ramirez',
     emergencyContactPhone: '+52 449 200 0003',
     emergencyContactRelationship: 'MADRE',
@@ -73,7 +69,6 @@ const PATIENTS: PatientDef[] = [
     dateOfBirth: new Date('1978-01-30'),
     gender: 'MALE',
     address: 'Prol. Zaragoza 404, Col. Hidalgo',
-    allergies: 'Sulfas, Yodo',
     emergencyContactName: 'Carmen Hernandez',
     emergencyContactPhone: '+52 449 200 0004',
     emergencyContactRelationship: 'ESPOSA',
@@ -88,7 +83,6 @@ const PATIENTS: PatientDef[] = [
     dateOfBirth: new Date('1995-06-14'),
     gender: 'FEMALE',
     address: 'Blvd. Lopez Mateos 505, Col. Obraje',
-    allergies: null,
     emergencyContactName: 'Pedro Sanchez',
     emergencyContactPhone: '+52 449 200 0005',
     emergencyContactRelationship: 'PADRE',
@@ -103,7 +97,6 @@ const PATIENTS: PatientDef[] = [
     dateOfBirth: new Date('1982-09-03'),
     gender: 'MALE',
     address: 'Calle Madero 606, Centro',
-    allergies: 'Latex',
     emergencyContactName: 'Rosa Castillo',
     emergencyContactPhone: '+52 449 200 0006',
     emergencyContactRelationship: 'HERMANA',
@@ -118,7 +111,6 @@ const PATIENTS: PatientDef[] = [
     dateOfBirth: new Date('2003-04-18'),
     gender: 'FEMALE',
     address: 'Av. Convencion 1914 707, Col. del Trabajo',
-    allergies: null,
     emergencyContactName: 'Laura Torres',
     emergencyContactPhone: '+52 449 200 0007',
     emergencyContactRelationship: 'MADRE',
@@ -133,7 +125,6 @@ const PATIENTS: PatientDef[] = [
     dateOfBirth: new Date('1972-12-25'),
     gender: 'MALE',
     address: 'Calle 5 de Mayo 808, Barrio de la Salud',
-    allergies: 'Aspirina, Ibuprofeno',
     emergencyContactName: 'Elena Mendoza',
     emergencyContactPhone: '+52 449 200 0008',
     emergencyContactRelationship: 'HIJA',
@@ -148,7 +139,6 @@ const PATIENTS: PatientDef[] = [
     dateOfBirth: new Date('1988-08-08'),
     gender: 'FEMALE',
     address: 'Calle Allende 909, Col. de los Maestros',
-    allergies: 'Penicilina',
     emergencyContactName: 'Oscar Ruiz',
     emergencyContactPhone: '+52 449 200 0009',
     emergencyContactRelationship: 'PADRE',
@@ -163,7 +153,6 @@ const PATIENTS: PatientDef[] = [
     dateOfBirth: new Date('1993-02-10'),
     gender: 'MALE',
     address: 'Av. Gomez Morin 1010, Col. San Pablo',
-    allergies: null,
     emergencyContactName: 'Adriana Navarro',
     emergencyContactPhone: '+52 449 200 0010',
     emergencyContactRelationship: 'ESPOSA',
@@ -178,7 +167,6 @@ const PATIENTS: PatientDef[] = [
     dateOfBirth: new Date('1965-05-01'),
     gender: 'FEMALE',
     address: 'Calle Juarez 1111, Col. Fatima',
-    allergies: 'Alendronato',
     emergencyContactName: 'Miguel Vargas',
     emergencyContactPhone: '+52 449 200 0011',
     emergencyContactRelationship: 'HIJO',
@@ -193,7 +181,6 @@ const PATIENTS: PatientDef[] = [
     dateOfBirth: new Date('2010-10-20'),
     gender: 'MALE',
     address: 'Calle Victoria 1212, Col. Gremial',
-    allergies: null,
     emergencyContactName: 'Sara Aguilar',
     emergencyContactPhone: '+52 449 200 0012',
     emergencyContactRelationship: 'MADRE',
@@ -208,7 +195,6 @@ const PATIENTS: PatientDef[] = [
     dateOfBirth: new Date('1998-07-07'),
     gender: 'FEMALE',
     address: 'Blvd. Adolfo Ruiz Cortines 1313, Col. Gremial',
-    allergies: null,
     emergencyContactName: 'Hector Flores',
     emergencyContactPhone: '+52 449 200 0013',
     emergencyContactRelationship: 'ESPOSO',
@@ -223,7 +209,6 @@ const PATIENTS: PatientDef[] = [
     dateOfBirth: new Date('1980-04-12'),
     gender: 'MALE',
     address: 'Calle 16 de Septiembre 1414, Centro',
-    allergies: null,
     emergencyContactName: 'Norma Reyes',
     emergencyContactPhone: '+52 449 200 0014',
     emergencyContactRelationship: 'ESPOSA',
@@ -238,7 +223,6 @@ const PATIENTS: PatientDef[] = [
     dateOfBirth: new Date('1992-11-30'),
     gender: 'FEMALE',
     address: 'Av. de los Fundadores 1515, Col. San Marcos',
-    allergies: 'Iodo',
     emergencyContactName: 'Daniel Ortiz',
     emergencyContactPhone: '+52 449 200 0015',
     emergencyContactRelationship: 'HERMANO',
@@ -253,7 +237,6 @@ const PATIENTS: PatientDef[] = [
     dateOfBirth: new Date('1958-06-20'),
     gender: 'MALE',
     address: 'Prol. Independencia 1616, Barrio Estacion',
-    allergies: 'Enalapril',
     emergencyContactName: 'Luisa Luna',
     emergencyContactPhone: '+52 449 200 0016',
     emergencyContactRelationship: 'HIJA',
@@ -268,7 +251,6 @@ const PATIENTS: PatientDef[] = [
     dateOfBirth: new Date('1996-03-25'),
     gender: 'FEMALE',
     address: 'Calle Gonzalez Saracho 1717, Col. San Antonio',
-    allergies: null,
     emergencyContactName: 'Fernando Ponce',
     emergencyContactPhone: '+52 449 200 0017',
     emergencyContactRelationship: 'PADRE',
@@ -283,7 +265,6 @@ const PATIENTS: PatientDef[] = [
     dateOfBirth: new Date('2015-09-10'),
     gender: 'MALE',
     address: 'Av. Siglo XXI 1818, Col. Villas',
-    allergies: null,
     emergencyContactName: 'Claudia Santos',
     emergencyContactPhone: '+52 449 200 0018',
     emergencyContactRelationship: 'MADRE',
@@ -298,7 +279,6 @@ const PATIENTS: PatientDef[] = [
     dateOfBirth: new Date('1970-01-15'),
     gender: 'FEMALE',
     address: 'Calle Nieto 1919, Barrio Encino',
-    allergies: 'Penicilina',
     emergencyContactName: 'Roberto Diaz',
     emergencyContactPhone: '+52 449 200 0019',
     emergencyContactRelationship: 'HIJO',
@@ -313,7 +293,6 @@ const PATIENTS: PatientDef[] = [
     dateOfBirth: new Date('1987-12-01'),
     gender: 'MALE',
     address: 'Prol. Allende 2020, Col. Bellavista',
-    allergies: null,
     emergencyContactName: 'Monica Cruz',
     emergencyContactPhone: '+52 449 200 0020',
     emergencyContactRelationship: 'ESPOSA',
@@ -322,7 +301,10 @@ const PATIENTS: PatientDef[] = [
   },
 ];
 
-export async function seedPatients(prisma: PrismaClient): Promise<{
+export async function seedPatients(
+  prisma: PrismaClient,
+  clinicId: string,
+): Promise<{
   count: number;
   activeCount: number;
   inactiveCount: number;
@@ -341,19 +323,19 @@ export async function seedPatients(prisma: PrismaClient): Promise<{
     const record = await prisma.patient.upsert({
       where: { phone: p.phone },
       update: {
+        clinicId,
         firstName: p.firstName,
         lastName: p.lastName,
         email: p.email,
         dateOfBirth: p.dateOfBirth,
         gender: p.gender,
         address: p.address,
-        allergies: p.allergies,
         emergencyContactName: p.emergencyContactName,
         emergencyContactPhone: p.emergencyContactPhone,
         emergencyContactRelationship: p.emergencyContactRelationship,
         isActive: p.isActive,
       },
-      create: p,
+      create: { ...p, clinicId },
     });
     allIds.push(record.id);
     if (p.isActive) {

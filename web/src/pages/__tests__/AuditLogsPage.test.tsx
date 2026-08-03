@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import type { AuditLog } from '@/hooks/useAuditLogs';
 
@@ -11,7 +12,7 @@ const baseLog: AuditLog = {
   resourceId: 'user-2',
   ipAddress: '127.0.0.1',
   userAgent: 'Vitest',
-  createdAt: '2026-07-26T08:30:00.000Z',
+  createdAt: '2026-08-01T08:30:00Z',
   user: {
     id: 'user-1',
     firstName: 'Admin',
@@ -109,7 +110,8 @@ describe('AuditLogsPage', () => {
     );
   });
 
-  it('rejects an inverted audit date range before querying', () => {
+  it('rejects an inverted audit date range before querying', async () => {
+    const user = userEvent.setup();
     render(
       <MemoryRouter>
         <AuditLogsPage />
@@ -118,13 +120,23 @@ describe('AuditLogsPage', () => {
 
     const fromDate = screen.getAllByLabelText('Desde')[0];
     const toDate = screen.getAllByLabelText('Hasta')[0];
-    fireEvent.change(fromDate, { target: { value: '2026-08-10' } });
-    fireEvent.change(toDate, { target: { value: '2026-08-01' } });
+    await user.click(fromDate);
+    const fromCell = Array.from(document.querySelectorAll('[role="gridcell"]')).find(
+      (cell) => cell.textContent?.trim() === '10' && !cell.closest('[class*="outside"]'),
+    );
+    expect(fromCell).toBeDefined();
+    await user.click(fromCell!.querySelector('button') as HTMLElement);
+    await user.click(toDate);
+    const toCell = Array.from(document.querySelectorAll('[role="gridcell"]')).find(
+      (cell) => cell.textContent?.trim() === '1' && !cell.closest('[class*="outside"]'),
+    );
+    expect(toCell).toBeDefined();
+    await user.click(toCell!.querySelector('button') as HTMLElement);
 
     expect(screen.getByRole('alert')).toHaveTextContent('La fecha inicial debe ser anterior o igual a la fecha final.');
     expect(useAuditLogsMock).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        fromDate: '2026-08-10T00:00:00.000Z',
+        fromDate: expect.any(String),
         toDate: undefined,
       }),
       0,

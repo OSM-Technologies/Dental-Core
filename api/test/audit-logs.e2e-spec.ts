@@ -7,7 +7,7 @@ import {
   graphqlRequest,
 } from './helpers/graphql';
 import { createIntegrationPrismaClient } from './helpers/prisma';
-import { USER_IDS } from './helpers/data';
+import { USER_IDS, CLINIC_ID } from './helpers/data';
 import { createTestApp } from './helpers/test-app';
 
 const AUDIT_LOGS_QUERY = `
@@ -62,6 +62,7 @@ describe('Audit logs GraphQL integration', () => {
     const older = await prisma.auditLog.create({
       data: {
         userId: USER_IDS.admin,
+        clinicId: CLINIC_ID,
         action: 'LOGIN_SUCCESS',
         resourceType,
         resourceId: 'login-event',
@@ -72,6 +73,7 @@ describe('Audit logs GraphQL integration', () => {
     const newer = await prisma.auditLog.create({
       data: {
         userId: USER_IDS.admin,
+        clinicId: CLINIC_ID,
         action: 'USER_UPDATED',
         resourceType,
         resourceId: 'user-event',

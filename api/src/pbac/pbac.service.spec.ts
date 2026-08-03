@@ -61,6 +61,7 @@ const mockPrisma: Record<string, unknown> = {
 const mockAuthorizationService = {
   getEffectiveAccess: jest.fn(),
   revokeActiveSessions: jest.fn(),
+  countUsersWithAllPermissions: jest.fn(),
 };
 
 function mockPermission(overrides: Record<string, unknown> = {}) {
@@ -145,6 +146,7 @@ describe('PbacService', () => {
       permissions: [],
     });
     mockAuthorizationService.revokeActiveSessions.mockResolvedValue(undefined);
+    mockAuthorizationService.countUsersWithAllPermissions.mockResolvedValue(1);
 
     service = await createService();
   });
@@ -430,7 +432,7 @@ describe('PbacService', () => {
       mockTx.role.findUnique.mockResolvedValue(mockRole());
       mockTx.permission.findUnique.mockResolvedValue(mockPermission({ code: 'role.read' }));
 
-      mockTx.user.findMany.mockResolvedValue([{ id: 'admin-1' }]);
+      mockAuthorizationService.countUsersWithAllPermissions.mockResolvedValue(1);
       mockAuthorizationService.getEffectiveAccess.mockResolvedValue({
         userId: 'admin-1',
         email: 'admin@dc.com',
@@ -615,8 +617,7 @@ describe('PbacService', () => {
         roles: ['ADMIN'],
         permissions: [...PBAC_ADMIN_MINIMUM_PERMISSIONS],
       });
-
-      mockTx.user.findMany.mockResolvedValue([{ id: 'user-1' }]);
+      mockAuthorizationService.countUsersWithAllPermissions.mockResolvedValue(1);
 
       await expect(
         service.removeRoleFromUser('actor-1', {
@@ -719,8 +720,7 @@ describe('PbacService', () => {
         roles: ['ADMIN'],
         permissions: [...PBAC_ADMIN_MINIMUM_PERMISSIONS],
       });
-
-      mockTx.user.findMany.mockResolvedValue([{ id: 'user-1' }]);
+      mockAuthorizationService.countUsersWithAllPermissions.mockResolvedValue(1);
 
       await expect(
         service.assignUserPermission('actor-1', {
@@ -797,8 +797,7 @@ describe('PbacService', () => {
         roles: ['ADMIN'],
         permissions: [...PBAC_ADMIN_MINIMUM_PERMISSIONS],
       });
-
-      mockTx.user.findMany.mockResolvedValue([{ id: 'user-1' }]);
+      mockAuthorizationService.countUsersWithAllPermissions.mockResolvedValue(1);
 
       await expect(
         service.removeUserPermission('actor-1', 'user-1', 'role.read'),
@@ -840,11 +839,7 @@ describe('PbacService', () => {
         roles: ['ADMIN'],
         permissions: [...PBAC_ADMIN_MINIMUM_PERMISSIONS],
       });
-
-      mockTx.user.findMany.mockResolvedValue([
-        { id: 'user-1' },
-        { id: 'user-2' },
-      ]);
+      mockAuthorizationService.countUsersWithAllPermissions.mockResolvedValue(2);
 
       mockTx.userPermission.findMany.mockResolvedValue([]);
 
@@ -864,8 +859,7 @@ describe('PbacService', () => {
         roles: ['ADMIN'],
         permissions: [...PBAC_ADMIN_MINIMUM_PERMISSIONS],
       });
-
-      mockTx.user.findMany.mockResolvedValue([{ id: 'user-1' }]);
+      mockAuthorizationService.countUsersWithAllPermissions.mockResolvedValue(1);
 
       await expect(
         service.removeUserPermission('actor-1', 'user-1', 'user.read'),

@@ -2,6 +2,7 @@ import { ApolloLink, gql } from '@apollo/client/core';
 import { CombinedGraphQLErrors } from '@apollo/client/errors';
 import { Observable } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { clearSession } from '../auth';
 
 const TEST_QUERY = gql`
   query Test {
@@ -68,9 +69,9 @@ function execute(link: ApolloLink) {
 
 describe('refreshLink', () => {
   beforeEach(async () => {
-    localStorage.clear();
     vi.restoreAllMocks();
     window.history.replaceState(null, '', '/login');
+    clearSession();
 
     const mod = await import('../refreshLink');
     mod.resetRefreshLinkStateForTests();
@@ -83,7 +84,6 @@ describe('refreshLink', () => {
 
   it('refreshes once and retries the original operation', async () => {
     const { refreshLink } = await import('../refreshLink');
-    localStorage.setItem('refreshToken', 'old-refresh');
     mockRefreshSuccess();
     let attempts = 0;
 
@@ -108,15 +108,10 @@ describe('refreshLink', () => {
     expect(result).toEqual({ data: { me: { id: 'user-1' } } });
     expect(attempts).toBe(2);
     expect(globalThis.fetch).toHaveBeenCalledTimes(1);
-    expect(localStorage.getItem('accessToken')).toBe('new-access');
-    expect(JSON.parse(localStorage.getItem('user') ?? '{}').roles).toEqual([
-      'ADMIN',
-    ]);
   });
 
   it('uses one refresh request for simultaneous unauthorized operations', async () => {
     const { refreshLink } = await import('../refreshLink');
-    localStorage.setItem('refreshToken', 'old-refresh');
     mockRefreshSuccess();
 
     const terminal = new ApolloLink((operation) => {
@@ -139,7 +134,6 @@ describe('refreshLink', () => {
 
   it('does not refresh again when the retry is still unauthenticated', async () => {
     const { refreshLink } = await import('../refreshLink');
-    localStorage.setItem('refreshToken', 'old-refresh');
     mockRefreshSuccess();
 
     const terminal = new ApolloLink(() => {
@@ -158,9 +152,6 @@ describe('refreshLink', () => {
     const { refreshLink, setApolloCacheClearer } = await import('../refreshLink');
     const clearCache = vi.fn(() => Promise.resolve());
     setApolloCacheClearer(clearCache);
-    localStorage.setItem('accessToken', 'old-access');
-    localStorage.setItem('refreshToken', 'old-refresh');
-    localStorage.setItem('user', JSON.stringify(refreshedUser));
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,
       json: () =>
@@ -178,9 +169,6 @@ describe('refreshLink', () => {
     await expect(execute(ApolloLink.from([refreshLink, terminal]))).rejects.toThrow(
       'Session revoked',
     );
-    expect(localStorage.getItem('accessToken')).toBeNull();
-    expect(localStorage.getItem('refreshToken')).toBeNull();
-    expect(localStorage.getItem('user')).toBeNull();
     expect(clearCache).toHaveBeenCalledTimes(1);
   });
 });

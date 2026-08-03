@@ -2,11 +2,73 @@
 
 import * as React from "react"
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
-import { DayPicker, getDefaultClassNames, type Matcher } from "react-day-picker"
+import { DayPicker, getDefaultClassNames, type DropdownOption, type DropdownProps, type Matcher } from "react-day-picker"
 import { enUS, es } from "react-day-picker/locale"
 
 import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+
+function CalendarDropdown({ value, onChange, options = [], disabled }: DropdownProps) {
+  const [open, setOpen] = React.useState(false)
+  const rootRef = React.useRef<HTMLDivElement>(null)
+  const isMonth = options.length > 0 && options[0].value <= 11
+  const selected = options.find((option) => option.value === Number(value))
+
+  React.useEffect(() => {
+    if (!open) return
+    const handlePointerDown = (event: MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener("mousedown", handlePointerDown)
+    return () => document.removeEventListener("mousedown", handlePointerDown)
+  }, [open])
+
+  const handleSelect = (option: DropdownOption) => {
+    if (option.disabled) return
+    setOpen(false)
+    onChange?.({ target: { value: String(option.value) } } as React.ChangeEvent<HTMLSelectElement>)
+  }
+
+  return (
+    <div ref={rootRef} className="relative z-20">
+      <button
+        type="button"
+        disabled={disabled}
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        className="flex items-center gap-1 rounded-4xl border border-border bg-input/30 px-2 py-1 text-xs font-semibold outline-none focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30 disabled:pointer-events-none disabled:opacity-50"
+        onClick={() => setOpen((current) => !current)}
+      >
+        {selected?.label ?? value}
+        <ChevronDown aria-hidden className={cn("size-3.5 text-muted-foreground transition-transform", open && "rotate-180")} />
+      </button>
+      {open && (
+        <div
+          role="listbox"
+          aria-label={isMonth ? "Seleccionar mes" : "Seleccionar año"}
+          className="absolute left-0 top-full z-50 mt-1 max-h-40 min-w-full overflow-y-auto rounded-2xl border border-border bg-popover p-1 shadow-lg"
+        >
+          {options.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              role="option"
+              aria-selected={option.value === Number(value)}
+              disabled={option.disabled}
+              onClick={() => handleSelect(option)}
+              className={cn(
+                "flex w-full items-center justify-between gap-2 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs outline-none hover:bg-muted disabled:pointer-events-none disabled:opacity-40",
+                option.value === Number(value) && "font-semibold text-secondary",
+              )}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 
 type CalendarProps = Omit<
   React.ComponentProps<typeof DayPicker>,
@@ -160,6 +222,7 @@ function Calendar({
         ...classNames,
       }}
       components={{
+        Dropdown: CalendarDropdown,
         Chevron: ({ className: chevronClassName, orientation, ...chevronProps }) => {
           if (orientation === "left") {
             return <ChevronLeft className={cn("size-4", chevronClassName)} {...chevronProps} />

@@ -8,11 +8,19 @@ import {
   UpcomingAppointment,
 } from './dto/dashboard.payload';
 
+const DEFAULT_TIMEZONE = 'America/Mexico_City';
+const UPCOMING_LIMIT = 10;
+const TOP_TREATMENTS = 10;
+const DENTIST_ROLE = 'DENTIST';
+
 @Injectable()
 export class DashboardService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async getSummary(input: DashboardFilterInput): Promise<DashboardSummary> {
+  async getSummary(
+    input: DashboardFilterInput,
+    clinicId: string,
+  ): Promise<DashboardSummary> {
     const start = new Date(input.startDate);
     const end = new Date(input.endDate);
     if (isNaN(start.getTime()) || isNaN(end.getTime()))
@@ -24,35 +32,62 @@ export class DashboardService {
       ? { staffId: input.professionalId }
       : {};
 
+    const clinic = await this.prisma.clinic.findFirst({
+      where: { id: clinicId },
+      select: { timezone: true },
+    });
+    const timezone = clinic?.timezone || DEFAULT_TIMEZONE;
+
+    const todayStart = this.startOfDayInTz(new Date(), timezone);
+    const todayEnd = this.endOfDayInTz(new Date(), timezone);
+    const now = new Date();
+    const upcomingStatuses = {
+      notIn: ['CANCELLED', 'COMPLETED', 'NO_SHOW'],
+    };
+
     const [
       totalPatients,
       newPatients,
       todayAppts,
+      upcomingCount,
       upcomingAppts,
       completedAppts,
       cancelledAppts,
-      appointmentsInRange,
-      allStaff,
+      completedGroups,
+      scheduledGroups,
+      occupiedGroups,
+      dentists,
       businessHours,
     ] = await Promise.all([
-      this.prisma.patient.count({ where: { isActive: true } }),
+      this.prisma.patient.count({ where: { isActive: true, clinicId } }),
       this.prisma.patient.count({
-        where: { createdAt: { gte: start, lte: end } },
+        where: { isActive: true, clinicId, createdAt: { gte: start, lte: end } },
       }),
       this.prisma.appointment.count({
         where: {
-          startAt: { gte: this.todayStart(), lte: this.todayEnd() },
+          clinicId,
+          startAt: { gte: todayStart, lte: todayEnd },
           status: { not: 'CANCELLED' },
+          ...staffWhere,
+        },
+      }),
+      this.prisma.appointment.count({
+        where: {
+          clinicId,
+          startAt: { gte: now },
+          status: upcomingStatuses,
+          ...staffWhere,
         },
       }),
       this.prisma.appointment.findMany({
         where: {
-          startAt: { gte: new Date() },
-          status: { notIn: ['CANCELLED', 'COMPLETED'] },
+          clinicId,
+          startAt: { gte: now },
+          status: upcomingStatuses,
           ...staffWhere,
         },
         orderBy: { startAt: 'asc' },
-        take: 10,
+        take: UPCOMING_LIMIT,
         include: {
           patient: true,
           staff: { include: { user: true } },
@@ -61,6 +96,7 @@ export class DashboardService {
       }),
       this.prisma.appointment.count({
         where: {
+          clinicId,
           status: 'COMPLETED',
           completedAt: { gte: start, lte: end },
           ...staffWhere,
@@ -68,90 +104,120 @@ export class DashboardService {
       }),
       this.prisma.appointment.count({
         where: {
+          clinicId,
           status: 'CANCELLED',
           cancelledAt: { gte: start, lte: end },
           ...staffWhere,
         },
       }),
-      this.prisma.appointment.findMany({
-        where: { startAt: { gte: start, lte: end }, ...staffWhere },
-        take: 500,
-        include: { treatment: true, staff: { include: { user: true } } },
+      this.prisma.appointment.groupBy({
+        by: ['treatmentId'],
+        where: {
+          clinicId,
+          startAt: { gte: start, lte: end },
+          ...staffWhere,
+          treatmentId: { not: null },
+          status: 'COMPLETED',
+        },
+        _count: { _all: true },
+      }),
+      this.prisma.appointment.groupBy({
+        by: ['treatmentId'],
+        where: {
+          clinicId,
+          startAt: { gte: start, lte: end },
+          ...staffWhere,
+          treatmentId: { not: null },
+          status: { in: ['SCHEDULED', 'CONFIRMED'] },
+        },
+        _count: { _all: true },
+      }),
+      this.prisma.appointment.groupBy({
+        by: ['staffId'],
+        where: {
+          clinicId,
+          startAt: { gte: start, lte: end },
+          ...staffWhere,
+          status: { in: ['SCHEDULED', 'CONFIRMED', 'COMPLETED'] },
+        },
+        _sum: { durationMinutes: true },
       }),
       this.prisma.staffMember.findMany({
-        where: { isActive: true },
-        include: {
-          user: true,
-          appointments: { where: { startAt: { gte: start, lte: end } }, take: 200 },
-        },
+        where: { isActive: true, role: DENTIST_ROLE, clinicId },
+        include: { user: true },
       }),
-      this.prisma.businessHours.findMany(),
+      this.prisma.businessHours.findMany({ where: { clinicId } }),
     ]);
 
-    // Revenue calculations
-    let estimatedRevenue = 0,
-      confirmedRevenue = 0;
-    const treatmentCount: Record<
-      string,
-      { name: string; count: number; revenue: number }
-    > = {};
+    // Revenue + most used treatments
+    const countById = new Map<string, number>();
+    const confirmedById = new Map<string, number>();
+    const scheduledById = new Map<string, number>();
+    let confirmedRevenue = 0;
 
-    for (const a of appointmentsInRange) {
-      if (a.treatment) {
-        const key = a.treatment.id;
-        if (!treatmentCount[key])
-          treatmentCount[key] = {
-            name: a.treatment.name,
-            count: 0,
-            revenue: 0,
-          };
-        treatmentCount[key].count++;
-        if (a.status === 'COMPLETED') {
-          confirmedRevenue += Number(a.treatment.price);
-          treatmentCount[key].revenue += Number(a.treatment.price);
-        }
-        if (a.status === 'SCHEDULED' || a.status === 'CONFIRMED') {
-          estimatedRevenue += Number(a.treatment.price);
-        }
-      }
+    for (const g of completedGroups) {
+      if (!g.treatmentId) continue;
+      countById.set(g.treatmentId, (countById.get(g.treatmentId) ?? 0) + g._count._all);
+      confirmedById.set(
+        g.treatmentId,
+        (confirmedById.get(g.treatmentId) ?? 0) + g._count._all,
+      );
+    }
+    for (const g of scheduledGroups) {
+      if (!g.treatmentId) continue;
+      countById.set(g.treatmentId, (countById.get(g.treatmentId) ?? 0) + g._count._all);
+      scheduledById.set(
+        g.treatmentId,
+        (scheduledById.get(g.treatmentId) ?? 0) + g._count._all,
+      );
     }
 
-    const mostUsedTreatments: TreatmentUsage[] = Object.entries(treatmentCount)
-      .sort(([, a], [, b]) => b.count - a.count)
-      .slice(0, 10)
-      .map(([key, t]) => ({
-        treatmentId: key,
-        treatmentName: t.name,
-        count: t.count,
-        revenue: Math.round(t.revenue * 100) / 100,
+    const treatmentIds = [...countById.keys()];
+    const treatments = treatmentIds.length
+      ? await this.prisma.treatment.findMany({
+          where: { id: { in: treatmentIds } },
+          select: { id: true, name: true, price: true },
+        })
+      : [];
+    const priceById = new Map(
+      treatments.map((t) => [t.id, Number(t.price) || 0]),
+    );
+
+    for (const [id, count] of confirmedById) {
+      confirmedRevenue += count * (priceById.get(id) ?? 0);
+    }
+    let estimatedRevenue = confirmedRevenue;
+    for (const [id, count] of scheduledById) {
+      estimatedRevenue += count * (priceById.get(id) ?? 0);
+    }
+
+    const mostUsedTreatments: TreatmentUsage[] = [...countById.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, TOP_TREATMENTS)
+      .map(([id, count]) => ({
+        treatmentId: id,
+        treatmentName: treatments.find((t) => t.id === id)?.name ?? '',
+        count,
+        revenue: Math.round((confirmedById.get(id) ?? 0) * (priceById.get(id) ?? 0) * 100) / 100,
       }));
 
     // Dentist occupancy
-    const dentistOccupancy: DentistOccupancy[] = allStaff.map((s) => {
-      const dayOfWeek = start.getDay();
-      const schedule = businessHours.find(
-        (h) => h.clinicId === s.clinicId && h.dayOfWeek === dayOfWeek,
+    const availableMinutesByClinicDay = this.buildDayMinutes(businessHours);
+    const occupiedByStaff = new Map<string, number>();
+    for (const g of occupiedGroups) {
+      occupiedByStaff.set(
+        g.staffId,
+        (occupiedByStaff.get(g.staffId) ?? 0) + (g._sum.durationMinutes ?? 0),
       );
-      if (!schedule || schedule.isClosed)
-        return {
-          staffId: s.id,
-          staffName: s.user ? `${s.user.firstName} ${s.user.lastName}` : '',
-          occupancyPercent: 0,
-          occupiedMinutes: 0,
-          availableMinutes: 0,
-        };
+    }
 
-      const openParts = schedule.openTime.split(':').map(Number);
-      const closeParts = schedule.closeTime.split(':').map(Number);
-      const availableMinutes =
-        (closeParts[0] - openParts[0]) * 60 + (closeParts[1] - openParts[1]);
-
-      const occupiedMinutes = s.appointments
-        .filter((a) =>
-          ['SCHEDULED', 'CONFIRMED', 'COMPLETED'].includes(a.status),
-        )
-        .reduce((sum, a) => sum + a.durationMinutes, 0);
-
+    const dentistOccupancy: DentistOccupancy[] = dentists.map((s) => {
+      const availableMinutes = this.availableMinutesInRange(
+        availableMinutesByClinicDay.get(s.clinicId),
+        start,
+        end,
+      );
+      const occupiedMinutes = occupiedByStaff.get(s.id) ?? 0;
       return {
         staffId: s.id,
         staffName: s.user ? `${s.user.firstName} ${s.user.lastName}` : '',
@@ -166,6 +232,7 @@ export class DashboardService {
 
     const upcoming: UpcomingAppointment[] = upcomingAppts.map((a) => ({
       id: a.id,
+      patientId: a.patientId,
       startAt: a.startAt,
       endAt: a.endAt,
       status: a.status,
@@ -182,7 +249,7 @@ export class DashboardService {
       totalPatients,
       newPatients,
       todayAppointments: todayAppts,
-      upcomingAppointmentsCount: upcoming.length,
+      upcomingAppointmentsCount: upcomingCount,
       completedAppointments: completedAppts,
       cancelledAppointments: cancelledAppts,
       estimatedRevenue: Math.round(estimatedRevenue * 100) / 100,
@@ -193,14 +260,99 @@ export class DashboardService {
     };
   }
 
-  private todayStart(): Date {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    return d;
+  private buildDayMinutes(
+    businessHours: {
+      clinicId: string;
+      dayOfWeek: number;
+      openTime: string;
+      closeTime: string;
+      isClosed: boolean;
+    }[],
+  ): Map<string, Map<number, number>> {
+    const byClinic = new Map<string, Map<number, number>>();
+    for (const h of businessHours) {
+      if (h.isClosed) continue;
+      const [openHour, openMinute] = h.openTime.split(':').map(Number);
+      const [closeHour, closeMinute] = h.closeTime.split(':').map(Number);
+      const minutes = (closeHour - openHour) * 60 + (closeMinute - openMinute);
+      if (minutes <= 0) continue;
+      const perDay = byClinic.get(h.clinicId) ?? new Map<number, number>();
+      perDay.set(h.dayOfWeek, minutes);
+      byClinic.set(h.clinicId, perDay);
+    }
+    return byClinic;
   }
-  private todayEnd(): Date {
-    const d = new Date();
-    d.setHours(23, 59, 59, 999);
-    return d;
+
+  private availableMinutesInRange(
+    perDay: Map<number, number> | undefined,
+    start: Date,
+    end: Date,
+  ): number {
+    if (!perDay) return 0;
+    const first = Date.UTC(
+      start.getUTCFullYear(),
+      start.getUTCMonth(),
+      start.getUTCDate(),
+    );
+    const last = Date.UTC(
+      end.getUTCFullYear(),
+      end.getUTCMonth(),
+      end.getUTCDate(),
+    );
+    let total = 0;
+    for (let d = first; d <= last; d += 86_400_000) {
+      total += perDay.get(new Date(d).getUTCDay()) ?? 0;
+    }
+    return total;
+  }
+
+  private startOfDayInTz(date: Date, timezone: string): Date {
+    const wall = (d: Date) => {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: timezone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+      }).formatToParts(d);
+      const get = (type: Intl.DateTimeFormatPartTypes) =>
+        parts.find((p) => p.type === type)?.value ?? '';
+      const hour = Number(get('hour')) === 24 ? 0 : Number(get('hour'));
+      return {
+        day: `${get('year')}-${get('month')}-${get('day')}`,
+        seconds: hour * 3600 + Number(get('minute')) * 60 + Number(get('second')),
+      };
+    };
+
+    const dayNumber = (day: string) =>
+      Date.UTC(
+        Number(day.slice(0, 4)),
+        Number(day.slice(5, 7)) - 1,
+        Number(day.slice(8, 10)),
+      );
+
+    const targetDay = wall(date).day;
+    let candidate = new Date(`${targetDay}T00:00:00`);
+    for (let i = 0; i < 3; i++) {
+      const { day: candidateDay, seconds } = wall(candidate);
+      if (candidateDay === targetDay) {
+        candidate = new Date(candidate.getTime() - seconds * 1000);
+        break;
+      }
+      candidate = new Date(
+        candidate.getTime() +
+          dayNumber(targetDay) -
+          dayNumber(candidateDay),
+      );
+    }
+    return candidate;
+  }
+
+  private endOfDayInTz(date: Date, timezone: string): Date {
+    const start = this.startOfDayInTz(date, timezone);
+    return new Date(start.getTime() + 86_400_000 - 1);
   }
 }

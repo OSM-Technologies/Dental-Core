@@ -51,4 +51,10 @@ export class TreatmentCatalogResolver {
   deactivateTreatment(@Args('id') id: string): Promise<TreatmentPayload> {
     return this.service.deactivate(id);
   }
+
+  @Mutation(() => TreatmentPayload)
+  @RequirePermissions('treatment.reactivate')
+  reactivateTreatment(@Args('id') id: string): Promise<TreatmentPayload> {
+    return this.service.reactivate(id);
+  }
 }

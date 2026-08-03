@@ -11,19 +11,21 @@ import {
   PatientFilterInput,
 } from './dto/patient.input';
 import { PatientPayload, PatientPagePayload } from './dto/patient.payload';
-import type { Patient } from '../generated/prisma/client';
+import type { Patient, Prisma } from '../generated/prisma/client';
+import type { AuditAction } from '../generated/prisma/enums';
 
 @Injectable()
 export class PatientManagementService {
   constructor(private readonly prisma: PrismaService) {}
 
   async findAll(
+    clinicId: string,
     filter?: PatientFilterInput,
     skip?: number,
     take?: number,
   ): Promise<PatientPagePayload> {
     const safeTake = Math.min(take ?? 20, 100);
-    const where: Record<string, unknown> = {};
+    const where: Record<string, unknown> = { clinicId };
     if (filter?.isActive !== undefined) where.isActive = filter.isActive;
     if (filter?.search) {
       const s = filter.search;
@@ -51,29 +53,43 @@ export class PatientManagementService {
     };
   }
 
-  async findOne(id: string): Promise<PatientPayload> {
-    const patient = await this.prisma.patient.findUnique({ where: { id } });
+  async findOne(id: string, clinicId: string): Promise<PatientPayload> {
+    const patient = await this.prisma.patient.findFirst({
+      where: { id, clinicId },
+    });
     if (!patient || patient.deletedAt)
       throw new NotFoundException('Patient not found');
     return this.map(patient);
   }
 
-  async create(input: CreatePatientInput): Promise<PatientPayload> {
+  async create(
+    input: CreatePatientInput,
+    userId: string,
+    clinicId: string,
+  ): Promise<PatientPayload> {
     const normalized = this.normalize(input as Record<string, any>);
     this.validateDateOfBirth(normalized.dateOfBirth);
 
-    await this.checkDuplicates(normalized.email, normalized.phone);
-    const result = await this.prisma.patient.create({
-      data: {
-        ...normalized,
-        dateOfBirth: new Date(normalized.dateOfBirth as string),
-      } as any,
-    });
+    await this.checkDuplicates(normalized.email, normalized.phone, clinicId);
+    const data: Prisma.PatientUncheckedCreateInput = {
+      ...(normalized as Prisma.PatientUncheckedCreateInput),
+      clinicId,
+      dateOfBirth: new Date(normalized.dateOfBirth as string),
+    };
+    const result = await this.prisma.patient.create({ data });
+    await this.audit(userId, clinicId, 'PATIENT_CREATED', result.id);
     return this.map(result);
   }
 
-  async update(id: string, input: UpdatePatientInput): Promise<PatientPayload> {
-    const patient = await this.prisma.patient.findUnique({ where: { id } });
+  async update(
+    id: string,
+    input: UpdatePatientInput,
+    userId: string,
+    clinicId: string,
+  ): Promise<PatientPayload> {
+    const patient = await this.prisma.patient.findFirst({
+      where: { id, clinicId },
+    });
     if (!patient || patient.deletedAt)
       throw new NotFoundException('Patient not found');
     if (!patient.isActive)
@@ -83,43 +99,104 @@ export class PatientManagementService {
     if (normalized.dateOfBirth)
       this.validateDateOfBirth(normalized.dateOfBirth);
     if (normalized.email && normalized.email !== patient.email) {
-      await this.checkDuplicateField('email', normalized.email);
+      await this.checkDuplicateField('email', normalized.email, clinicId);
     }
     if (normalized.phone && normalized.phone !== patient.phone) {
-      await this.checkDuplicateField('phone', normalized.phone);
+      await this.checkDuplicateField('phone', normalized.phone, clinicId);
     }
+    const updateData: Prisma.PatientUncheckedUpdateInput = normalized.dateOfBirth
+      ? {
+          ...(normalized as Prisma.PatientUncheckedUpdateInput),
+          dateOfBirth: new Date(normalized.dateOfBirth as string),
+        }
+      : (normalized as Prisma.PatientUncheckedUpdateInput);
     const result = await this.prisma.patient.update({
       where: { id },
-      data: (normalized.dateOfBirth
-        ? {
-            ...normalized,
-            dateOfBirth: new Date(normalized.dateOfBirth as string),
-          }
-        : normalized) as any,
+      data: updateData,
+    });
+    await this.audit(userId, clinicId, 'PATIENT_UPDATED', id, {
+      changes: {
+        before: this.auditableFields(patient),
+        after: this.auditableFields(result),
+      },
     });
     return this.map(result);
   }
 
-  async deactivate(id: string): Promise<PatientPayload> {
-    const patient = await this.prisma.patient.findUnique({ where: { id } });
+  async deactivate(
+    id: string,
+    userId: string,
+    clinicId: string,
+  ): Promise<PatientPayload> {
+    const patient = await this.prisma.patient.findFirst({
+      where: { id, clinicId },
+    });
     if (!patient || patient.deletedAt)
       throw new NotFoundException('Patient not found');
     const result = await this.prisma.patient.update({
       where: { id },
       data: { isActive: false },
     });
+    await this.audit(userId, clinicId, 'PATIENT_DEACTIVATED', id, {
+      isActive: false,
+    });
     return this.map(result);
   }
 
-  async reactivate(id: string): Promise<PatientPayload> {
-    const patient = await this.prisma.patient.findUnique({ where: { id } });
+  async reactivate(
+    id: string,
+    userId: string,
+    clinicId: string,
+  ): Promise<PatientPayload> {
+    const patient = await this.prisma.patient.findFirst({
+      where: { id, clinicId },
+    });
     if (!patient || patient.deletedAt)
       throw new NotFoundException('Patient not found');
     const result = await this.prisma.patient.update({
       where: { id },
       data: { isActive: true },
     });
+    await this.audit(userId, clinicId, 'PATIENT_REACTIVATED', id, {
+      isActive: true,
+    });
     return this.map(result);
+  }
+
+  private async audit(
+    userId: string,
+    clinicId: string,
+    action: string,
+    resourceId: string,
+    metadata?: Record<string, unknown>,
+  ): Promise<void> {
+    await this.prisma.auditLog.create({
+      data: {
+        userId,
+        clinicId,
+        action: action as AuditAction,
+        resourceType: 'patient',
+        resourceId,
+        metadata: metadata as Prisma.InputJsonValue,
+      },
+    });
+  }
+
+  private auditableFields(p: Patient): Record<string, unknown> {
+    return {
+      firstName: p.firstName,
+      lastName: p.lastName,
+      email: p.email ?? undefined,
+      phone: p.phone,
+      address: p.address ?? undefined,
+      dateOfBirth: p.dateOfBirth,
+      gender: p.gender ?? undefined,
+      emergencyContactName: p.emergencyContactName,
+      emergencyContactPhone: p.emergencyContactPhone,
+      emergencyContactRelationship:
+        p.emergencyContactRelationship ?? undefined,
+      isActive: p.isActive,
+    };
   }
 
   private map(p: Patient): PatientPayload {
@@ -132,7 +209,6 @@ export class PatientManagementService {
       address: p.address ?? undefined,
       dateOfBirth: p.dateOfBirth,
       gender: p.gender ?? undefined,
-      allergies: p.allergies ?? undefined,
       emergencyContactName: p.emergencyContactName,
       emergencyContactPhone: p.emergencyContactPhone,
       emergencyContactRelationship: p.emergencyContactRelationship ?? undefined,
@@ -163,17 +239,22 @@ export class PatientManagementService {
       throw new BadRequestException('Date of birth cannot be in the future');
   }
 
-  private async checkDuplicates(email?: string, phone?: string): Promise<void> {
-    if (email) await this.checkDuplicateField('email', email);
-    if (phone) await this.checkDuplicateField('phone', phone);
+  private async checkDuplicates(
+    email?: string,
+    phone?: string,
+    clinicId?: string,
+  ): Promise<void> {
+    if (email) await this.checkDuplicateField('email', email, clinicId);
+    if (phone) await this.checkDuplicateField('phone', phone, clinicId);
   }
 
   private async checkDuplicateField(
     field: 'email' | 'phone',
     value: string,
+    clinicId?: string,
   ): Promise<void> {
     const existing = await this.prisma.patient.findFirst({
-      where: { [field]: value },
+      where: { [field]: value, ...(clinicId ? { clinicId } : {}) },
     });
     if (existing)
       throw new ConflictException(

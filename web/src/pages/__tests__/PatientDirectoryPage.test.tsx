@@ -44,19 +44,17 @@ async function openNewPatientDialog() {
 }
 
 function fillRequiredPatientFields(dialog: HTMLElement, phone = '+525551234567', emergencyPhone = '+525559876543') {
-  const fields = within(dialog).getAllByRole('textbox') as HTMLInputElement[];
-
-  fireEvent.change(fields[0], { target: { value: 'Elena' } });
-  fireEvent.change(fields[1], { target: { value: 'Rodriguez' } });
-  fireEvent.change(fields[3], { target: { value: phone } });
+  fireEvent.change(within(dialog).getByLabelText('First Name *'), { target: { value: 'Elena' } });
+  fireEvent.change(within(dialog).getByLabelText('Last Name *'), { target: { value: 'Rodriguez' } });
+  fireEvent.change(within(dialog).getAllByLabelText('Phone *')[0], { target: { value: phone } });
 
   const dateTrigger = within(dialog).getByText('Select birth date');
   fireEvent.click(dateTrigger);
   const dayBtn = document.querySelector('[role="gridcell"] button:not(:disabled)') as HTMLButtonElement;
   if (dayBtn) fireEvent.click(dayBtn);
 
-  fireEvent.change(fields[6], { target: { value: 'Carlos' } });
-  fireEvent.change(fields[7], { target: { value: emergencyPhone } });
+  fireEvent.change(within(dialog).getByLabelText('Name *'), { target: { value: 'Carlos' } });
+  fireEvent.change(within(dialog).getAllByLabelText('Phone *')[1], { target: { value: emergencyPhone } });
 }
 
 describe('PatientDirectoryPage patient form', () => {
@@ -232,5 +230,72 @@ describe('PatientDirectoryPage patient form', () => {
     expect(screen.queryByRole('link', { name: 'Expediente' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Planes' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Lab' })).toBeNull();
+  });
+
+  it('prefills the edit form with the selected patient data', async () => {
+    const user = userEvent.setup();
+    patientsMock.patients = [{
+      id: 'patient-1',
+      firstName: 'Ana',
+      lastName: 'Pérez',
+      email: 'ana@example.com',
+      phone: '5551234567',
+      dateOfBirth: '1990-01-01',
+      gender: 'Female',
+      address: 'Av. Reforma 123',
+      emergencyContactName: 'Luis',
+      emergencyContactPhone: '5559876543',
+      emergencyContactRelationship: 'Esposo',
+      isActive: true,
+    }];
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+
+    const dialog = document.querySelector('[data-slot="dialog-content"]') as HTMLElement;
+    expect(within(dialog).getByLabelText('First Name *')).toHaveValue('Ana');
+    expect(within(dialog).getByLabelText('Last Name *')).toHaveValue('Pérez');
+    expect(within(dialog).getByLabelText('Email')).toHaveValue('ana@example.com');
+    expect(within(dialog).getAllByLabelText('Phone *')[0]).toHaveValue('5551234567');
+    expect(within(dialog).getByLabelText('Address')).toHaveValue('Av. Reforma 123');
+    expect(within(dialog).getByLabelText('Name *')).toHaveValue('Luis');
+    expect(within(dialog).getAllByLabelText('Phone *')[1]).toHaveValue('5559876543');
+    expect(within(dialog).getByLabelText('Relationship')).toHaveValue('Esposo');
+  });
+
+  it('resets the form when switching from one patient to another', async () => {
+    const user = userEvent.setup();
+    patientsMock.patients = [
+      {
+        id: 'patient-1',
+        firstName: 'Ana',
+        lastName: 'Pérez',
+        phone: '5551234567',
+        dateOfBirth: '1990-01-01',
+        emergencyContactName: 'Luis',
+        emergencyContactPhone: '5559876543',
+        isActive: true,
+      },
+      {
+        id: 'patient-2',
+        firstName: 'Bruno',
+        lastName: 'López',
+        phone: '5552223344',
+        dateOfBirth: '1985-05-20',
+        emergencyContactName: 'María',
+        emergencyContactPhone: '5558889900',
+        isActive: true,
+      },
+    ];
+    renderPage();
+
+    await user.click(screen.getAllByRole('button', { name: 'Edit' })[0]);
+    const dialog = document.querySelector('[data-slot="dialog-content"]') as HTMLElement;
+    expect(within(dialog).getByLabelText('First Name *')).toHaveValue('Ana');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getAllByRole('button', { name: 'Edit' })[1]);
+    const dialog2 = document.querySelector('[data-slot="dialog-content"]') as HTMLElement;
+    expect(within(dialog2).getByLabelText('First Name *')).toHaveValue('Bruno');
   });
 });

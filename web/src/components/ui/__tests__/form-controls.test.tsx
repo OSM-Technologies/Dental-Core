@@ -34,7 +34,7 @@ describe('shared form controls', () => {
       expect(control).toHaveClass('aria-invalid:border-destructive');
       expect(control).toHaveClass('aria-invalid:ring-destructive/25');
       expect(control).toHaveClass('disabled:opacity-50');
-      expect(control).toHaveClass('read-only:bg-muted/40');
+      expect(control).toHaveClass('[readonly]:bg-muted/40');
     }
   });
 });

@@ -86,6 +86,13 @@ enum AuditAction {
   LABORATORY_ORDER_COST_CHANGED
   LABORATORY_ORDER_LABORATORY_CHANGED
   LABORATORY_ORDER_EXPECTED_DELIVERY_CHANGED
+  PATIENT_CREATED
+  PATIENT_UPDATED
+  PATIENT_DEACTIVATED
+  PATIENT_REACTIVATED
+  APPOINTMENT_CANCELLED
+  INVENTORY_MOVEMENT_CREATED
+  INVENTORY_MOVEMENT_REVERSED
 }
 
 // ═══════════════════════════════════════════
@@ -343,6 +350,8 @@ model AuditLog {
   id String @id @default(uuid()) @db.Uuid
 
   userId String?    @db.Uuid
+  clinicId String?  @db.Uuid
+  clinic  Clinic?   @relation(fields: [clinicId], references: [id], onDelete: SetNull)
   action AuditAction
 
   resourceType String?
@@ -355,9 +364,10 @@ model AuditLog {
 
   createdAt DateTime @default(now())
 
-  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user User? @relation(fields: [userId], references: [id], onDelete: Restrict)
 
   @@index([userId])
+  @@index([clinicId])
   @@index([action])
   @@index([createdAt])
   @@index([resourceType, resourceId])
@@ -383,7 +393,9 @@ enum AllergySeverity {
 model ClinicalRecord {
   id           String               @id @default(uuid()) @db.Uuid
   patientId    String               @unique @db.Uuid
-  patient      Patient              @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  patient      Patient              @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  clinicId     String               @db.Uuid
+  clinic       Clinic               @relation(fields: [clinicId], references: [id])
   status       ClinicalRecordStatus @default(ACTIVE)
   bloodType    String?
   generalNotes String?
@@ -404,6 +416,7 @@ model ClinicalRecord {
   notes          ClinicalNote[]
   treatmentPlans TreatmentPlan[]
 
+  @@index([clinicId])
   @@map("clinical_records")
 }
 
@@ -632,6 +645,8 @@ model TreatmentPlan {
   id               String               @id @default(uuid()) @db.Uuid
   patientId        String               @db.Uuid
   patient          Patient              @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  clinicId         String               @db.Uuid
+  clinic           Clinic               @relation(fields: [clinicId], references: [id])
   clinicalRecordId String?              @db.Uuid
   clinicalRecord   ClinicalRecord?      @relation(fields: [clinicalRecordId], references: [id], onDelete: SetNull)
   title            String
@@ -667,6 +682,7 @@ model TreatmentPlan {
   laboratoryOrders LaboratoryOrder[]
 
   @@index([patientId, status])
+  @@index([clinicId])
   @@index([status])
   @@index([createdById])
   @@map("treatment_plans")
@@ -755,6 +771,8 @@ enum LaboratoryOrderStatus {
 model Laboratory {
   id        String  @id @default(uuid()) @db.Uuid
   name      String  @unique
+  clinicId  String? @db.Uuid
+  clinic    Clinic? @relation(fields: [clinicId], references: [id], onDelete: SetNull)
   contactName String?
   phone     String?
   email     String?
@@ -776,6 +794,7 @@ model Laboratory {
 
   orders LaboratoryOrder[]
 
+  @@index([clinicId])
   @@index([isActive])
   @@index([name])
   @@map("laboratories")
@@ -783,6 +802,8 @@ model Laboratory {
 
 model LaboratoryOrder {
   id              String @id @default(uuid()) @db.Uuid
+  clinicId        String @db.Uuid
+  clinic          Clinic @relation(fields: [clinicId], references: [id])
   patientId       String @db.Uuid
   patient         Patient @relation(fields: [patientId], references: [id], onDelete: Restrict)
   staffId         String @db.Uuid
@@ -834,6 +855,7 @@ model LaboratoryOrder {
   history LaboratoryOrderHistory[]
 
   @@index([patientId, status])
+  @@index([clinicId])
   @@index([staffId, status])
   @@index([laboratoryId, status])
   @@index([treatmentId])
@@ -889,6 +911,8 @@ enum InventoryItemType {
 
 model InventoryCategory {
   id          String   @id @default(uuid()) @db.Uuid
+  clinicId    String   @db.Uuid
+  clinic      Clinic   @relation(fields: [clinicId], references: [id])
   name        String   @unique
   description String?
   isActive    Boolean  @default(true)
@@ -897,11 +921,14 @@ model InventoryCategory {
 
   items InventoryItem[]
 
+  @@index([clinicId])
   @@map("inventory_categories")
 }
 
 model InventoryItem {
   id                        String             @id @default(uuid()) @db.Uuid
+  clinicId                  String             @db.Uuid
+  clinic                    Clinic             @relation(fields: [clinicId], references: [id])
   code                      String             @unique
   name                      String
   description               String?
@@ -932,6 +959,7 @@ model InventoryItem {
   batches   InventoryBatch[]
 
   @@index([categoryId])
+  @@index([clinicId])
   @@index([isActive])
   @@index([name])
   @@map("inventory_items")
@@ -1050,6 +1078,15 @@ model Clinic {
   businessHours BusinessHours[]
   staffMembers  StaffMember[]
   locations     InventoryLocation[]
+  patients      Patient[]
+  appointments  Appointment[]
+  clinicalRecords ClinicalRecord[]
+  treatmentPlans  TreatmentPlan[]
+  laboratories    Laboratory[]
+  laboratoryOrders LaboratoryOrder[]
+  inventoryItems  InventoryItem[]
+  inventoryCategories InventoryCategory[]
+  auditLogs       AuditLog[]
 
   @@map("clinics")
 }
@@ -1108,6 +1145,8 @@ model Treatment {
 
 model Patient {
   id                          String    @id @default(uuid()) @db.Uuid
+  clinicId                    String    @db.Uuid
+  clinic                      Clinic    @relation(fields: [clinicId], references: [id])
   firstName                   String
   lastName                    String
   email                       String?   @unique
@@ -1115,7 +1154,6 @@ model Patient {
   dateOfBirth                 DateTime
   gender                      String?
   address                     String?
-  allergies                   String?
   emergencyContactName        String
   emergencyContactPhone       String
   emergencyContactRelationship String?
@@ -1130,6 +1168,7 @@ model Patient {
   laboratoryOrders LaboratoryOrder[]
 
   @@index([firstName, lastName])
+  @@index([clinicId])
   @@index([phone])
   @@index([email])
   @@index([isActive])
@@ -1139,6 +1178,8 @@ model Patient {
 
 model Appointment {
   id                String    @id @default(uuid()) @db.Uuid
+  clinicId          String    @db.Uuid
+  clinic            Clinic    @relation(fields: [clinicId], references: [id])
   patientId         String    @db.Uuid
   staffId           String    @db.Uuid
   treatmentId       String?   @db.Uuid
@@ -1168,6 +1209,7 @@ model Appointment {
   laboratoryOrders LaboratoryOrder[]
 
   @@index([startAt])
+  @@index([clinicId])
   @@index([staffId, startAt])
   @@index([patientId])
   @@index([status])

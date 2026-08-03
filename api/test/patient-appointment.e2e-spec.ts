@@ -168,4 +168,53 @@ describe('Patients and appointments GraphQL integration', () => {
     });
     expectGraphqlError(conflict, /Time conflict/i);
   });
+
+  it('allows only one of two simultaneous overlapping appointments', async () => {
+    const reception = await loginAs(app, 'reception');
+    const patient = await createPatient(prisma);
+    const { user: staffUser, staff } = await createStaffMember(prisma);
+    createdPatientIds.push(patient.id);
+    createdStaffIds.push(staff.id);
+    createdUserIds.push(staffUser.id);
+
+    const startAt = new Date(Date.now() + 21 * 24 * 60 * 60 * 1000);
+    startAt.setUTCHours(17, 0, 0, 0);
+    const endAt = new Date(startAt.getTime() + 45 * 60 * 1000);
+    const input = {
+      patientId: patient.id,
+      staffId: staff.id,
+      startAt: startAt.toISOString(),
+      endAt: endAt.toISOString(),
+      durationMinutes: 45,
+      reason: 'Concurrency test',
+    };
+
+    const [first, second] = await Promise.all([
+      graphqlRequest<{ createAppointment: { id: string } }>(app, {
+        query: CREATE_APPOINTMENT,
+        variables: { input },
+        token: reception.accessToken,
+      }),
+      graphqlRequest<{ createAppointment: { id: string } }>(app, {
+        query: CREATE_APPOINTMENT,
+        variables: { input },
+        token: reception.accessToken,
+      }),
+    ]);
+
+    const errors = [first, second]
+      .map((response) => response.body.errors ?? [])
+      .flat()
+      .map((error) => (error as { message?: string }).message ?? '');
+    const successes = [first, second].filter(
+      (response) => response.body.data?.createAppointment,
+    );
+
+    expect(successes).toHaveLength(1);
+    const winner = successes[0].body.data!.createAppointment;
+    createdAppointmentIds.push(winner.id);
+
+    const errorText = errors.join('\n');
+    expect(errorText).toMatch(/Time conflict|modified concurrently/i);
+  });
 });

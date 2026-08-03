@@ -53,7 +53,7 @@ export async function runAllSeeds(prisma: PrismaClient) {
     `  Treatments: ${treatmentData.count} (${treatmentData.activeIds.length} active, ${treatmentData.inactiveIds.length} inactive)`,
   );
 
-  const patientData = await seedPatients(prisma);
+  const patientData = await seedPatients(prisma, clinicId);
   console.log(
     `  Patients: ${patientData.count} (${patientData.activeCount} active, ${patientData.inactiveCount} inactive, ${patientData.newThisWeekCount} new this week)`,
   );
@@ -65,12 +65,14 @@ export async function runAllSeeds(prisma: PrismaClient) {
     allTreatmentIds,
     staffIds,
     userIds,
+    clinicId,
   });
   console.log(`  Appointments: ${apptResult.count}`);
 
   const clinicalResult = await seedClinicalRecords(prisma, {
     patientIds: patientData.ids,
     activeDentistUserIds: dentistIds,
+    clinicId,
   });
   console.log(`  Clinical Records: ${clinicalResult.recordCount}`);
   console.log(`  Clinical Notes: ${clinicalResult.noteCount}`);

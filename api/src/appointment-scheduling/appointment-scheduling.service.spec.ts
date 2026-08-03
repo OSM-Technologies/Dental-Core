@@ -2,12 +2,19 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { AppointmentSchedulingService } from './appointment-scheduling.service';
 import { PrismaService } from '../infrastructure/database/prisma/prisma.service';
+import { daysFromNow, isoDaysFromNow } from '../../test/helpers/dates';
 
 jest.mock('../infrastructure/database/prisma/prisma.service', () => ({
   PrismaService: jest.fn(),
 }));
 
+// Appointment times are relative to "now" so the suite never expires.
+const TOMORROW = isoDaysFromNow(1, 9, 0);
+const TOMORROW_END = isoDaysFromNow(1, 10, 0);
+const CLINIC_ID = 'clinic-1';
+
 const mockPrisma: any = {
+  $transaction: jest.fn(async (fn: any) => fn(mockPrisma)),
   appointment: {
     findMany: jest.fn(),
     findUnique: jest.fn(),
@@ -15,10 +22,11 @@ const mockPrisma: any = {
     create: jest.fn(),
     update: jest.fn(),
   },
-  patient: { findUnique: jest.fn() },
-  staffMember: { findMany: jest.fn(), findUnique: jest.fn() },
+  patient: { findUnique: jest.fn(), findFirst: jest.fn() },
+  staffMember: { findMany: jest.fn(), findUnique: jest.fn(), findFirst: jest.fn() },
   treatment: { findUnique: jest.fn() },
   businessHours: { findMany: jest.fn() },
+  auditLog: { create: jest.fn().mockResolvedValue({}) },
 };
 
 const activePatient = {
@@ -39,8 +47,8 @@ const appt = {
   patientId: 'p1',
   staffId: 's1',
   treatmentId: 't1',
-  startAt: new Date('2026-08-01T09:00:00Z'),
-  endAt: new Date('2026-08-01T09:30:00Z'),
+  startAt: daysFromNow(1, 9, 0),
+  endAt: daysFromNow(1, 10, 0),
   durationMinutes: 30,
   status: 'SCHEDULED',
   reason: 'Checkup',
@@ -83,8 +91,8 @@ describe('AppointmentSchedulingService', () => {
   const validInput = {
     patientId: 'p1',
     staffId: 's1',
-    startAt: '2026-08-01T09:00:00Z',
-    endAt: '2026-08-01T09:30:00Z',
+    startAt: TOMORROW,
+    endAt: TOMORROW_END,
     durationMinutes: 30,
   };
 
@@ -98,11 +106,12 @@ describe('AppointmentSchedulingService', () => {
         },
       ]);
 
-      await expect(service.findProfessionals()).resolves.toEqual([
+      await expect(service.findProfessionals(CLINIC_ID)).resolves.toEqual([
         { id: 's1', name: 'Ana Martinez', specialty: 'GENERAL' },
       ]);
       expect(mockPrisma.staffMember.findMany).toHaveBeenCalledWith({
         where: {
+          clinicId: CLINIC_ID,
           isActive: true,
           status: 'ACTIVE',
           user: { deletedAt: null, status: 'ACTIVE' },
@@ -116,50 +125,78 @@ describe('AppointmentSchedulingService', () => {
 
   describe('create', () => {
     beforeEach(() => {
-      mockPrisma.patient.findUnique.mockResolvedValue(activePatient);
-      mockPrisma.staffMember.findUnique.mockResolvedValue(activeStaff);
+      mockPrisma.patient.findFirst.mockResolvedValue(activePatient);
+      mockPrisma.staffMember.findFirst.mockResolvedValue(activeStaff);
       mockPrisma.appointment.findFirst.mockResolvedValue(null);
     });
 
     it('creates a valid appointment', async () => {
       mockPrisma.appointment.create.mockResolvedValue(includeAppt());
-      const r = await service.create(validInput, 'u1');
+      const r = await service.create(validInput, 'u1', CLINIC_ID);
       expect(r.patientName).toBe('John Doe');
     });
 
     it('throws if patient inactive', async () => {
-      mockPrisma.patient.findUnique.mockResolvedValue({
+      mockPrisma.patient.findFirst.mockResolvedValue({
         ...activePatient,
         isActive: false,
       });
-      await expect(service.create(validInput, 'u1')).rejects.toThrow(
+      await expect(service.create(validInput, 'u1', CLINIC_ID)).rejects.toThrow(
         BadRequestException,
       );
     });
 
     it('throws if times are invalid', async () => {
       await expect(
-        service.create({ ...validInput, endAt: '2026-08-01T09:00:00Z' }, 'u1'),
+        service.create({ ...validInput, endAt: TOMORROW }, 'u1', CLINIC_ID),
       ).rejects.toThrow('End time must be after start time');
     });
 
     it('throws if conflict exists', async () => {
       mockPrisma.appointment.findFirst.mockResolvedValue(includeAppt());
-      await expect(service.create(validInput, 'u1')).rejects.toThrow(
+      await expect(service.create(validInput, 'u1', CLINIC_ID)).rejects.toThrow(
         ConflictException,
       );
+    });
+
+    it('retries once on a serialization write conflict (P2034) then succeeds', async () => {
+      mockPrisma.appointment.create.mockResolvedValue(includeAppt());
+      mockPrisma.$transaction.mockRejectedValueOnce({ code: 'P2034' });
+
+      const r = await service.create(validInput, 'u1', CLINIC_ID);
+
+      expect(r.patientName).toBe('John Doe');
+      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(2);
+      expect(mockPrisma.$transaction).toHaveBeenNthCalledWith(
+        1,
+        expect.any(Function),
+        { isolationLevel: 'Serializable' },
+      );
+    });
+
+    it('throws ConflictException after repeated write conflicts', async () => {
+      mockPrisma.$transaction
+        .mockRejectedValueOnce({ code: 'P2034' })
+        .mockRejectedValueOnce({ code: 'P2034' })
+        .mockRejectedValueOnce({ code: 'P2034' });
+
+      await expect(service.create(validInput, 'u1', CLINIC_ID)).rejects.toThrow(
+        'Appointment was modified concurrently. Please retry',
+      );
+      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(3);
+      expect(mockPrisma.appointment.create).not.toHaveBeenCalled();
     });
   });
 
   describe('status transitions', () => {
     beforeEach(() => {
-      mockPrisma.appointment.findUnique.mockResolvedValue(includeAppt());
+      mockPrisma.appointment.findFirst.mockResolvedValue(includeAppt());
     });
 
     it('confirm: SCHEDULED -> CONFIRMED', async () => {
       const confirmed = includeAppt({ status: 'CONFIRMED' });
       mockPrisma.appointment.update.mockResolvedValue(confirmed);
-      const r = await service.confirm('a1');
+      const r = await service.confirm('a1', CLINIC_ID);
       expect(r.status).toBe('CONFIRMED');
     });
 
@@ -167,7 +204,7 @@ describe('AppointmentSchedulingService', () => {
       mockPrisma.appointment.update.mockResolvedValue(
         includeAppt({ status: 'COMPLETED', completedAt: new Date() }),
       );
-      const r = await service.complete('a1');
+      const r = await service.complete('a1', CLINIC_ID);
       expect(r.status).toBe('COMPLETED');
     });
 
@@ -175,163 +212,214 @@ describe('AppointmentSchedulingService', () => {
       mockPrisma.appointment.update.mockResolvedValue(
         includeAppt({ status: 'CANCELLED', cancelledAt: new Date() }),
       );
-      const r = await service.cancel('a1');
+      const r = await service.cancel('a1', undefined, 'user-1', CLINIC_ID);
       expect(r.status).toBe('CANCELLED');
+      expect(mockPrisma.auditLog.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            userId: 'user-1',
+            clinicId: CLINIC_ID,
+            action: 'APPOINTMENT_CANCELLED',
+            resourceType: 'appointment',
+            resourceId: 'a1',
+          }),
+        }),
+      );
     });
 
     it('no-show: SCHEDULED -> NO_SHOW', async () => {
       mockPrisma.appointment.update.mockResolvedValue(
         includeAppt({ status: 'NO_SHOW' }),
       );
-      const r = await service.markNoShow('a1');
+      const r = await service.markNoShow('a1', CLINIC_ID);
       expect(r.status).toBe('NO_SHOW');
     });
 
     it('throws: cancel completed appointment', async () => {
-      mockPrisma.appointment.findUnique.mockResolvedValue(
+      mockPrisma.appointment.findFirst.mockResolvedValue(
         includeAppt({ status: 'COMPLETED' }),
       );
-      await expect(service.cancel('a1')).rejects.toThrow(
+      await expect(service.cancel('a1', undefined, 'user-1', CLINIC_ID)).rejects.toThrow(
         'Cannot cancel a completed',
       );
+      expect(mockPrisma.auditLog.create).not.toHaveBeenCalled();
     });
 
     it('throws: complete cancelled appointment', async () => {
-      mockPrisma.appointment.findUnique.mockResolvedValue(
+      mockPrisma.appointment.findFirst.mockResolvedValue(
         includeAppt({ status: 'CANCELLED' }),
       );
-      await expect(service.complete('a1')).rejects.toThrow(
+      await expect(service.complete('a1', CLINIC_ID)).rejects.toThrow(
         'Cannot complete a cancelled',
       );
     });
 
     it('throws: reschedule completed appointment', async () => {
-      mockPrisma.appointment.findUnique.mockResolvedValue(
+      mockPrisma.appointment.findFirst.mockResolvedValue(
         includeAppt({ status: 'COMPLETED' }),
       );
       await expect(
-        service.reschedule('a1', {
-          startAt: '2026-08-01T10:00:00Z',
-          endAt: '2026-08-01T10:30:00Z',
-          durationMinutes: 30,
-        }),
+        service.reschedule(
+          'a1',
+          {
+            startAt: isoDaysFromNow(1, 10, 0),
+            endAt: isoDaysFromNow(1, 10, 30),
+            durationMinutes: 30,
+          },
+          CLINIC_ID,
+        ),
       ).rejects.toThrow('Cannot reschedule a completed');
     });
   });
 
   describe('conflict detection', () => {
     beforeEach(() => {
-      mockPrisma.patient.findUnique.mockResolvedValue(activePatient);
-      mockPrisma.staffMember.findUnique.mockResolvedValue(activeStaff);
+      mockPrisma.patient.findFirst.mockResolvedValue(activePatient);
+      mockPrisma.staffMember.findFirst.mockResolvedValue(activeStaff);
     });
 
     it('detects exact overlap', async () => {
       mockPrisma.appointment.findFirst.mockResolvedValueOnce(includeAppt());
-      await expect(service.create(validInput, 'u1')).rejects.toThrow(
+      await expect(service.create(validInput, 'u1', CLINIC_ID)).rejects.toThrow(
         ConflictException,
       );
     });
 
     it('detects partial overlap (starts during existing)', async () => {
       const conflict = includeAppt({
-        startAt: new Date('2026-08-01T08:30:00Z'),
-        endAt: new Date('2026-08-01T09:15:00Z'),
+        startAt: daysFromNow(1, 8, 30),
+        endAt: daysFromNow(1, 9, 15),
       });
       mockPrisma.appointment.findFirst.mockResolvedValueOnce(conflict);
-      await expect(service.create(validInput, 'u1')).rejects.toThrow(ConflictException);
+      await expect(service.create(validInput, 'u1', CLINIC_ID)).rejects.toThrow(ConflictException);
     });
 
     it('detects partial overlap (ends during existing)', async () => {
       const conflict = includeAppt({
-        startAt: new Date('2026-08-01T09:15:00Z'),
-        endAt: new Date('2026-08-01T10:00:00Z'),
+        startAt: daysFromNow(1, 9, 15),
+        endAt: daysFromNow(1, 10, 0),
       });
       mockPrisma.appointment.findFirst.mockResolvedValueOnce(conflict);
-      await expect(service.create(validInput, 'u1')).rejects.toThrow(ConflictException);
+      await expect(service.create(validInput, 'u1', CLINIC_ID)).rejects.toThrow(ConflictException);
     });
 
     it('detects full containment overlap', async () => {
       const conflict = includeAppt({
-        startAt: new Date('2026-08-01T08:00:00Z'),
-        endAt: new Date('2026-08-01T10:00:00Z'),
+        startAt: daysFromNow(1, 8, 0),
+        endAt: daysFromNow(1, 10, 0),
       });
       mockPrisma.appointment.findFirst.mockResolvedValueOnce(conflict);
-      await expect(service.create(validInput, 'u1')).rejects.toThrow(ConflictException);
+      await expect(service.create(validInput, 'u1', CLINIC_ID)).rejects.toThrow(ConflictException);
     });
 
     it('allows same time for different staff', async () => {
       mockPrisma.appointment.findFirst.mockResolvedValueOnce(null);
       mockPrisma.appointment.create.mockResolvedValue(includeAppt());
-      const r = await service.create(validInput, 'u1');
+      const r = await service.create(validInput, 'u1', CLINIC_ID);
       expect(r.id).toBe('a1');
     });
 
     it('allows back-to-back appointments', async () => {
       mockPrisma.appointment.findFirst.mockResolvedValueOnce(null);
       mockPrisma.appointment.create.mockResolvedValue(includeAppt());
-      const r = await service.create(validInput, 'u1');
+      const r = await service.create(validInput, 'u1', CLINIC_ID);
       expect(r.id).toBe('a1');
     });
 
     it('ignores cancelled appointments in conflict check', async () => {
       mockPrisma.appointment.findFirst.mockResolvedValueOnce(null);
       mockPrisma.appointment.create.mockResolvedValue(includeAppt());
-      const r = await service.create(validInput, 'u1');
+      const r = await service.create(validInput, 'u1', CLINIC_ID);
       expect(r.id).toBe('a1');
     });
 
     it('detects conflict on reschedule', async () => {
-      mockPrisma.appointment.findUnique.mockResolvedValue(includeAppt());
+      mockPrisma.appointment.findFirst.mockResolvedValue(includeAppt());
       mockPrisma.appointment.findFirst.mockResolvedValueOnce(includeAppt({
         id: 'a2',
-        startAt: new Date('2026-08-02T10:00:00Z'),
-        endAt: new Date('2026-08-02T11:00:00Z'),
+        startAt: daysFromNow(2, 10, 0),
+        endAt: daysFromNow(2, 11, 0),
       }));
       await expect(
-        service.reschedule('a1', {
-          startAt: '2026-08-02T10:00:00Z',
-          endAt: '2026-08-02T11:00:00Z',
-          durationMinutes: 60,
-        }),
+        service.reschedule(
+          'a1',
+          {
+            startAt: isoDaysFromNow(2, 10, 0),
+            endAt: isoDaysFromNow(2, 11, 0),
+            durationMinutes: 60,
+          },
+          CLINIC_ID,
+        ),
       ).rejects.toThrow(ConflictException);
+    });
+
+    it('reschedules inside a serializable transaction on retry', async () => {
+      mockPrisma.appointment.findFirst.mockResolvedValueOnce(includeAppt());
+      mockPrisma.appointment.findFirst.mockResolvedValue(null);
+      mockPrisma.appointment.update.mockResolvedValue(includeAppt());
+      mockPrisma.$transaction.mockRejectedValueOnce({ code: 'P2034' });
+
+      const r = await service.reschedule(
+        'a1',
+        {
+          startAt: isoDaysFromNow(3, 10, 0),
+          endAt: isoDaysFromNow(3, 11, 0),
+          durationMinutes: 60,
+        },
+        CLINIC_ID,
+      );
+
+      expect(r.id).toBe('a1');
+      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(2);
     });
   });
 
   describe('status transitions - edge cases', () => {
     it('throws NotFoundException for non-existent appointment', async () => {
-      mockPrisma.appointment.findUnique.mockResolvedValue(null);
-      await expect(service.confirm('bad')).rejects.toThrow('Appointment not found');
+      mockPrisma.appointment.findFirst.mockResolvedValue(null);
+      await expect(service.confirm('bad', CLINIC_ID)).rejects.toThrow('Appointment not found');
     });
 
     it('no-show: throws on COMPLETED appointment', async () => {
-      mockPrisma.appointment.findUnique.mockResolvedValue(includeAppt({ status: 'COMPLETED' }));
-      await expect(service.markNoShow('a1')).rejects.toThrow('Cannot mark no-show on completed');
+      mockPrisma.appointment.findFirst.mockResolvedValue(includeAppt({ status: 'COMPLETED' }));
+      await expect(service.markNoShow('a1', CLINIC_ID)).rejects.toThrow('Cannot mark no-show on completed');
     });
 
     it('cancel: requires reason for scheduled appointment (service validation)', async () => {
-      mockPrisma.appointment.findUnique.mockResolvedValue(includeAppt());
+      mockPrisma.appointment.findFirst.mockResolvedValue(includeAppt());
       mockPrisma.appointment.update.mockResolvedValue(
-        includeAppt({ status: 'CANCELLED', cancelledAt: new Date() }),
+        includeAppt({
+          status: 'CANCELLED',
+          cancelledAt: new Date(),
+          cancellationReason: 'Patient cancelled',
+        }),
       );
-      const r = await service.cancel('a1', { cancellationReason: 'Patient cancelled' });
+      const r = await service.cancel('a1', { cancellationReason: 'Patient cancelled' }, 'user-1', CLINIC_ID);
       expect(r.status).toBe('CANCELLED');
+      expect(mockPrisma.auditLog.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            metadata: { cancellationReason: 'Patient cancelled' },
+          }),
+        }),
+      );
     });
 
     it('throws: schedule appointment in the past', async () => {
       await expect(
-        service.create({ ...validInput, startAt: '2020-01-01T09:00:00Z', endAt: '2020-01-01T09:30:00Z' }, 'u1'),
+        service.create({ ...validInput, startAt: '2020-01-01T09:00:00Z', endAt: '2020-01-01T09:30:00Z' }, 'u1', CLINIC_ID),
       ).rejects.toThrow('Cannot schedule appointments in the past');
     });
 
     it('throws: zero duration', async () => {
       await expect(
-        service.create({ ...validInput, durationMinutes: 0 }, 'u1'),
+        service.create({ ...validInput, durationMinutes: 0 }, 'u1', CLINIC_ID),
       ).rejects.toThrow('Duration must be positive');
     });
 
     it('throws: negative duration', async () => {
       await expect(
-        service.create({ ...validInput, durationMinutes: -5 }, 'u1'),
+        service.create({ ...validInput, durationMinutes: -5 }, 'u1', CLINIC_ID),
       ).rejects.toThrow('Duration must be positive');
     });
   });

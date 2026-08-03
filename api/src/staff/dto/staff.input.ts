@@ -1,5 +1,13 @@
 import { InputType, Field } from '@nestjs/graphql';
-import { IsString, IsOptional, IsEnum } from 'class-validator';
+import {
+  IsEmail,
+  IsEnum,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 export enum StaffStatus {
   ACTIVE = 'ACTIVE',
@@ -24,6 +32,45 @@ export class CreateStaffInput {
 }
 
 @InputType()
+export class CreateStaffUserInput {
+  @Field()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(120)
+  firstName: string;
+
+  @Field()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(120)
+  lastName: string;
+
+  @Field()
+  @IsEmail()
+  email: string;
+
+  @Field()
+  @IsString()
+  roleCode: string;
+
+  @Field({ nullable: true })
+  @IsString()
+  @IsOptional()
+  @MaxLength(120)
+  specialty?: string;
+
+  @Field({ nullable: true })
+  @IsString()
+  @IsOptional()
+  @MinLength(8)
+  @MaxLength(128)
+  @Matches(/^(?=.*[A-Za-z])(?=.*\d).+$/, {
+    message: 'password must contain at least one letter and one number',
+  })
+  password?: string;
+}
+
+@InputType()
 export class UpdateStaffInput {
   @Field({ nullable: true })
   @IsString()
@@ -39,4 +86,20 @@ export class UpdateStaffInput {
   @IsEnum(StaffStatus)
   @IsOptional()
   status?: StaffStatus;
+}
+
+@InputType()
+export class UpdateStaffPasswordInput {
+  @Field()
+  @IsString()
+  userId: string;
+
+  @Field()
+  @IsString()
+  @MinLength(8)
+  @MaxLength(128)
+  @Matches(/^(?=.*[A-Za-z])(?=.*\d).+$/, {
+    message: 'password must contain at least one letter and one number',
+  })
+  newPassword: string;
 }

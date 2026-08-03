@@ -86,5 +86,17 @@ export function validate(config: Record<string, unknown>) {
     throw new Error('JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must be different');
   }
 
+  if (validatedConfig.NODE_ENV === Environment.Production) {
+    const weakSecretPattern = /^(change-me|dev-|qa-|test-)|change-me/i;
+    if (
+      weakSecretPattern.test(validatedConfig.JWT_ACCESS_SECRET) ||
+      weakSecretPattern.test(validatedConfig.JWT_REFRESH_SECRET)
+    ) {
+      throw new Error(
+        'JWT secrets must not contain placeholder values (change-me, dev-, qa-, test-) in production',
+      );
+    }
+  }
+
   return validatedConfig;
 }

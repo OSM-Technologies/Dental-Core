@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { clearTestSession, seedTestSession } from '@/test-utils/auth';
@@ -78,6 +78,11 @@ async function selectPatient(user: ReturnType<typeof userEvent.setup>, name: Reg
 }
 
 describe('AppointmentCalendarPage appointment form', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     clearTestSession();
@@ -203,8 +208,13 @@ describe('AppointmentCalendarPage appointment form', () => {
   });
 
   it('uses schema-safe update and reschedule payloads when editing', async () => {
+    const today = new Date();
+    const fakeNow = new Date(today);
+    fakeNow.setUTCHours(7, 0, 0, 0);
+    vi.spyOn(Date, 'now').mockReturnValue(fakeNow.getTime());
     const user = userEvent.setup();
-    const start = new Date(Date.now() + 60 * 60 * 1000);
+    const start = new Date(today);
+    start.setUTCHours(9, 0, 0, 0);
     const end = new Date(start.getTime() + 30 * 60_000);
     mocks.appointments = [{
       id: 'appointment-1',
@@ -293,7 +303,7 @@ describe('AppointmentCalendarPage appointment form', () => {
     renderPage();
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    await user.type(screen.getByPlaceholderText('Enter reason...'), 'Paciente cancela');
+    await user.type(screen.getByLabelText('Cancellation reason (optional)'), 'Paciente cancela');
     await user.click(screen.getByRole('button', { name: 'Cancel Appointment' }));
 
     expect(await screen.findByText('No se pudo cancelar la cita.')).toBeVisible();

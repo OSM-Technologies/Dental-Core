@@ -204,7 +204,7 @@ describe('Auth and PBAC GraphQL integration', () => {
 
   it('honors inherited role permissions and removes them when the role is inactive', async () => {
     const roleCode = `IT_PATIENT_READER_${Date.now()}`;
-    const user = await createUser(prisma);
+    const user = await createUser(prisma, { withStaff: true });
     const patientRead = await prisma.permission.findUniqueOrThrow({
       where: { code: 'patient.read' },
     });
@@ -351,7 +351,7 @@ describe('Auth and PBAC GraphQL integration', () => {
   });
 
   it('treats inactive users as forbidden even with an old access token', async () => {
-    const user = await createUser(prisma);
+    const user = await createUser(prisma, { withStaff: true });
     const permission = await prisma.permission.findUniqueOrThrow({
       where: { code: 'patient.read' },
     });
@@ -387,6 +387,72 @@ describe('Auth and PBAC GraphQL integration', () => {
         token: session.accessToken,
       });
       expectGraphqlError(response, /User is not active/i);
+    } finally {
+      await cleanupCreatedData(prisma, { userIds: [user.id] });
+    }
+  });
+
+  it('rejects a password change without the correct current password', async () => {
+    const user = await createUser(prisma, {
+      password: 'Original123!',
+    });
+
+    try {
+      const login = await graphqlRequest<{ login: LoginResult }>(app, {
+        query: `
+          mutation Login($input: LoginInput!) {
+            login(input: $input) {
+              accessToken refreshToken user { id email roles permissions }
+            }
+          }
+        `,
+        variables: { input: { email: user.email, password: 'Original123!' } },
+      });
+      const session = expectGraphqlSuccess(login).login;
+
+      const wrongCurrent = await graphqlRequest(app, {
+        query: `
+          mutation ChangeMyPassword($input: ChangeMyPasswordInput!) {
+            changeMyPassword(input: $input)
+          }
+        `,
+        variables: {
+          input: {
+            currentPassword: 'WrongCurrent123!',
+            newPassword: 'NewPass123!',
+          },
+        },
+        token: session.accessToken,
+      });
+      expectGraphqlError(wrongCurrent, /Invalid current password/i);
+
+      const loginAfter = await graphqlRequest<{ login: LoginResult }>(app, {
+        query: `
+          mutation Login($input: LoginInput!) {
+            login(input: $input) {
+              accessToken refreshToken user { id email roles permissions }
+            }
+          }
+        `,
+        variables: { input: { email: user.email, password: 'Original123!' } },
+      });
+      expectGraphqlSuccess(loginAfter);
+
+      const success = await graphqlRequest(app, {
+        query: `
+          mutation ChangeMyPassword($input: ChangeMyPasswordInput!) {
+            changeMyPassword(input: $input)
+          }
+        `,
+        variables: {
+          input: {
+            currentPassword: 'Original123!',
+            newPassword: 'NewPass123!',
+          },
+        },
+        token: session.accessToken,
+      });
+      expectGraphqlSuccess(success);
     } finally {
       await cleanupCreatedData(prisma, { userIds: [user.id] });
     }

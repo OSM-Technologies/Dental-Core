@@ -11,9 +11,9 @@ import { Label } from '@/components/ui/label';
 import { FormField, FormMessage } from '@/components/ui/form-field';
 import { NativeSelect } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { DatePicker } from '@/components/shared/DatePicker';
 import { ErrorAlert } from '@/components/shared/ErrorAlert';
 import { hasPermission } from '@/lib/auth';
-import { toLocalDateInputValue } from '@/lib/date';
 import { AlertTriangle, Phone, Mail, Calendar, Clock, ArrowLeft, FileText, Plus, ChevronDown, ChevronRight } from 'lucide-react';
 
 type ArchiveTarget = {
@@ -76,8 +76,8 @@ function HistoryForm({ recordId, onSave, onCancel }: { recordId: string; onSave:
     <form onSubmit={(e) => submit(e, c.trim() ? { clinicalRecordId: recordId, condition: c, description: d || undefined, diagnosedAt: dt || undefined } : null)} className="space-y-2 p-3 border rounded mb-2" aria-busy={saving}>
       <fieldset disabled={saving} className="contents">
         <FormField><Label htmlFor="clinical-history-condition" className="text-xs">Condition *</Label><Input id="clinical-history-condition" value={c} onChange={(e) => setC(e.target.value)} placeholder="e.g. Hypertension" /></FormField>
-        <FormField><Label htmlFor="clinical-history-description" className="text-xs">Description</Label><Input id="clinical-history-description" value={d} onChange={(e) => setD(e.target.value)} placeholder="Details" /></FormField>
-        <FormField><Label htmlFor="clinical-history-diagnosed-at" className="text-xs">Diagnosed at</Label><Input id="clinical-history-diagnosed-at" type="date" max={toLocalDateInputValue()} value={dt} onChange={(e) => setDt(e.target.value)} /></FormField>
+        <FormField><Label htmlFor="clinical-history-description" className="text-xs">Description</Label><Input id="clinical-history-description" value={d} onChange={(e) => setD(e.target.value)} /></FormField>
+        <FormField><Label htmlFor="clinical-history-diagnosed-at" className="text-xs">Diagnosed at</Label><DatePicker id="clinical-history-diagnosed-at" value={dt ? new Date(`${dt}T00:00:00`) : null} onChange={(date) => setDt(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`)} disableFuture placeholder="Seleccionar fecha" /></FormField>
         <div className="flex gap-2"><Button type="submit" className="text-xs h-7">{saving ? 'Saving...' : 'Save'}</Button><Button type="button" variant="outline" className="text-xs h-7" onClick={onCancel}>Cancel</Button></div>
       </fieldset>
       {saveError && <FormMessage role="alert">{saveError}</FormMessage>}
@@ -119,7 +119,7 @@ function MedicationForm({ recordId, onSave, onCancel }: { recordId: string; onSa
         <FormField><Label htmlFor="clinical-medication-frequency" className="text-xs">Frequency</Label><Input id="clinical-medication-frequency" value={freq} onChange={(e) => setFreq(e.target.value)} placeholder="TID" /></FormField>
       </div>
       <FormField><Label htmlFor="clinical-medication-route" className="text-xs">Route</Label><Input id="clinical-medication-route" value={rt} onChange={(e) => setRt(e.target.value)} placeholder="Oral" /></FormField>
-      <FormField><Label htmlFor="clinical-medication-started-at" className="text-xs">Started at</Label><Input id="clinical-medication-started-at" type="date" max={toLocalDateInputValue()} value={st} onChange={(e) => setSt(e.target.value)} /></FormField>
+      <FormField><Label htmlFor="clinical-medication-started-at" className="text-xs">Started at</Label><DatePicker id="clinical-medication-started-at" value={st ? new Date(`${st}T00:00:00`) : null} onChange={(date) => setSt(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`)} disableFuture placeholder="Seleccionar fecha" /></FormField>
       <FormField><Label htmlFor="clinical-medication-notes" className="text-xs">Notes</Label><Input id="clinical-medication-notes" value={nt} onChange={(e) => setNt(e.target.value)} /></FormField>
       <div className="flex gap-2"><Button type="submit" className="text-xs h-7">{saving ? 'Saving...' : 'Save'}</Button><Button type="button" variant="outline" className="text-xs h-7" onClick={onCancel}>Cancel</Button></div>
       </fieldset>
@@ -146,7 +146,7 @@ function NoteForm({ recordId, onSave, onCancel }: { recordId: string; onSave: (d
       <FormField><Label htmlFor="clinical-note-objective" className="text-xs">Objective</Label><Input id="clinical-note-objective" value={o} onChange={(e) => setO(e.target.value)} placeholder="Examination findings..." /></FormField>
       <FormField><Label htmlFor="clinical-note-assessment" className="text-xs">Assessment</Label><Input id="clinical-note-assessment" value={a} onChange={(e) => setA(e.target.value)} placeholder="Diagnosis..." /></FormField>
       <FormField><Label htmlFor="clinical-note-plan" className="text-xs">Plan</Label><Input id="clinical-note-plan" value={p} onChange={(e) => setP(e.target.value)} placeholder="Treatment plan..." /></FormField>
-      <FormField><Label htmlFor="clinical-note-general" className="text-xs">General Note</Label><Input id="clinical-note-general" value={gn} onChange={(e) => setGn(e.target.value)} placeholder="Additional notes..." /></FormField>
+      <FormField><Label htmlFor="clinical-note-general" className="text-xs">General Note</Label><Input id="clinical-note-general" value={gn} onChange={(e) => setGn(e.target.value)} /></FormField>
       <div className="flex gap-2"><Button type="submit" className="text-xs h-7">{saving ? 'Saving...' : 'Save'}</Button><Button type="button" variant="outline" className="text-xs h-7" onClick={onCancel}>Cancel</Button></div>
       </fieldset>
       {saveError && <FormMessage role="alert">{saveError}</FormMessage>}
@@ -468,7 +468,7 @@ export default function ClinicalRecordPage() {
                   </FormField>
                   <FormField>
                     <Label htmlFor="clinical-tooth-notes" className="text-xs">Notes</Label>
-                    <Input id="clinical-tooth-notes" value={toothNotes} onChange={(e) => setToothNotes(e.target.value)} placeholder="Notes (optional)" disabled={savingTooth} />
+                    <Input id="clinical-tooth-notes" value={toothNotes} onChange={(e) => setToothNotes(e.target.value)} disabled={savingTooth} />
                   </FormField>
                   {toothError && <FormMessage role="alert">{toothError}</FormMessage>}
                   <div className="flex gap-2">

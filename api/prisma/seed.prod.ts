@@ -4,7 +4,7 @@ import { PrismaClient } from '../src/generated/prisma/client';
 import { seedClinic } from './seeds/clinic.seed';
 import { seedPermissions } from './seeds/permissions.seed';
 import { seedRoles } from './seeds/roles.seed';
-import { seedUsers } from './seeds/users.seed';
+import { deleteTestUsers, seedProductionUsers } from './seeds/prod-users.seed';
 
 config();
 
@@ -19,17 +19,10 @@ async function main() {
 
   const prisma = new PrismaClient({ adapter });
 
-  const existingUsers = await prisma.user.count();
-  if (existingUsers > 0) {
-    console.log('Users already exist, skipping production seed.');
-    await prisma.$disconnect();
-    return;
-  }
-
   console.log('=== DentalCore Production Seed ===\n');
 
   const clinicId = await seedClinic(prisma);
-  console.log(`  Clinic: created`);
+  console.log(`  Clinic: ready`);
 
   const permissionIds = await seedPermissions(prisma);
   console.log(`  Permissions: ${Object.keys(permissionIds).length}`);
@@ -37,7 +30,12 @@ async function main() {
   const roleIds = await seedRoles(prisma, permissionIds);
   console.log(`  Roles: ${Object.keys(roleIds).length}`);
 
-  const userIds = await seedUsers(prisma, roleIds);
+  const removedTestUsers = await deleteTestUsers(prisma);
+  if (removedTestUsers > 0) {
+    console.log(`  Removed test users (.test): ${removedTestUsers}`);
+  }
+
+  const userIds = await seedProductionUsers(prisma, roleIds);
   console.log(`  Users: ${Object.keys(userIds).length}`);
 
   console.log('\n=== Production Seed Complete ===');

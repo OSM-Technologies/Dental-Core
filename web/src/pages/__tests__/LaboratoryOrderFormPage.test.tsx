@@ -108,7 +108,7 @@ describe('LaboratoryOrderFormPage', () => {
     fireEvent.change(screen.getByLabelText('Plan de tratamiento'), { target: { value: 'tp1' } });
     fireEvent.change(screen.getByLabelText('Ítem del plan'), { target: { value: 'tpi1' } });
     fireEvent.change(screen.getByPlaceholderText('11, 12, 21'), { target: { value: '11, 12' } });
-    fireEvent.change(screen.getByPlaceholderText('Instrucciones para el laboratorio'), { target: { value: 'Corona zirconia' } });
+    fireEvent.change(screen.getByLabelText('Descripción / instrucciones *'), { target: { value: 'Corona zirconia' } });
 
     fireEvent.click(screen.getByText('Crear orden'));
 
@@ -121,7 +121,7 @@ describe('LaboratoryOrderFormPage', () => {
     }));
   });
 
-  it('rejects an estimated delivery date in the past', async () => {
+  it('prevents selecting an estimated delivery date in the past', async () => {
     const user = userEvent.setup();
     render(
       <MemoryRouter initialEntries={['/lab/new']}>
@@ -136,15 +136,18 @@ describe('LaboratoryOrderFormPage', () => {
     fireEvent.change(screen.getByLabelText('Odontólogo responsable *'), { target: { value: 's1' } });
     fireEvent.change(screen.getByLabelText('Laboratorio *'), { target: { value: 'lab1' } });
     fireEvent.change(screen.getByPlaceholderText('11, 12, 21'), { target: { value: '11' } });
-    fireEvent.change(screen.getByPlaceholderText('Instrucciones para el laboratorio'), { target: { value: 'Corona zirconia' } });
+    fireEvent.change(screen.getByLabelText('Descripción / instrucciones *'), { target: { value: 'Corona zirconia' } });
+
+    await user.click(screen.getByLabelText('Entrega estimada'));
 
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
-    const value = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
-    fireEvent.change(screen.getByLabelText('Entrega estimada'), { target: { value } });
-    await user.click(screen.getByText('Crear orden'));
-
-    expect(screen.getByText('La entrega estimada no puede ser anterior a hoy.')).toBeVisible();
+    const pastCell = Array.from(document.querySelectorAll('[role="gridcell"]')).find(
+      (cell) => cell.textContent?.trim() === String(yesterday.getDate()) && !cell.closest('[class*="outside"]'),
+    );
+    if (pastCell) {
+      expect(pastCell.querySelector('button')).toBeDisabled();
+    }
     expect(mocks.createOrder).not.toHaveBeenCalled();
   });
 

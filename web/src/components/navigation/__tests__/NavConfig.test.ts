@@ -3,8 +3,8 @@ import { NAVIGATION, isActive } from '../NavConfig';
 
 describe('NavConfig', () => {
   describe('NAVIGATION', () => {
-    it('has 10 enabled items', () => {
-      expect(NAVIGATION).toHaveLength(10);
+    it('has 11 enabled items', () => {
+      expect(NAVIGATION).toHaveLength(11);
       expect(NAVIGATION.every((n) => n.enabled)).toBe(true);
     });
 
@@ -22,6 +22,7 @@ describe('NavConfig', () => {
     it('has expected paths', () => {
       const paths = NAVIGATION.map((n) => n.path);
       expect(paths).toContain('/dashboard');
+      expect(paths).toContain('/reports');
       expect(paths).toContain('/patients');
       expect(paths).toContain('/schedule');
       expect(paths).toContain('/staff');
