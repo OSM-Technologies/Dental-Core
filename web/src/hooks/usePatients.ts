@@ -144,10 +144,10 @@ export function usePatients(search?: string, activeOnly?: boolean, selectedId?: 
     .then(({ data }) => { notifySuccess('Paciente actualizado'); if (data?.updatePatient) writePatientToCache(data.updatePatient, false); else refetch(); })
     .catch((e) => { throw notifyMutationError(e, 'No se pudo actualizar el paciente.'); });
   const deactivate = (id: string) => deactivateMutation({ variables: { id } })
-    .then(({ data }) => { notifySuccess('Paciente desactivado'); if (data?.deactivatePatient) writePatientToCache(data.deactivatePatient, false); else refetch(); })
+    .then(({ data }) => { notifySuccess('Paciente desactivado'); if (data?.deactivatePatient) writePatientToCache(data.deactivatePatient, false); refetch(); })
     .catch((e) => { throw notifyMutationError(e, 'No se pudo desactivar el paciente.'); });
   const reactivate = (id: string) => reactivateMutation({ variables: { id } })
-    .then(({ data }) => { notifySuccess('Paciente reactivado'); if (data?.reactivatePatient) writePatientToCache(data.reactivatePatient, false); else refetch(); })
+    .then(({ data }) => { notifySuccess('Paciente reactivado'); if (data?.reactivatePatient) writePatientToCache(data.reactivatePatient, false); refetch(); })
     .catch((e) => { throw notifyMutationError(e, 'No se pudo reactivar el paciente.'); });
 
   function writePatientToCache(patient: Patient, isNew: boolean) {
