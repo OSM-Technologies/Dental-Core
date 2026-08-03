@@ -22,7 +22,6 @@ const mockPatient: PatientPayload = {
   dateOfBirth: new Date('1990-05-15'),
   gender: 'Female',
   address: 'Calle 123',
-  allergies: 'Penicillin',
   emergencyContactName: 'Carlos Rodriguez',
   emergencyContactPhone: '+525559876543',
   emergencyContactRelationship: 'Spouse',

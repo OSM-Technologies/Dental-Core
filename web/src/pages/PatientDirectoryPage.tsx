@@ -69,9 +69,6 @@ function buildPatientPayload(form: PatientInput): PatientInput {
   const address = normalizeOptional(form.address);
   if (address) payload.address = address;
 
-  const allergies = normalizeOptional(form.allergies);
-  if (allergies) payload.allergies = allergies;
-
   const emergencyContactRelationship = normalizeOptional(form.emergencyContactRelationship);
   if (emergencyContactRelationship) payload.emergencyContactRelationship = emergencyContactRelationship;
 
@@ -143,7 +140,6 @@ function PatientDialog({ open, patient, onClose, onSave }: {
     email: patient?.email || '', phone: patient?.phone || '',
     dateOfBirth: patient?.dateOfBirth?.split('T')[0] || '',
     gender: patient?.gender || '', address: patient?.address || '',
-    allergies: patient?.allergies || '',
     emergencyContactName: patient?.emergencyContactName || '',
     emergencyContactPhone: patient?.emergencyContactPhone || '',
     emergencyContactRelationship: patient?.emergencyContactRelationship || '',
@@ -246,7 +242,6 @@ function PatientDialog({ open, patient, onClose, onSave }: {
             </FormField>
           </div>
           <FormField><Label htmlFor="patient-address">Address</Label><Input id="patient-address" value={form.address} onChange={(e) => set('address', e.target.value)} /></FormField>
-          <FormField><Label htmlFor="patient-allergies">Allergies</Label><Input id="patient-allergies" value={form.allergies} onChange={(e) => set('allergies', e.target.value)} /></FormField>
           <hr className="border-border" />
           <p className="text-sm font-semibold text-foreground">Emergency Contact</p>
           <FormField data-invalid={!!errors.emergencyContactName}>

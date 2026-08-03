@@ -527,6 +527,9 @@ test.describe('Clinical record creation E2E', () => {
           resourceId: clinicalRecordId,
         },
       });
+      await prisma.clinicalRecord.deleteMany({
+        where: { id: clinicalRecordId },
+      });
     }
     if (patientId) {
       await prisma.patient.deleteMany({ where: { id: patientId } });

@@ -70,11 +70,7 @@ export default function PatientDetailPage() {
   const { patient, loading, error, summary, appointments, plans, labOrders } =
     usePatientDetail(patientId);
 
-  const allergies = summary?.allergies?.length
-    ? summary.allergies
-    : patient?.allergies
-      ? [patient.allergies]
-      : [];
+  const allergies = summary?.allergies?.length ? summary.allergies : [];
 
   // eslint-disable-next-line react-hooks/purity -- la comparación con la hora actual es inherentemente dependiente del tiempo
   const now = Date.now();

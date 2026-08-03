@@ -7,7 +7,7 @@ import type { Page } from '@/types/gql';
 export interface Patient {
   id: string; firstName: string; lastName: string;
   email?: string | null; phone: string; dateOfBirth: string;
-  gender?: string | null; address?: string | null; allergies?: string | null;
+  gender?: string | null; address?: string | null;
   emergencyContactName: string; emergencyContactPhone: string;
   emergencyContactRelationship?: string | null;
   isActive: boolean; createdAt: string; updatedAt: string;
@@ -15,7 +15,7 @@ export interface Patient {
 
 export interface PatientInput {
   firstName: string; lastName: string; email?: string; phone: string;
-  dateOfBirth: string; gender?: string; address?: string; allergies?: string;
+  dateOfBirth: string; gender?: string; address?: string;
   emergencyContactName: string; emergencyContactPhone: string;
   emergencyContactRelationship?: string;
 }
@@ -36,7 +36,7 @@ interface PatientByIdQueryData {
 export const PATIENTS_QUERY = gql`
   query Patients($filter: PatientFilterInput, $skip: Int, $take: Int) {
     patients(filter: $filter, skip: $skip, take: $take) {
-      items { id firstName lastName email phone dateOfBirth gender address allergies emergencyContactName emergencyContactPhone emergencyContactRelationship isActive createdAt updatedAt }
+      items { id firstName lastName email phone dateOfBirth gender address emergencyContactName emergencyContactPhone emergencyContactRelationship isActive createdAt updatedAt }
       total skip take
     }
   }
@@ -45,7 +45,7 @@ export const PATIENTS_QUERY = gql`
 const PATIENT_BY_ID_QUERY = gql`
   query PatientByIdForLookup($id: String!) {
     patientById(id: $id) {
-      id firstName lastName email phone dateOfBirth gender address allergies emergencyContactName emergencyContactPhone emergencyContactRelationship isActive createdAt updatedAt
+      id firstName lastName email phone dateOfBirth gender address emergencyContactName emergencyContactPhone emergencyContactRelationship isActive createdAt updatedAt
     }
   }
 `;

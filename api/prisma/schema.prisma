@@ -393,7 +393,7 @@ enum AllergySeverity {
 model ClinicalRecord {
   id           String               @id @default(uuid()) @db.Uuid
   patientId    String               @unique @db.Uuid
-  patient      Patient              @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  patient      Patient              @relation(fields: [patientId], references: [id], onDelete: Restrict)
   clinicId     String               @db.Uuid
   clinic       Clinic               @relation(fields: [clinicId], references: [id])
   status       ClinicalRecordStatus @default(ACTIVE)
@@ -1154,7 +1154,6 @@ model Patient {
   dateOfBirth                 DateTime
   gender                      String?
   address                     String?
-  allergies                   String?
   emergencyContactName        String
   emergencyContactPhone       String
   emergencyContactRelationship String?

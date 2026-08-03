@@ -208,7 +208,6 @@ export class PatientManagementService {
       address: p.address ?? undefined,
       dateOfBirth: p.dateOfBirth,
       gender: p.gender ?? undefined,
-      allergies: p.allergies ?? undefined,
       emergencyContactName: p.emergencyContactName,
       emergencyContactPhone: p.emergencyContactPhone,
       emergencyContactRelationship: p.emergencyContactRelationship ?? undefined,
