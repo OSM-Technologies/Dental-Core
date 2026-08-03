@@ -78,6 +78,10 @@ function ActionDialogContent({
     }
   };
 
+  const parsedDate = value ? new Date(`${value}T00:00:00`) : null;
+  const dateValue =
+    parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate : null;
+
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) handleClose(); }}>
       <DialogContent aria-busy={pending}>
@@ -91,7 +95,7 @@ function ActionDialogContent({
             {type === 'date' ? (
               <DatePicker
                 id={inputId}
-                value={value ? new Date(`${value}T00:00:00`) : null}
+                value={dateValue}
                 onChange={(date) =>
                   setValue(
                     `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`,

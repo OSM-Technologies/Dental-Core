@@ -83,4 +83,41 @@ describe('ActionDialog', () => {
 
     expect(onSubmit).toHaveBeenCalledWith('');
   });
+
+  it('renders an empty date picker without NaN when the value is blank', () => {
+    render(
+      <ActionDialog
+        open
+        title="Enviar orden"
+        label="Fecha de envío"
+        defaultValue=""
+        type="date"
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+      />,
+    );
+
+    const trigger = screen.getByLabelText('Fecha de envío');
+    expect(trigger).toHaveTextContent('Seleccionar fecha');
+    expect(trigger.textContent).not.toContain('NaN');
+    expect(trigger.textContent).not.toContain('Invalid');
+  });
+
+  it('renders an invalid date string as an empty picker (no NaN)', () => {
+    render(
+      <ActionDialog
+        open
+        title="Enviar orden"
+        label="Fecha de envío"
+        defaultValue="not-a-date"
+        type="date"
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+      />,
+    );
+
+    const trigger = screen.getByLabelText('Fecha de envío');
+    expect(trigger.textContent).not.toContain('NaN');
+    expect(trigger.textContent).not.toContain('Invalid');
+  });
 });
