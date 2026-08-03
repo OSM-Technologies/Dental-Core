@@ -24,8 +24,6 @@ ENV NGINX_ENABLE_HTTPS=false
 COPY nginx.conf.http.template nginx.conf.https.template /etc/nginx/templates/
 COPY docker-entrypoint.sh /etc/nginx/docker-entrypoint.sh
 
-RUN chmod +x /etc/nginx/docker-entrypoint.sh
-
 COPY --from=builder /app/dist /usr/share/nginx/html
 
 EXPOSE 80
