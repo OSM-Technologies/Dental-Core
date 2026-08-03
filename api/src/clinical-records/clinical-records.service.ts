@@ -6,6 +6,22 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../infrastructure/database/prisma/prisma.service';
 import { AppLogger } from '../shared/logger.service';
+import type {
+  ClinicalRecordModel,
+  MedicalHistoryEntryModel,
+  PatientAllergyModel,
+  PatientMedicationModel,
+  ToothRecordModel,
+  DiagnosisModel,
+  ClinicalNoteModel,
+} from '../generated/prisma/models';
+import type { Prisma } from '../generated/prisma/client';
+import type {
+  ClinicalNoteType,
+  AllergySeverity,
+  ToothCondition,
+  AuditAction,
+} from '../generated/prisma/enums';
 import {
   CreateClinicalRecordInput,
   UpdateClinicalRecordInput,
@@ -15,6 +31,10 @@ import {
   UpdateAllergyInput,
   MedicationInput,
   UpdateMedicationInput,
+  CreateClinicalNoteInput,
+  UpdateClinicalNoteInput,
+  AmendClinicalNoteInput,
+  ClinicalTimelineFilterInput,
 } from './dto/clinical-record.input';
 import {
   ClinicalRecordPayload,
@@ -22,12 +42,18 @@ import {
   MedicalHistoryPayload,
   AllergyPayload,
   MedicationPayload,
+  OdontogramPayload,
+  ToothRecordPayload,
+  DiagnosisPayload,
+  ClinicalNotePayload,
+  ClinicalTimelineEventPayload,
+  ClinicalRecordStatus as GQLClinicalRecordStatus,
+  AllergySeverityGQL,
+  ToothConditionGQL,
+  ClinicalNoteTypeGQL,
+  ClinicalNoteStatusGQL,
 } from './dto/clinical-record.payload';
 
-type CR = any;
-type MH = any;
-type AL = any;
-type MED = any;
 
 @Injectable()
 export class ClinicalRecordsService {
@@ -87,7 +113,7 @@ export class ClinicalRecordsService {
       where: { id, clinicId },
     });
     if (!r) throw new NotFoundException('Clinical record not found');
-    const data: any = { updatedById: userId };
+    const data: Prisma.ClinicalRecordUncheckedUpdateInput = { updatedById: userId };
     if (input.bloodType !== undefined)
       data.bloodType = input.bloodType?.trim() || null;
     if (input.generalNotes !== undefined)
@@ -117,9 +143,9 @@ export class ClinicalRecordsService {
     });
     if (!p || p.deletedAt) throw new NotFoundException('Patient not found');
     const age = this.calcAge(p.dateOfBirth);
-    const last = p.appointments.find((a: any) => a.status === 'COMPLETED');
+    const last = p.appointments.find((a) => a.status === 'COMPLETED');
     const next = p.appointments.find(
-      (a: any) => a.status === 'SCHEDULED' || a.status === 'CONFIRMED',
+      (a) => a.status === 'SCHEDULED' || a.status === 'CONFIRMED',
     );
     const cr = p.clinicalRecord;
     return {
@@ -132,15 +158,14 @@ export class ClinicalRecordsService {
       emergencyContact: p.emergencyContactName
         ? `${p.emergencyContactName} (${p.emergencyContactPhone})`
         : undefined,
-      allergies: cr?.allergies?.map((a: any) => a.allergen) || undefined,
+      allergies: cr?.allergies?.map((a) => a.allergen) || undefined,
       medications:
-        cr?.medications?.map((m: any) =>
-          `${m.name} ${m.dosage || ''}`.trim(),
-        ) || undefined,
-      conditions: cr?.medicalHistory?.map((h: any) => h.condition) || undefined,
+        cr?.medications?.map((m) => `${m.name} ${m.dosage || ''}`.trim()) ||
+        undefined,
+      conditions: cr?.medicalHistory?.map((h) => h.condition) || undefined,
       lastVisit: last?.startAt?.toISOString(),
       nextAppointment: next?.startAt?.toISOString(),
-      recordStatus: cr?.status as any,
+      recordStatus: cr?.status as GQLClinicalRecordStatus | undefined,
       lastUpdated: cr?.updatedAt,
     };
   }
@@ -154,18 +179,15 @@ export class ClinicalRecordsService {
   ): Promise<MedicalHistoryPayload> {
     await this.findRecordOrFail(input.clinicalRecordId, clinicId);
     this.validateNotFuture(input.diagnosedAt, 'Diagnosed date');
-    const h = await this.prisma.medicalHistoryEntry.create({
-      data: {
-        ...this.clean({
-          condition: input.condition,
-          description: input.description,
-          diagnosedAt: input.diagnosedAt,
-        }),
-        clinicalRecordId: input.clinicalRecordId,
-        createdById: userId,
-        updatedById: userId,
-      },
-    });
+    const data: Prisma.MedicalHistoryEntryUncheckedCreateInput = {
+      clinicalRecordId: input.clinicalRecordId,
+      condition: input.condition.trim(),
+      createdById: userId,
+      updatedById: userId,
+    };
+    if (input.description) data.description = input.description.trim();
+    if (input.diagnosedAt) data.diagnosedAt = input.diagnosedAt;
+    const h = await this.prisma.medicalHistoryEntry.create({ data });
     return this.mapHistory(h);
   }
 
@@ -179,7 +201,7 @@ export class ClinicalRecordsService {
       where: { id, clinicalRecord: { clinicId } },
     });
     if (!h) throw new NotFoundException('History entry not found');
-    const data: any = { updatedById: userId };
+    const data: Prisma.MedicalHistoryEntryUncheckedUpdateInput = { updatedById: userId };
     if (input.condition !== undefined) data.condition = input.condition.trim();
     if (input.description !== undefined)
       data.description = input.description?.trim() || null;
@@ -217,7 +239,7 @@ export class ClinicalRecordsService {
       where: { clinicalRecordId, clinicalRecord: { clinicId } },
       orderBy: { createdAt: 'desc' },
     });
-    return items.map((h: any) => this.mapHistory(h));
+    return items.map((h) => this.mapHistory(h));
   }
 
   // ═══ Allergies ═══
@@ -246,7 +268,7 @@ export class ClinicalRecordsService {
         clinicalRecordId: input.clinicalRecordId,
         allergen: input.allergen.trim(),
         reaction: input.reaction?.trim() || undefined,
-        severity: (input.severity as any) || 'UNKNOWN',
+        severity: (input.severity as AllergySeverityGQL) || 'UNKNOWN',
         notes: input.notes?.trim() || undefined,
         createdById: userId,
         updatedById: userId,
@@ -265,11 +287,11 @@ export class ClinicalRecordsService {
       where: { id, clinicalRecord: { clinicId } },
     });
     if (!a) throw new NotFoundException('Allergy not found');
-    const data: any = { updatedById: userId };
+    const data: Prisma.PatientAllergyUncheckedUpdateInput = { updatedById: userId };
     if (input.allergen !== undefined) data.allergen = input.allergen.trim();
     if (input.reaction !== undefined)
       data.reaction = input.reaction?.trim() || null;
-    if (input.severity !== undefined) data.severity = input.severity;
+    if (input.severity !== undefined) data.severity = input.severity as AllergySeverity;
     if (input.notes !== undefined) data.notes = input.notes?.trim() || null;
     return this.mapAllergy(
       await this.prisma.patientAllergy.update({ where: { id }, data }),
@@ -301,7 +323,7 @@ export class ClinicalRecordsService {
       where: { clinicalRecordId, clinicalRecord: { clinicId } },
       orderBy: [{ isActive: 'desc' }, { createdAt: 'desc' }],
     });
-    return items.map((a: any) => this.mapAllergy(a));
+    return items.map((a) => this.mapAllergy(a));
   }
 
   // ═══ Medications ═══
@@ -361,7 +383,7 @@ export class ClinicalRecordsService {
       where: { id, clinicalRecord: { clinicId } },
     });
     if (!m) throw new NotFoundException('Medication not found');
-    const data: any = { updatedById: userId };
+    const data: Prisma.PatientMedicationUncheckedUpdateInput = { updatedById: userId };
     if (input.name !== undefined) data.name = input.name.trim();
     if (input.dosage !== undefined) data.dosage = input.dosage?.trim() || null;
     if (input.frequency !== undefined)
@@ -372,8 +394,8 @@ export class ClinicalRecordsService {
       data.startedAt = input.startedAt;
     }
     if (input.endedAt !== undefined) {
-      data.endedAt = input.endedAt;
-      const start = data.startedAt || m.startedAt;
+      data.endedAt = new Date(input.endedAt);
+      const start = input.startedAt ? new Date(input.startedAt) : m.startedAt;
       if (start && new Date(input.endedAt) < new Date(start))
         throw new BadRequestException('End date cannot be before start date');
     }
@@ -427,7 +449,7 @@ export class ClinicalRecordsService {
       where: { clinicalRecordId, clinicalRecord: { clinicId } },
       orderBy: [{ isActive: 'desc' }, { createdAt: 'desc' }],
     });
-    return items.map((m: any) => this.mapMedication(m));
+    return items.map((m) => this.mapMedication(m));
   }
 
   // ═══ Odontogram ═══
@@ -435,7 +457,7 @@ export class ClinicalRecordsService {
   async getOdontogram(
     clinicalRecordId: string,
     clinicId: string,
-  ): Promise<any> {
+  ): Promise<OdontogramPayload | null> {
     const o = await this.prisma.odontogram.findFirst({
       where: { clinicalRecordId, clinicalRecord: { clinicId } },
       include: { teeth: { where: { isCurrent: true } } },
@@ -445,7 +467,7 @@ export class ClinicalRecordsService {
       id: o.id,
       clinicalRecordId: o.clinicalRecordId,
       createdAt: o.createdAt,
-      teeth: o.teeth.map((t: any) => this.mapTooth(t)),
+      teeth: o.teeth.map((t) => this.mapTooth(t)),
     };
   }
 
@@ -454,7 +476,7 @@ export class ClinicalRecordsService {
     input: { toothNumber: number; condition: string; notes?: string },
     userId: string,
     clinicId: string,
-  ): Promise<any> {
+  ): Promise<ToothRecordPayload> {
     await this.findRecordOrFail(clinicalRecordId, clinicId);
     let o = await this.prisma.odontogram.findFirst({
       where: { clinicalRecordId, clinicalRecord: { clinicId } },
@@ -476,7 +498,7 @@ export class ClinicalRecordsService {
       data: {
         odontogramId: o.id,
         toothNumber: input.toothNumber,
-        condition: input.condition as any,
+        condition: input.condition as ToothCondition,
         notes: input.notes?.trim() || undefined,
         createdById: userId,
       },
@@ -488,7 +510,7 @@ export class ClinicalRecordsService {
     clinicalRecordId: string,
     toothNumber: number,
     clinicId: string,
-  ): Promise<any[]> {
+  ): Promise<ToothRecordPayload[]> {
     const o = await this.prisma.odontogram.findFirst({
       where: { clinicalRecordId, clinicalRecord: { clinicId } },
     });
@@ -497,7 +519,7 @@ export class ClinicalRecordsService {
       where: { odontogramId: o.id, toothNumber },
       orderBy: { createdAt: 'desc' },
     });
-    return records.map((t: any) => this.mapTooth(t));
+    return records.map((t) => this.mapTooth(t));
   }
 
   // ═══ Diagnosis ═══
@@ -511,7 +533,7 @@ export class ClinicalRecordsService {
     },
     userId: string,
     clinicId: string,
-  ): Promise<any> {
+  ): Promise<DiagnosisPayload> {
     await this.findRecordOrFail(input.clinicalRecordId, clinicId);
     const d = await this.prisma.diagnosis.create({
       data: {
@@ -531,12 +553,12 @@ export class ClinicalRecordsService {
     input: { title?: string; description?: string; toothNumber?: number },
     userId: string,
     clinicId: string,
-  ): Promise<any> {
+  ): Promise<DiagnosisPayload> {
     const d = await this.prisma.diagnosis.findFirst({
       where: { id, clinicalRecord: { clinicId } },
     });
     if (!d) throw new NotFoundException('Diagnosis not found');
-    const data: any = { updatedById: userId };
+    const data: Prisma.DiagnosisUncheckedUpdateInput = { updatedById: userId };
     if (input.title !== undefined) data.title = input.title.trim();
     if (input.description !== undefined)
       data.description = input.description?.trim() || null;
@@ -550,7 +572,7 @@ export class ClinicalRecordsService {
     id: string,
     userId: string,
     clinicId: string,
-  ): Promise<any> {
+  ): Promise<DiagnosisPayload> {
     const d = await this.prisma.diagnosis.findFirst({
       where: { id, clinicalRecord: { clinicId } },
     });
@@ -566,21 +588,21 @@ export class ClinicalRecordsService {
   async listDiagnoses(
     clinicalRecordId: string,
     clinicId: string,
-  ): Promise<any[]> {
+  ): Promise<DiagnosisPayload[]> {
     const items = await this.prisma.diagnosis.findMany({
       where: { clinicalRecordId, clinicalRecord: { clinicId } },
       orderBy: [{ isActive: 'desc' }, { createdAt: 'desc' }],
     });
-    return items.map((d: any) => this.mapDiagnosis(d));
+    return items.map((d) => this.mapDiagnosis(d));
   }
 
   // ═══ Clinical Notes ═══
 
   async createNote(
-    input: any,
+    input: CreateClinicalNoteInput,
     userId: string,
     clinicId: string,
-  ): Promise<any> {
+  ): Promise<ClinicalNotePayload> {
     await this.findRecordOrFail(input.clinicalRecordId, clinicId);
     if (input.appointmentId) {
       const appt = await this.prisma.appointment.findFirst({
@@ -601,7 +623,7 @@ export class ClinicalRecordsService {
         clinicalRecordId: input.clinicalRecordId,
         appointmentId: input.appointmentId || undefined,
         authorId: userId,
-        noteType: input.noteType || 'GENERAL',
+        noteType: (input.noteType as ClinicalNoteType) || 'GENERAL',
         subjective: input.subjective?.trim() || undefined,
         objective: input.objective?.trim() || undefined,
         assessment: input.assessment?.trim() || undefined,
@@ -624,18 +646,18 @@ export class ClinicalRecordsService {
 
   async updateNote(
     id: string,
-    input: any,
+    input: UpdateClinicalNoteInput,
     userId: string,
     clinicId: string,
-  ): Promise<any> {
+  ): Promise<ClinicalNotePayload> {
     const n = await this.prisma.clinicalNote.findFirst({
       where: { id, clinicalRecord: { clinicId } },
     });
     if (!n) throw new NotFoundException('Note not found');
     if (n.status === 'ARCHIVED')
       throw new BadRequestException('Cannot update archived note');
-    const data: any = { updatedById: userId };
-    if (input.noteType !== undefined) data.noteType = input.noteType;
+    const data: Prisma.ClinicalNoteUncheckedUpdateInput = { updatedById: userId };
+    if (input.noteType !== undefined) data.noteType = input.noteType as ClinicalNoteType;
     if (input.subjective !== undefined)
       data.subjective = input.subjective?.trim() || null;
     if (input.objective !== undefined)
@@ -654,7 +676,7 @@ export class ClinicalRecordsService {
     id: string,
     userId: string,
     clinicId: string,
-  ): Promise<any> {
+  ): Promise<ClinicalNotePayload> {
     const n = await this.prisma.clinicalNote.findFirst({
       where: { id, clinicalRecord: { clinicId } },
     });
@@ -678,17 +700,17 @@ export class ClinicalRecordsService {
 
   async amendNote(
     id: string,
-    input: any,
+    input: AmendClinicalNoteInput,
     userId: string,
     clinicId: string,
-  ): Promise<any> {
+  ): Promise<ClinicalNotePayload> {
     const n = await this.prisma.clinicalNote.findFirst({
       where: { id, clinicalRecord: { clinicId } },
     });
     if (!n) throw new NotFoundException('Note not found');
     if (n.status !== 'FINAL')
       throw new BadRequestException('Only finalized notes can be amended');
-    const data: any = {
+    const data: Prisma.ClinicalNoteUncheckedUpdateInput = {
       status: 'AMENDED',
       amendedAt: new Date(),
       amendmentReason: input.reason?.trim(),
@@ -719,7 +741,7 @@ export class ClinicalRecordsService {
     id: string,
     userId: string,
     clinicId: string,
-  ): Promise<any> {
+  ): Promise<ClinicalNotePayload> {
     const n = await this.prisma.clinicalNote.findFirst({
       where: { id, clinicalRecord: { clinicId } },
     });
@@ -742,15 +764,15 @@ export class ClinicalRecordsService {
   async listNotes(
     clinicalRecordId: string,
     clinicId: string,
-  ): Promise<any[]> {
+  ): Promise<ClinicalNotePayload[]> {
     const items = await this.prisma.clinicalNote.findMany({
       where: { clinicalRecordId, clinicalRecord: { clinicId } },
       orderBy: { createdAt: 'desc' },
     });
-    return items.map((n: any) => this.mapNote(n));
+    return items.map((n) => this.mapNote(n));
   }
 
-  async findNoteById(id: string, clinicId: string): Promise<any> {
+  async findNoteById(id: string, clinicId: string): Promise<ClinicalNotePayload> {
     const n = await this.prisma.clinicalNote.findFirst({
       where: { id, clinicalRecord: { clinicId } },
     });
@@ -758,19 +780,19 @@ export class ClinicalRecordsService {
     return this.mapNote(n);
   }
 
-  private mapNote(n: any) {
+  private mapNote(n: ClinicalNoteModel): ClinicalNotePayload {
     return {
       id: n.id,
       clinicalRecordId: n.clinicalRecordId,
       appointmentId: n.appointmentId ?? undefined,
       authorId: n.authorId,
-      noteType: n.noteType,
+      noteType: n.noteType as ClinicalNoteTypeGQL,
       subjective: n.subjective ?? undefined,
       objective: n.objective ?? undefined,
       assessment: n.assessment ?? undefined,
       plan: n.plan ?? undefined,
       generalNote: n.generalNote ?? undefined,
-      status: n.status,
+      status: n.status as ClinicalNoteStatusGQL,
       amendedAt: n.amendedAt ?? undefined,
       amendmentReason: n.amendmentReason ?? undefined,
       archivedAt: n.archivedAt ?? undefined,
@@ -788,7 +810,7 @@ export class ClinicalRecordsService {
     action: string,
     resourceType: string,
     resourceId: string,
-    meta?: any,
+    meta?: Prisma.InputJsonValue,
     clinicId?: string | null,
   ) {
     try {
@@ -796,7 +818,7 @@ export class ClinicalRecordsService {
         data: {
           userId,
           clinicId: clinicId ?? undefined,
-          action: action as any,
+          action: action as AuditAction,
           resourceType,
           resourceId,
           metadata: meta || undefined,
@@ -810,7 +832,7 @@ export class ClinicalRecordsService {
 
   // ═══ Helpers ═══
 
-  async getTimeline(patientId: string, filter?: any, clinicId?: string): Promise<any[]> {
+  async getTimeline(patientId: string, filter?: ClinicalTimelineFilterInput, clinicId?: string): Promise<ClinicalTimelineEventPayload[]> {
     const patient = await this.prisma.patient.findFirst({
       where: { id: patientId, ...(clinicId ? { clinicId } : {}) },
     });
@@ -822,7 +844,7 @@ export class ClinicalRecordsService {
     });
     const crId = cr?.id;
 
-    const events: any[] = [];
+    const events: ClinicalTimelineEventPayload[] = [];
 
     // Appointments (completed)
     if (!filter?.eventTypes || filter.eventTypes.includes('APPOINTMENT')) {
@@ -1046,7 +1068,7 @@ export class ClinicalRecordsService {
 
     // Sort by date desc, limit
     events.sort(
-      (a: any, b: any) =>
+      (a, b) =>
         new Date(b.date).getTime() - new Date(a.date).getTime(),
     );
     return events.slice(0, filter?.take || 50);
@@ -1054,18 +1076,18 @@ export class ClinicalRecordsService {
 
   // ═══ Mappers ═══
 
-  private mapTooth(t: any) {
+  private mapTooth(t: ToothRecordModel): ToothRecordPayload {
     return {
       id: t.id,
       toothNumber: t.toothNumber,
-      condition: t.condition,
+      condition: t.condition as ToothConditionGQL,
       notes: t.notes ?? undefined,
       isCurrent: t.isCurrent,
       createdById: t.createdById,
       createdAt: t.createdAt,
     };
   }
-  private mapDiagnosis(d: any) {
+  private mapDiagnosis(d: DiagnosisModel) {
     return {
       id: d.id,
       clinicalRecordId: d.clinicalRecordId,
@@ -1092,15 +1114,6 @@ export class ClinicalRecordsService {
     return r;
   }
 
-  private clean(obj: any) {
-    const out: any = {};
-    for (const [k, v] of Object.entries(obj)) {
-      if (v !== undefined && v !== null && v !== '')
-        out[k] = typeof v === 'string' ? v.trim() : v;
-    }
-    return out;
-  }
-
   private validateNotFuture(
     value: Date | string | null | undefined,
     fieldName: string,
@@ -1122,11 +1135,11 @@ export class ClinicalRecordsService {
     return a;
   }
 
-  private mapRecord(r: CR): ClinicalRecordPayload {
+  private mapRecord(r: ClinicalRecordModel): ClinicalRecordPayload {
     return {
       id: r.id,
       patientId: r.patientId,
-      status: r.status,
+      status: r.status as GQLClinicalRecordStatus,
       bloodType: r.bloodType ?? undefined,
       generalNotes: r.generalNotes ?? undefined,
       createdById: r.createdById,
@@ -1136,7 +1149,7 @@ export class ClinicalRecordsService {
     };
   }
 
-  private mapHistory(h: MH): MedicalHistoryPayload {
+  private mapHistory(h: MedicalHistoryEntryModel): MedicalHistoryPayload {
     return {
       id: h.id,
       clinicalRecordId: h.clinicalRecordId,
@@ -1152,13 +1165,13 @@ export class ClinicalRecordsService {
     };
   }
 
-  private mapAllergy(a: AL): AllergyPayload {
+  private mapAllergy(a: PatientAllergyModel): AllergyPayload {
     return {
       id: a.id,
       clinicalRecordId: a.clinicalRecordId,
       allergen: a.allergen,
       reaction: a.reaction ?? undefined,
-      severity: a.severity,
+      severity: a.severity as AllergySeverityGQL,
       notes: a.notes ?? undefined,
       isActive: a.isActive,
       createdById: a.createdById,
@@ -1169,7 +1182,7 @@ export class ClinicalRecordsService {
     };
   }
 
-  private mapMedication(m: MED): MedicationPayload {
+  private mapMedication(m: PatientMedicationModel): MedicationPayload {
     return {
       id: m.id,
       clinicalRecordId: m.clinicalRecordId,

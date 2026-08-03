@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../infrastructure/database/prisma/prisma.service';
 import { EXPIRING_SOON_DAYS } from './inventory.constants';
+import type { InventoryItemType } from '../generated/prisma/enums';
 import { CreateCategoryInput, UpdateCategoryInput, CreateItemInput, UpdateItemInput, InventoryFilterInput, StockMovementInput, AdjustmentInput, ReverseMovementInput, CreateBatchInput, MovementFilterInput, LocationInput, UpdateLocationInput } from './dto/inventory.input';
 
 @Injectable()
@@ -71,7 +72,7 @@ export class InventoryService {
     if (filter?.categoryId) where.categoryId = filter.categoryId;
     if (filter?.itemType) where.itemType = filter.itemType;
     if (filter?.locationId) where.locationId = filter.locationId;
-    if (filter?.lowStock) where.currentStock = { lte: this.prisma.inventoryItem.fields?.minimumStock as any || 0 };
+    if (filter?.lowStock) where.currentStock = { lte: Number(this.prisma.inventoryItem.fields?.minimumStock ?? 0) || 0 };
     const [items, total] = await Promise.all([
       this.prisma.inventoryItem.findMany({ where, skip, take: safeTake, orderBy: { name: 'asc' } }),
       this.prisma.inventoryItem.count({ where }),
@@ -93,7 +94,7 @@ export class InventoryService {
     if (!cat || !cat.isActive) throw new BadRequestException('Category not found or inactive');
     if (input.minimumStock !== undefined && input.minimumStock < 0) throw new BadRequestException('Minimum stock cannot be negative');
     return this.prisma.inventoryItem.create({
-      data: { code, clinicId, name: input.name.trim(), description: input.description?.trim() || undefined, categoryId: input.categoryId, unitOfMeasure: input.unitOfMeasure || 'UNIT', itemType: (input.itemType as any) || 'CONSUMABLE', minimumStock: input.minimumStock || 0, unitCost: input.unitCost || undefined, requiresBatchTracking: input.requiresBatchTracking || false, requiresExpirationTracking: input.requiresExpirationTracking || false, locationId: input.locationId || undefined, createdById: userId, updatedById: userId },
+      data: { code, clinicId, name: input.name.trim(), description: input.description?.trim() || undefined, categoryId: input.categoryId, unitOfMeasure: input.unitOfMeasure || 'UNIT', itemType: (input.itemType as InventoryItemType) || 'CONSUMABLE', minimumStock: input.minimumStock || 0, unitCost: input.unitCost || undefined, requiresBatchTracking: input.requiresBatchTracking || false, requiresExpirationTracking: input.requiresExpirationTracking || false, locationId: input.locationId || undefined, createdById: userId, updatedById: userId },
     });
   }
 
@@ -361,7 +362,7 @@ export class InventoryService {
   async getSummary(clinicId: string) {
     const [total, lowStock, outOfStock, expiringSoon, expired] = await Promise.all([
       this.prisma.inventoryItem.count({ where: { isActive: true, clinicId } }),
-      this.prisma.inventoryItem.count({ where: { isActive: true, clinicId, currentStock: { gt: 0, lte: this.prisma.inventoryItem.fields?.minimumStock as any || 0 } } }),
+      this.prisma.inventoryItem.count({ where: { isActive: true, clinicId, currentStock: { gt: 0, lte: Number(this.prisma.inventoryItem.fields?.minimumStock ?? 0) || 0 } } }),
       this.prisma.inventoryItem.count({ where: { isActive: true, clinicId, currentStock: 0 } }),
       this.prisma.inventoryBatch.count({ where: { isActive: true, currentQuantity: { gt: 0 }, inventoryItem: { clinicId }, expirationDate: { gte: new Date(), lte: new Date(Date.now() + EXPIRING_SOON_DAYS * 86400000) } } }),
       this.prisma.inventoryBatch.count({ where: { isActive: true, currentQuantity: { gt: 0 }, inventoryItem: { clinicId }, expirationDate: { lt: new Date() } } }),
@@ -370,7 +371,7 @@ export class InventoryService {
   }
 
   async getLowStockItems(clinicId: string) {
-    return this.prisma.inventoryItem.findMany({ where: { isActive: true, clinicId, currentStock: { lte: this.prisma.inventoryItem.fields?.minimumStock as any || 0 } }, orderBy: { currentStock: 'asc' } });
+    return this.prisma.inventoryItem.findMany({ where: { isActive: true, clinicId, currentStock: { lte: Number(this.prisma.inventoryItem.fields?.minimumStock ?? 0) || 0 } }, orderBy: { currentStock: 'asc' } });
   }
 
   async getExpiringBatches(clinicId: string) {

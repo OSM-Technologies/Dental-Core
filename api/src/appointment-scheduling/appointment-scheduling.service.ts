@@ -65,7 +65,7 @@ export class AppointmentSchedulingService {
     take?: number,
   ): Promise<AppointmentPayload[]> {
     const safeTake = Math.min(take ?? 50, 100);
-    const where: any = { clinicId };
+    const where: Prisma.AppointmentWhereInput = { clinicId };
     if (filter?.staffId) where.staffId = filter.staffId;
     if (filter?.patientId) where.patientId = filter.patientId;
     if (filter?.status) where.status = filter.status;
@@ -300,7 +300,7 @@ export class AppointmentSchedulingService {
         resourceId: id,
         metadata: {
           cancellationReason: a.cancellationReason ?? undefined,
-        } as any,
+        } as Prisma.InputJsonValue,
       },
     });
     return this.map(a);
@@ -450,7 +450,7 @@ export class AppointmentSchedulingService {
     excludeId?: string,
     client: Prisma.TransactionClient | PrismaService = this.prisma,
   ): Promise<void> {
-    const where: any = {
+    const where: Prisma.AppointmentWhereInput = {
       staffId,
       clinicId,
       status: { not: AppointmentStatus.CANCELLED },

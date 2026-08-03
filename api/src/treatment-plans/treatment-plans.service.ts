@@ -20,6 +20,7 @@ import {
   TreatmentPlanPagePayload,
 } from './dto/treatment-plan.payload';
 import type { Prisma } from '../generated/prisma/client';
+import type { AuditAction } from '../generated/prisma/enums';
 
 type TP = any;
 type TPI = any;
@@ -218,7 +219,7 @@ export class TreatmentPlansService {
           input.estimatedDurationMinutes ?? treatment.estimatedDuration,
         plannedSessions: input.plannedSessions || 1,
         completedSessions: 0,
-        treatmentSnapshot: snapshot as any,
+        treatmentSnapshot: snapshot as Prisma.InputJsonValue,
         notes: input.notes?.trim() || undefined,
         displayOrder: (maxOrder._max.displayOrder || 0) + 1,
         createdById: userId,
@@ -612,7 +613,7 @@ export class TreatmentPlansService {
         id: i.id,
         treatmentPlanId: i.treatmentPlanId,
         treatmentId: i.treatmentId,
-        treatmentName: (i.treatmentSnapshot as any)?.name || '',
+        treatmentName: (i.treatmentSnapshot as { name?: string } | null)?.name || '',
         diagnosisId: i.diagnosisId ?? undefined,
         toothNumber: i.toothNumber ?? undefined,
         quantity: i.quantity,
@@ -621,7 +622,7 @@ export class TreatmentPlansService {
         estimatedDurationMinutes: i.estimatedDurationMinutes,
         plannedSessions: i.plannedSessions,
         completedSessions: i.completedSessions,
-        treatmentSnapshot: i.treatmentSnapshot as any,
+        treatmentSnapshot: i.treatmentSnapshot as Prisma.InputJsonValue,
         notes: i.notes ?? undefined,
         displayOrder: i.displayOrder,
         createdById: i.createdById,
@@ -656,7 +657,7 @@ export class TreatmentPlansService {
       data: {
         userId,
         clinicId: clinicId ?? undefined,
-        action: action as any,
+        action: action as AuditAction,
         resourceType,
         resourceId,
         metadata: { patientId, ...(extra || {}) },

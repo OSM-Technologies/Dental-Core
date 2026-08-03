@@ -11,7 +11,8 @@ import {
   PatientFilterInput,
 } from './dto/patient.input';
 import { PatientPayload, PatientPagePayload } from './dto/patient.payload';
-import type { Patient } from '../generated/prisma/client';
+import type { Patient, Prisma } from '../generated/prisma/client';
+import type { AuditAction } from '../generated/prisma/enums';
 
 @Injectable()
 export class PatientManagementService {
@@ -70,13 +71,12 @@ export class PatientManagementService {
     this.validateDateOfBirth(normalized.dateOfBirth);
 
     await this.checkDuplicates(normalized.email, normalized.phone, clinicId);
-    const result = await this.prisma.patient.create({
-      data: {
-        ...normalized,
-        clinicId,
-        dateOfBirth: new Date(normalized.dateOfBirth as string),
-      } as any,
-    });
+    const data: Prisma.PatientUncheckedCreateInput = {
+      ...(normalized as Prisma.PatientUncheckedCreateInput),
+      clinicId,
+      dateOfBirth: new Date(normalized.dateOfBirth as string),
+    };
+    const result = await this.prisma.patient.create({ data });
     await this.audit(userId, clinicId, 'PATIENT_CREATED', result.id);
     return this.map(result);
   }
@@ -104,14 +104,15 @@ export class PatientManagementService {
     if (normalized.phone && normalized.phone !== patient.phone) {
       await this.checkDuplicateField('phone', normalized.phone, clinicId);
     }
+    const updateData: Prisma.PatientUncheckedUpdateInput = normalized.dateOfBirth
+      ? {
+          ...(normalized as Prisma.PatientUncheckedUpdateInput),
+          dateOfBirth: new Date(normalized.dateOfBirth as string),
+        }
+      : (normalized as Prisma.PatientUncheckedUpdateInput);
     const result = await this.prisma.patient.update({
       where: { id },
-      data: (normalized.dateOfBirth
-        ? {
-            ...normalized,
-            dateOfBirth: new Date(normalized.dateOfBirth as string),
-          }
-        : normalized) as any,
+      data: updateData,
     });
     await this.audit(userId, clinicId, 'PATIENT_UPDATED', id, {
       changes: {
@@ -173,10 +174,10 @@ export class PatientManagementService {
       data: {
         userId,
         clinicId,
-        action: action as any,
+        action: action as AuditAction,
         resourceType: 'patient',
         resourceId,
-        metadata: metadata as any,
+        metadata: metadata as Prisma.InputJsonValue,
       },
     });
   }
