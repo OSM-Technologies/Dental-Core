@@ -21,7 +21,6 @@ COPY package*.json ./
 RUN npm install --omit=dev
 
 COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/src ./src
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
 
@@ -30,4 +29,4 @@ USER node
 
 EXPOSE 3000
 
-CMD ["sh", "-c", "npx prisma migrate deploy && npx tsx prisma/seed.prod.ts && node dist/src/main"]
+CMD ["sh", "-c", "npx prisma migrate deploy && npx tsx prisma/seed.prod.ts && node dist/main"]

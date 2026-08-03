@@ -83,7 +83,27 @@ services:
     entrypoint: /bin/sh -c "chmod -R a+rX /etc/letsencrypt /var/www/certbot; trap exit TERM; while :; do certbot renew; chmod -R a+rX /etc/letsencrypt /var/www/certbot; sleep 12h & wait $${!}; done"
     restart: unless-stopped
 
+  # Automated nightly database backups (pg_dump custom format) with
+  # 14-day retention. Restore with scripts/restore.sh.
+  backup:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_HOST: postgres_database
+      POSTGRES_PORT: "5432"
+      POSTGRES_DATABASE: ${POSTGRES_DATABASE:-dental-core}
+      POSTGRES_USERNAME: ${POSTGRES_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    volumes:
+      - ./scripts/backup.sh:/backup.sh:ro
+      - postgres_backups:/backups
+    depends_on:
+      postgres_database:
+        condition: service_healthy
+    entrypoint: /bin/sh -c "chmod +x /backup.sh; echo '0 2 * * * BACKUP_DIR=/backups /backup.sh >> /var/log/backup.log 2>&1' | crontab -; crond -f -l 2"
+    restart: unless-stopped
+
 volumes:
   postgres_data:
+  postgres_backups:
   certs:
   certbot_webroot:

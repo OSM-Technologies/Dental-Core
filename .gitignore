@@ -81,3 +81,8 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
+
+# Backups de base de datos (Database Backups)
+backups/
+postgres_backups/
+*.dump
