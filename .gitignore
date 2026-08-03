@@ -23,6 +23,7 @@ build/
 # Archivos de entorno y configuración (Environment & Config Files)
 .env
 .env.*
+!.env.test.example
 *.local
 
 # Auditorías y reportes locales (no versionar)
