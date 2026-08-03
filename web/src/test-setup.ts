@@ -11,3 +11,14 @@ declare global {
 }
 
 expect.extend(toHaveNoViolations);
+
+// jsdom workers share Node's native BroadcastChannel namespace. Isolate test
+// files by default; auth.test.ts installs an explicit in-memory channel when it
+// verifies cross-tab session events.
+vi.stubGlobal('BroadcastChannel', class TestBroadcastChannel {
+  onmessage: ((event: MessageEvent) => void) | null = null;
+
+  postMessage(): void {}
+
+  close(): void {}
+});

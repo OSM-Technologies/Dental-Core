@@ -269,6 +269,19 @@ export async function cleanupCreatedData(
   }
 
   if (created.treatmentPlanIds?.length) {
+    const payments = await prisma.treatmentPlanPayment.findMany({
+      where: { treatmentPlanId: { in: created.treatmentPlanIds } },
+      select: { id: true },
+    });
+    await prisma.auditLog.deleteMany({
+      where: {
+        resourceType: 'TreatmentPlanPayment',
+        resourceId: { in: payments.map(({ id }) => id) },
+      },
+    });
+    await prisma.treatmentPlanPayment.deleteMany({
+      where: { treatmentPlanId: { in: created.treatmentPlanIds } },
+    });
     await prisma.treatmentPlanSession.deleteMany({
       where: { treatmentPlanId: { in: created.treatmentPlanIds } },
     });

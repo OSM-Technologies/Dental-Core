@@ -51,9 +51,9 @@ describe('InventoryPage PBAC rendering', () => {
 
     render(<InventoryPage />);
 
-    expect(screen.queryByRole('button', { name: /stock in/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: /consume/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: /adjust/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /entrada/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /consumir/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /ajustar/i })).toBeNull();
   });
 
   it('shows movement actions with movement permissions', () => {
@@ -67,9 +67,9 @@ describe('InventoryPage PBAC rendering', () => {
 
     render(<InventoryPage />);
 
-    expect(screen.getByRole('button', { name: /stock in/i })).toBeDefined();
-    expect(screen.getByRole('button', { name: /consume/i })).toBeDefined();
-    expect(screen.getByRole('button', { name: /adjust/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /entrada/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /consumir/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /ajustar/i })).toBeDefined();
   });
 
   it('hides catalog creation without category and item permissions', () => {
@@ -173,7 +173,7 @@ describe('InventoryPage behavior', () => {
 
     render(<InventoryPage />);
 
-    expect(screen.getByText('Inventory')).toBeDefined();
+    expect(screen.getByText('Inventario')).toBeDefined();
     expect(screen.getByText('Resina Compuesta')).toBeDefined();
     expect(screen.getByText('Guantes Nitrilo')).toBeDefined();
   });
@@ -186,7 +186,7 @@ describe('InventoryPage behavior', () => {
 
     render(<InventoryPage />);
 
-    const searchInput = screen.getByPlaceholderText('Search items...');
+    const searchInput = screen.getByPlaceholderText('Buscar artículos...');
     expect(searchInput).toBeDefined();
   });
 
@@ -210,7 +210,7 @@ describe('InventoryPage behavior', () => {
 
     render(<InventoryPage />);
 
-    expect(screen.getByText('Failed to load inventory')).toBeDefined();
+    expect(screen.getByText('No se pudo cargar el inventario.')).toBeDefined();
   });
 
   it('renders empty state', () => {
@@ -220,7 +220,7 @@ describe('InventoryPage behavior', () => {
 
     render(<InventoryPage />);
 
-    expect(screen.getByText('No items found.')).toBeDefined();
+    expect(screen.getByText('No se encontraron artículos.')).toBeDefined();
   });
 
   it('renders low stock alert badge', () => {
@@ -242,10 +242,10 @@ describe('InventoryPage behavior', () => {
     useInventoryMock.mockReturnValue({ ...emptyInventory, items: mockItems });
     render(<InventoryPage />);
 
-    await user.click(screen.getByRole('button', { name: /stock in/i }));
+    await user.click(screen.getByRole('button', { name: /entrada/i }));
 
     expect(screen.getByLabelText('Artículo *')).toHaveAttribute('id', 'inventory-item-id');
-    expect(screen.getByLabelText('Quantity *')).toHaveAttribute('id', 'inventory-quantity');
+    expect(screen.getByLabelText('Cantidad *')).toHaveAttribute('id', 'inventory-quantity');
     expect(screen.queryByPlaceholderText('UUID')).toBeNull();
     expect(screen.getByRole('option', { name: 'COD-001 · Resina Compuesta' })).toBeDefined();
   });
@@ -311,11 +311,11 @@ describe('InventoryPage behavior', () => {
     });
     render(<InventoryPage />);
 
-    await user.click(screen.getByRole('button', { name: /stock in/i }));
+    await user.click(screen.getByRole('button', { name: /entrada/i }));
     await user.selectOptions(screen.getByLabelText('Artículo *'), 'item-1');
-    await user.clear(screen.getByLabelText('Quantity *'));
-    await user.type(screen.getByLabelText('Quantity *'), '3');
-    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+    await user.clear(screen.getByLabelText('Cantidad *'));
+    await user.type(screen.getByLabelText('Cantidad *'), '3');
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }));
 
     expect(stockIn).toHaveBeenCalledWith({
       inventoryItemId: 'item-1',

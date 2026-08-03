@@ -3,6 +3,7 @@ import { useQuery, useMutation } from '@apollo/client/react';
 import { notifySuccess } from '@/lib/toast';
 import { notifyMutationError } from '@/lib/mutationErrors';
 import type { Page } from '@/types/gql';
+import { hasPermission } from '@/lib/auth';
 
 export interface TreatmentPlanItem {
   id: string; treatmentPlanId: string; treatmentId: string; treatmentName: string;
@@ -34,6 +35,18 @@ export interface TreatmentPlan {
   items: TreatmentPlanItem[]; sessions: TreatmentPlanSession[];
 }
 
+export type PaymentMethod = 'CASH' | 'CARD' | 'TRANSFER' | 'OTHER';
+
+export interface TreatmentPlanPayment {
+  id: string;
+  treatmentPlanId: string;
+  amount: number;
+  method: PaymentMethod;
+  paidAt: string;
+  createdById: string;
+  createdAt: string;
+}
+
 const PLANS_QUERY = gql`query Plans($patientId: String!, $filter: TreatmentPlanFilterInput, $skip: Int, $take: Int) {
   treatmentPlansByPatient(patientId: $patientId, filter: $filter, skip: $skip, take: $take) {
     items { id patientId clinicalRecordId title description status discountAmount estimatedTotal finalTotal paidAmount balance progressPercentage totalPlannedSessions totalCompletedSessions proposedAt approvedAt startedAt completedAt cancelledAt cancellationReason createdById updatedById createdAt updatedAt items { id treatmentPlanId treatmentId treatmentName diagnosisId toothNumber quantity unitPrice subtotal estimatedDurationMinutes plannedSessions completedSessions notes displayOrder } sessions { id treatmentPlanId treatmentPlanItemId appointmentId sessionNumber scheduledAt completedAt status notes performedById } }
@@ -55,6 +68,10 @@ interface PlanQueryData {
   treatmentPlanById: TreatmentPlan | null;
 }
 
+interface PaymentsQueryData {
+  treatmentPlanPayments: TreatmentPlanPayment[];
+}
+
 type PlanMutationInput = Record<string, unknown>;
 
 const CREATE_MUT = gql`mutation CreatePlan($input: CreateTreatmentPlanInput!) { createTreatmentPlan(input: $input) { id patientId title status createdAt } }`;
@@ -67,6 +84,8 @@ const COMPLETE = gql`mutation Complete($id: String!) { completeTreatmentPlan(id:
 const CANCEL = gql`mutation Cancel($id: String!, $input: CancelTreatmentPlanInput!) { cancelTreatmentPlan(id: $id, input: $input) { id status cancellationReason } }`;
 const COMPLETE_SESSION = gql`mutation CompleteSession($input: CompleteSessionInput!) { completeTreatmentPlanSession(input: $input) { id sessions { id sessionNumber status completedAt } progressPercentage } }`;
 const CREATE_SESSIONS = gql`mutation CreateSessions($planId: String!) { createTreatmentPlanSessions(planId: $planId) { id sessions { id sessionNumber status } } }`;
+const PAYMENTS_QUERY = gql`query TreatmentPlanPayments($treatmentPlanId: String!) { treatmentPlanPayments(treatmentPlanId: $treatmentPlanId) { id treatmentPlanId amount method paidAt createdById createdAt } }`;
+const CREATE_PAYMENT = gql`mutation CreateTreatmentPlanPayment($input: CreateTreatmentPlanPaymentInput!) { createTreatmentPlanPayment(input: $input) { id treatmentPlanId amount method paidAt createdById createdAt } }`;
 
 export function useTreatmentPlans(patientId: string, filter?: { status?: string }) {
   const { data, loading, error, refetch } = useQuery<PlansQueryData>(PLANS_QUERY, {
@@ -105,6 +124,15 @@ export function useTreatmentPlans(patientId: string, filter?: { status?: string 
 
 export function useTreatmentPlan(id: string) {
   const { data, loading, error, refetch } = useQuery<PlanQueryData>(PLAN_QUERY, { variables: { id }, skip: !id });
+  const canViewPayments = hasPermission('treatment_plan.financial.read');
+  const {
+    data: paymentsData,
+    loading: paymentsLoading,
+    refetch: refetchPayments,
+  } = useQuery<PaymentsQueryData>(PAYMENTS_QUERY, {
+    variables: { treatmentPlanId: id },
+    skip: !id || !canViewPayments,
+  });
   const [addItemMut] = useMutation(ADD_ITEM);
   const [archiveItemMut] = useMutation(ARCHIVE_ITEM);
   const [approveMut] = useMutation(APPROVE);
@@ -113,11 +141,18 @@ export function useTreatmentPlan(id: string) {
   const [cancelMut] = useMutation(CANCEL);
   const [completeSessionMut] = useMutation(COMPLETE_SESSION);
   const [createSessionsMut] = useMutation(CREATE_SESSIONS);
+  const [createPaymentMut] = useMutation<{
+    createTreatmentPlanPayment: TreatmentPlanPayment;
+  }>(CREATE_PAYMENT);
 
   const plan: TreatmentPlan | null = data?.treatmentPlanById || null;
   const r = () => refetch();
   return {
-    plan, loading, error: error?.message || null,
+    plan,
+    payments: paymentsData?.treatmentPlanPayments || [],
+    paymentsLoading,
+    loading,
+    error: error?.message || null,
     addItem: (input: PlanMutationInput) => addItemMut({ variables: { input } }).then(() => { notifySuccess('Tratamiento agregado al plan'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo agregar el tratamiento al plan.'); }),
     archiveItem: (id: string) => archiveItemMut({ variables: { id } }).then(() => { notifySuccess('Tratamiento archivado del plan'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo archivar el tratamiento.'); }),
     approve: () => approveMut({ variables: { id } }).then(() => { notifySuccess('Plan aprobado'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo aprobar el plan.'); }),
@@ -126,6 +161,20 @@ export function useTreatmentPlan(id: string) {
     cancel: (reason: string) => cancelMut({ variables: { id, input: { reason } } }).then(() => { notifySuccess('Plan cancelado'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo cancelar el plan.'); }),
     completeSession: (input: PlanMutationInput) => completeSessionMut({ variables: { input } }).then(() => { notifySuccess('Sesión completada'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudo completar la sesión.'); }),
     createSessions: () => createSessionsMut({ variables: { planId: id } }).then(() => { notifySuccess('Sesiones generadas'); r(); }).catch((e) => { throw notifyMutationError(e, 'No se pudieron generar las sesiones.'); }),
+    createPayment: (input: {
+      amount: number;
+      method: PaymentMethod;
+      paidAt?: string;
+    }) => createPaymentMut({
+      variables: { input: { treatmentPlanId: id, ...input } },
+    }).then((result) => {
+      notifySuccess('Pago registrado');
+      void r();
+      void refetchPayments();
+      return result.data?.createTreatmentPlanPayment;
+    }).catch((e) => {
+      throw notifyMutationError(e, 'No se pudo registrar el pago.');
+    }),
     refetch: r,
   };
 }

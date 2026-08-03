@@ -39,7 +39,6 @@ export function seedTestSession(
 
   setSession({
     accessToken: 'test-access-token',
-    refreshToken: 'test-refresh-token',
     user,
   });
 

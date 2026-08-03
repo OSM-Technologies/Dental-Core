@@ -17,7 +17,6 @@ const LOGIN_MUTATION = gql`
   mutation Login($input: LoginInput!) {
     login(input: $input) {
       accessToken
-      refreshToken
       mustChangePassword
       user {
         id
@@ -40,7 +39,6 @@ export default function Login() {
   interface LoginResponse {
     login: {
       accessToken: string;
-      refreshToken: string;
       mustChangePassword?: boolean;
       user: {
         id: string;

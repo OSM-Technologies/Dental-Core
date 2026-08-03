@@ -32,3 +32,18 @@ export class TreatmentPayload {
   @Field(() => Float)
   confirmedRevenue: number;
 }
+
+@ObjectType()
+export class TreatmentOptionPayload {
+  @Field(() => ID)
+  id: string;
+
+  @Field()
+  name: string;
+
+  @Field(() => Float)
+  price: number;
+
+  @Field(() => Int)
+  estimatedDuration: number;
+}

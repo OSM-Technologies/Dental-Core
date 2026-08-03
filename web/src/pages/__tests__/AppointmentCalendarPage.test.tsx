@@ -66,6 +66,21 @@ vi.mock('@/hooks/usePatients', () => ({
   })),
 }));
 
+vi.mock('@/hooks/useTreatmentOptions', () => ({
+  useTreatmentOptions: vi.fn(() => ({
+    treatments: [
+      {
+        id: 'treatment-1',
+        name: 'Limpieza dental',
+        price: 800,
+        estimatedDuration: 45,
+      },
+    ],
+    loading: false,
+    error: null,
+  })),
+}));
+
 import AppointmentCalendarPage from '@/pages/AppointmentCalendarPage';
 
 function renderPage() {
@@ -73,7 +88,7 @@ function renderPage() {
 }
 
 async function selectPatient(user: ReturnType<typeof userEvent.setup>, name: RegExp) {
-  await user.click(screen.getByLabelText(/patient/i));
+  await user.click(screen.getByLabelText(/paciente/i));
   await user.click(await screen.findByRole('option', { name }));
 }
 
@@ -110,30 +125,30 @@ describe('AppointmentCalendarPage appointment form', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(screen.getByRole('button', { name: /new appointment/i }));
+    await user.click(screen.getByRole('button', { name: /nueva cita/i }));
 
     expect(screen.queryByText(/patient id/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/staff id/i)).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText(/uuid/i)).not.toBeInTheDocument();
 
-    expect(screen.getByLabelText(/patient/i)).toHaveAttribute(
+    expect(screen.getByLabelText(/paciente/i)).toHaveAttribute(
       'placeholder',
       'Buscar paciente por nombre, correo o teléfono',
     );
-    expect(screen.getByLabelText(/professional|dentist/i)).toBeInTheDocument();
-    expect(screen.getByText(/select a dentist|select a professional/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^profesional \*$/i)).toBeInTheDocument();
+    expect(screen.getByText(/^seleccionar profesional$/i)).toBeInTheDocument();
   });
 
   it('selects patient, professional, date, time and calculates the end time', async () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(screen.getByRole('button', { name: /new appointment/i }));
+    await user.click(screen.getByRole('button', { name: /nueva cita/i }));
 
     await selectPatient(user, /Ana Pérez/i);
-    fireEvent.change(screen.getByLabelText(/professional|dentist/i), { target: { value: 'staff-1' } });
+    fireEvent.change(screen.getByLabelText(/^profesional \*$/i), { target: { value: 'staff-1' } });
 
-    await user.click(screen.getByRole('button', { name: /choose start date/i }));
+    await user.click(screen.getByRole('button', { name: /seleccionar fecha de inicio/i }));
     await user.click(screen.getByRole('button', { name: /mes siguiente/i }));
     const calendar = screen.getByRole('grid');
     const selectableDay = within(calendar)
@@ -142,13 +157,13 @@ describe('AppointmentCalendarPage appointment form', () => {
     expect(selectableDay).toBeDefined();
     await user.click(selectableDay as HTMLButtonElement);
 
-    fireEvent.change(screen.getByLabelText(/hour/i), { target: { value: '10' } });
-    fireEvent.change(screen.getByLabelText(/minutes/i), { target: { value: '30' } });
+    fireEvent.change(screen.getByLabelText('Hora'), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText('Minutos'), { target: { value: '30' } });
     await user.click(screen.getByRole('button', { name: /^45$/ }));
 
-    expect(screen.getByText(/ends at/i)).toHaveTextContent(/11:15/);
+    expect(screen.getByText(/termina a las/i)).toHaveTextContent(/11:15/);
 
-    await user.click(screen.getByRole('button', { name: /create appointment/i }));
+    await user.click(screen.getByRole('button', { name: /crear cita/i }));
 
     expect(mocks.createAppointment).toHaveBeenCalledWith(expect.objectContaining({
       patientId: 'patient-1',
@@ -167,18 +182,18 @@ describe('AppointmentCalendarPage appointment form', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(screen.getByRole('button', { name: /new appointment/i }));
+    await user.click(screen.getByRole('button', { name: /nueva cita/i }));
     await selectPatient(user, /Luis Gómez/i);
-    await user.click(screen.getByRole('button', { name: /create appointment/i }));
+    await user.click(screen.getByRole('button', { name: /crear cita/i }));
 
-    expect(screen.getByText(/professional is required/i)).toBeInTheDocument();
-    expect(screen.getByText(/start date and time is required/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/patient/i)).toHaveValue('Luis Gómez');
-    expect(screen.getByLabelText(/professional|dentist/i)).toHaveAttribute(
+    expect(screen.getByText(/selecciona un profesional/i)).toBeInTheDocument();
+    expect(screen.getByText(/selecciona la fecha y hora de inicio/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/paciente/i)).toHaveValue('Luis Gómez');
+    expect(screen.getByLabelText(/^profesional \*$/i)).toHaveAttribute(
       'aria-describedby',
       'appointment-staff-error',
     );
-    expect(screen.getByRole('button', { name: /choose start date/i })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: /seleccionar fecha de inicio/i })).toHaveAttribute(
       'aria-describedby',
       'appointment-start-error',
     );
@@ -186,24 +201,43 @@ describe('AppointmentCalendarPage appointment form', () => {
     expect(document.querySelector('#appointment-start-error')).not.toBeNull();
   });
 
+  it('resets the complete form when opening a second new appointment', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: /nueva cita/i }));
+    await selectPatient(user, /Ana Pérez/i);
+    fireEvent.change(screen.getByLabelText(/^profesional \*$/i), {
+      target: { value: 'staff-1' },
+    });
+    await user.type(screen.getByLabelText('Motivo'), 'Dolor dental');
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    await user.click(screen.getByRole('button', { name: /nueva cita/i }));
+
+    expect(screen.getByLabelText(/paciente/i)).toHaveValue('');
+    expect(screen.getByLabelText(/^profesional \*$/i)).toHaveValue('');
+    expect(screen.getByLabelText('Motivo')).toHaveValue('');
+  });
+
   it('keeps entered values and reports a failed creation', async () => {
     const user = userEvent.setup();
     mocks.createAppointment.mockRejectedValueOnce(new Error('internal detail'));
     renderPage();
 
-    await user.click(screen.getByRole('button', { name: /new appointment/i }));
+    await user.click(screen.getByRole('button', { name: /nueva cita/i }));
     await selectPatient(user, /Ana Pérez/i);
-    fireEvent.change(screen.getByLabelText(/professional|dentist/i), { target: { value: 'staff-1' } });
-    await user.click(screen.getByRole('button', { name: /choose start date/i }));
+    fireEvent.change(screen.getByLabelText(/^profesional \*$/i), { target: { value: 'staff-1' } });
+    await user.click(screen.getByRole('button', { name: /seleccionar fecha de inicio/i }));
     await user.click(screen.getByRole('button', { name: /mes siguiente/i }));
     const selectableDay = within(screen.getByRole('grid'))
       .getAllByRole('button')
       .find((button) => !(button as HTMLButtonElement).disabled);
     await user.click(selectableDay as HTMLButtonElement);
-    await user.click(screen.getByRole('button', { name: /create appointment/i }));
+    await user.click(screen.getByRole('button', { name: /crear cita/i }));
 
     expect(await screen.findByText('No se pudo guardar la cita.')).toBeVisible();
-    expect(screen.getByLabelText(/patient/i)).toHaveValue('Ana Pérez');
+    expect(screen.getByLabelText(/paciente/i)).toHaveValue('Ana Pérez');
     expect(screen.getByRole('dialog')).toBeVisible();
   });
 
@@ -231,14 +265,14 @@ describe('AppointmentCalendarPage appointment form', () => {
     }];
     renderPage();
 
-    await user.click(screen.getByRole('button', { name: 'Edit' }));
-    expect(screen.getByLabelText(/patient/i)).toBeDisabled();
-    expect(screen.getByLabelText(/professional|dentist/i)).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Editar' }));
+    expect(screen.getByLabelText(/paciente/i)).toBeDisabled();
+    expect(screen.getByLabelText(/^profesional \*$/i)).toBeDisabled();
 
-    await user.clear(screen.getByLabelText('Reason'));
-    await user.type(screen.getByLabelText('Reason'), 'Seguimiento');
+    await user.clear(screen.getByLabelText('Motivo'));
+    await user.type(screen.getByLabelText('Motivo'), 'Seguimiento');
     await user.click(screen.getByRole('button', { name: '45' }));
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
 
     expect(mocks.rescheduleAppointment).toHaveBeenCalledWith('appointment-1', {
       startAt: expect.any(String),
@@ -277,8 +311,8 @@ describe('AppointmentCalendarPage appointment form', () => {
     }];
     renderPage();
 
-    await user.click(screen.getByRole('button', { name: 'Edit' }));
-    await user.click(screen.getByRole('button', { name: /choose start date/i }));
+    await user.click(screen.getByRole('button', { name: 'Editar' }));
+    await user.click(screen.getByRole('button', { name: /seleccionar fecha de inicio/i }));
     await user.click(screen.getByRole('button', { name: /mes anterior/i }));
 
     const dayButtons = within(screen.getByRole('grid')).getAllByRole('button');
@@ -302,9 +336,9 @@ describe('AppointmentCalendarPage appointment form', () => {
     mocks.cancelAppointment.mockRejectedValueOnce(new Error('internal detail'));
     renderPage();
 
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    await user.type(screen.getByLabelText('Cancellation reason (optional)'), 'Paciente cancela');
-    await user.click(screen.getByRole('button', { name: 'Cancel Appointment' }));
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    await user.type(screen.getByLabelText('Motivo de cancelación (opcional)'), 'Paciente cancela');
+    await user.click(screen.getByRole('button', { name: 'Cancelar cita' }));
 
     expect(await screen.findByText('No se pudo cancelar la cita.')).toBeVisible();
     expect(screen.getByRole('dialog')).toBeVisible();
@@ -326,12 +360,12 @@ describe('AppointmentCalendarPage appointment form', () => {
     }];
     renderPage();
 
-    await user.click(screen.getByRole('button', { name: 'No Show' }));
+    await user.click(screen.getByRole('button', { name: 'No asistió' }));
 
-    expect(screen.getByRole('heading', { name: 'Mark as No Show' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Marcar como no asistió' })).toBeVisible();
     expect(mocks.noShowAppointment).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole('button', { name: 'Mark No Show' }));
+    await user.click(screen.getByRole('button', { name: 'Marcar como no asistió' }));
 
     expect(mocks.noShowAppointment).toHaveBeenCalledWith('appointment-1');
   });
@@ -343,12 +377,12 @@ describe('AppointmentCalendarPage appointment form', () => {
 
     renderPage();
 
-    await user.click(screen.getByRole('button', { name: /new appointment/i }));
+    await user.click(screen.getByRole('button', { name: /nueva cita/i }));
     const dialog = document.querySelector('[data-slot="dialog-content"]');
     expect(dialog).toHaveClass('max-h-[90vh]');
     expect(dialog).toHaveClass('overflow-y-auto');
 
-    await user.click(screen.getByRole('button', { name: /choose start date/i }));
+    await user.click(screen.getByRole('button', { name: /seleccionar fecha de inicio/i }));
     const popover = document.querySelector('[data-slot="popover-content"]');
     expect(popover).toHaveClass('max-w-[calc(100vw-1rem)]');
     expect(popover).toHaveClass('overflow-auto');
@@ -371,9 +405,9 @@ describe('AppointmentCalendarPage appointment form', () => {
 
     renderPage();
 
-    expect(screen.queryByRole('button', { name: /new appointment/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /nueva cita/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Confirmar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cancelar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull();
   });
 });

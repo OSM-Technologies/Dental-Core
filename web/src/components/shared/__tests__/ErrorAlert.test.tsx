@@ -11,17 +11,17 @@ describe('ErrorAlert', () => {
 
   it('renders error message from Error instance', () => {
     render(<ErrorAlert error={new Error('Network failure')} />);
-    expect(screen.getByText('Network failure')).toBeDefined();
+    expect(screen.getByText('No se pudo completar la operación.')).toBeDefined();
   });
 
   it('renders error message from string error', () => {
     render(<ErrorAlert error="Server error occurred" />);
-    expect(screen.getByText('Server error occurred')).toBeDefined();
+    expect(screen.getByText('No se pudo completar la operación.')).toBeDefined();
   });
 
   it('renders error message from object with message property', () => {
     render(<ErrorAlert error={{ message: 'Validation failed' }} />);
-    expect(screen.getByText('Validation failed')).toBeDefined();
+    expect(screen.getByText('No se pudo completar la operación.')).toBeDefined();
   });
 
   it('renders default message when error is null', () => {
@@ -40,7 +40,7 @@ describe('ErrorAlert', () => {
         error={{ graphQLErrors: [{ message: 'GraphQL error' }] }}
       />,
     );
-    expect(screen.getByText('GraphQL error')).toBeDefined();
+    expect(screen.getByText('No se pudo completar la operación.')).toBeDefined();
   });
 
   it('renders default title', () => {

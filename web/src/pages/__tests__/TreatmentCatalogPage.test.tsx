@@ -155,7 +155,7 @@ describe('TreatmentCatalogPage', () => {
           <MemoryRouter><TreatmentCatalogPage /></MemoryRouter>
         </MockedProvider>,
       );
-      expect(await screen.findByText('Failed to fetch')).toBeDefined();
+      expect(await screen.findByText('No se pudo completar la operación.')).toBeDefined();
     });
 
     it('does not show X delete button on cards', async () => {

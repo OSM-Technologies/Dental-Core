@@ -19,6 +19,11 @@ import {
   HeartPulse,
 } from 'lucide-react';
 import type { LaboratoryOrderStatus } from '@/hooks/useLaboratoryOrders';
+import {
+  APPOINTMENT_STATUS_LABELS,
+  enumLabel,
+  TREATMENT_PLAN_STATUS_LABELS,
+} from '@/lib/labels';
 
 const APPT_STATUS: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
   SCHEDULED: 'outline',
@@ -210,7 +215,7 @@ export default function PatientDetailPage() {
                   <div className="text-sm font-semibold">{fmtDate(a.startAt)} · {fmtTime(a.startAt)}</div>
                   <div className="text-xs text-muted-foreground">{a.staffName}{a.treatmentName ? ` · ${a.treatmentName}` : ''}</div>
                 </div>
-                <Badge variant={APPT_STATUS[a.status] || 'outline'}>{a.status}</Badge>
+                <Badge variant={APPT_STATUS[a.status] || 'outline'}>{enumLabel(APPOINTMENT_STATUS_LABELS, a.status)}</Badge>
               </CardContent>
             </Card>
           ))}
@@ -230,7 +235,7 @@ export default function PatientDetailPage() {
                     <div className="h-full bg-secondary rounded-full" style={{ width: `${Math.min(p.progressPercentage, 100)}%` }} />
                   </div>
                 </div>
-                <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${PLAN_STATUS[p.status]}`}>{p.status}</span>
+                <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${PLAN_STATUS[p.status]}`}>{enumLabel(TREATMENT_PLAN_STATUS_LABELS, p.status)}</span>
                 <span className="text-xs text-muted-foreground">{p.progressPercentage}%</span>
               </CardContent>
             </Card>

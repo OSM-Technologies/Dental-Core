@@ -78,7 +78,7 @@ const mockPrisma = {
   laboratoryOrderHistory: { create: jest.fn() },
   patient: { findUnique: jest.fn(), findFirst: jest.fn() },
   staffMember: { findUnique: jest.fn(), findFirst: jest.fn() },
-  treatment: { findUnique: jest.fn() },
+  treatment: { findUnique: jest.fn(), findFirst: jest.fn() },
   treatmentPlan: { findUnique: jest.fn(), findFirst: jest.fn() },
   treatmentPlanItem: { findUnique: jest.fn(), findFirst: jest.fn() },
   appointment: { findUnique: jest.fn(), findFirst: jest.fn() },
@@ -205,7 +205,7 @@ describe('LaboratoryOrdersService', () => {
         id: 'lab1',
         isActive: true,
       });
-      mockPrisma.treatment.findUnique.mockResolvedValue({
+      mockPrisma.treatment.findFirst.mockResolvedValue({
         id: 't1',
         isActive: true,
       });

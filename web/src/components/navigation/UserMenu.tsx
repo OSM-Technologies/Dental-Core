@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { buttonVariants } from '@/components/ui/button';
+import { roleLabel } from '@/lib/labels';
 
 interface Props { collapsed?: boolean; }
 
@@ -63,7 +64,7 @@ export function UserMenu({ collapsed = false }: Props) {
           <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold font-heading text-xs shrink-0">{initials}</div>
           {!collapsed && (
             <div className="flex-1 min-w-0 text-left">
-              <div className="text-sm font-medium text-foreground truncate">{user ? `${user.firstName} ${user.lastName}` : 'Loading...'}</div>
+              <div className="text-sm font-medium text-foreground truncate">{user ? `${user.firstName} ${user.lastName}` : 'Cargando...'}</div>
               <div className="text-xs text-muted-foreground truncate">{user?.email || ''}</div>
             </div>
           )}
@@ -71,15 +72,22 @@ export function UserMenu({ collapsed = false }: Props) {
         <DropdownMenuContent align="start" side="top" className="w-56">
           <DropdownMenuGroup>
             <DropdownMenuLabel>
-              <div className="text-sm font-medium">{user ? `${user.firstName} ${user.lastName}` : 'Loading...'}</div>
+              <div className="text-sm font-medium">{user ? `${user.firstName} ${user.lastName}` : 'Cargando...'}</div>
               <div className="text-xs text-muted-foreground font-normal">{user?.email || ''}</div>
+              {user?.roles?.length ? (
+                <div className="text-xs text-muted-foreground font-normal">
+                  {user.roles.map(roleLabel).join(' · ')}
+                </div>
+              ) : null}
             </DropdownMenuLabel>
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={handleLogout} variant="destructive">
-            <LogOut className="size-4" />
-            <span>Cerrar sesión</span>
-          </DropdownMenuItem>
+          <DropdownMenuGroup>
+            <DropdownMenuItem onClick={handleLogout} variant="destructive">
+              <LogOut />
+              <span>Cerrar sesión</span>
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

@@ -56,7 +56,7 @@ test.describe('Authentication E2E', () => {
   test('successful login redirects to dashboard', async ({ page }) => {
     await loginByRole(page, 'admin');
 
-    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Tablero' })).toBeVisible();
     await expect(
       page.getByRole('button', { name: /admin@dentalcore\.test/i }),
     ).toBeVisible();
@@ -78,7 +78,7 @@ test.describe('Protected Routes E2E', () => {
   test('redirects to /login when accessing protected routes without token', async ({
     page,
   }) => {
-    for (const path of ['/dashboard', '/settings', '/staff', '/treatments']) {
+    for (const path of ['/', '/dashboard', '/settings', '/staff', '/treatments']) {
       await page.goto(path);
       await page.waitForURL('**/login');
       await expect(page.getByText('DentalCore').first()).toBeVisible();
@@ -99,7 +99,7 @@ test.describe('Protected Routes E2E', () => {
 
     await expect(page.getByText('Acceso restringido')).toBeVisible();
     await expect(
-      page.getByText('Tu usuario no tiene permisos para abrir esta seccion.'),
+      page.getByText('Tu usuario no tiene permisos para abrir esta sección.'),
     ).toBeVisible();
   });
 });
@@ -183,10 +183,10 @@ test.describe('Dashboard E2E', () => {
   });
 
   test('dashboard shows seeded operational data', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
-    await expect(page.getByText('Operational overview')).toBeVisible();
-    await expect(page.getByText('Total Patients')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'New Patient' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Tablero' })).toBeVisible();
+    await expect(page.getByText('Resumen operativo')).toBeVisible();
+    await expect(page.getByText('Pacientes totales')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Nuevo paciente' })).toBeVisible();
   });
 });
 
@@ -195,7 +195,7 @@ test.describe('Clinic settings E2E', () => {
     await loginByRole(page, 'admin');
     await page.goto('/settings');
 
-    await page.getByRole('button', { name: 'Edit Profile' }).click();
+    await page.getByRole('button', { name: 'Editar perfil' }).click();
     const suffix = Date.now();
     const clinicName = `DentalCore Playwright ${suffix}`;
     const clinicEmail = `playwright-${suffix}@dentalcore.test`;
@@ -213,7 +213,7 @@ test.describe('Clinic settings E2E', () => {
         && request.postDataJSON()?.operationName === 'UpdateClinicSettings'
       );
     });
-    await page.getByRole('button', { name: 'Save Changes' }).click();
+    await page.getByRole('button', { name: 'Guardar cambios' }).click();
     const updateResponse = await updateResponsePromise;
     const responseBody = (await updateResponse.json()) as {
       errors?: Array<{ message: string }>;
@@ -236,7 +236,7 @@ test.describe('Clinic settings E2E', () => {
     await expect(page.getByText(clinicName).first()).toBeVisible();
     await expect(page.getByText(clinicEmail)).toBeVisible();
     await expect(page.getByText(clinicWebsite)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Edit Profile' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Editar perfil' })).toBeVisible();
   });
 });
 
@@ -253,10 +253,10 @@ test.describe('Appointment E2E', () => {
   });
 
   test('creates and edits an appointment through the real GraphQL contract', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: 'Schedule' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Agenda' })).toBeVisible();
 
-    await page.getByRole('button', { name: 'New Appointment' }).click();
-    await expect(page.getByRole('heading', { name: 'New Appointment' })).toBeVisible();
+    await page.getByRole('button', { name: 'Nueva cita' }).click();
+    await expect(page.getByRole('heading', { name: 'Nueva cita' })).toBeVisible();
 
     const patientCombobox = page.locator('#appointment-patient');
     const patientSearchResponsePromise = page.waitForResponse((response) => {
@@ -283,9 +283,13 @@ test.describe('Appointment E2E', () => {
     await page.getByRole('option', { name: /Maria/i }).first().click();
 
     const staffSelect = page.locator('#appointment-staff');
-    await staffSelect.selectOption({ label: 'Ana Martinez · ODONTOLOGIA_GENERAL' });
+    await staffSelect.selectOption(STAFF_IDS.dentistA);
 
-    await page.getByRole('button', { name: 'Choose start date' }).click();
+    const treatmentCombobox = page.locator('#appointment-treatment');
+    await treatmentCombobox.fill('Limpieza');
+    await page.getByRole('option', { name: /Limpieza dental/ }).first().click();
+
+    await page.getByRole('button', { name: 'Seleccionar fecha de inicio' }).click();
     const startGrid = page.getByRole('dialog').getByRole('grid');
     await page.getByRole('button', { name: /mes siguiente/i }).click();
     await page.getByRole('button', { name: /mes siguiente/i }).click();
@@ -312,14 +316,18 @@ test.describe('Appointment E2E', () => {
         request.postData()?.includes('CreateAppointment') === true
       );
     });
-    await page.getByRole('button', { name: 'Create Appointment' }).click();
+    await page.getByRole('button', { name: 'Crear cita' }).click();
     const createResponse = await createResponsePromise;
     const createBody = (await createResponse.json()) as {
       errors?: Array<{ message: string; extensions?: unknown }>;
     };
     expect(createBody.errors, JSON.stringify(createBody.errors)).toBeUndefined();
+    const createVariables = createResponse.request().postDataJSON().variables as {
+      input: Record<string, unknown>;
+    };
+    expect(createVariables.input.treatmentId).toEqual(expect.any(String));
 
-    await page.getByRole('button', { name: 'Choose schedule date' }).click();
+    await page.getByRole('button', { name: 'Seleccionar fecha de agenda' }).click();
     const scheduleGrid = page.getByRole('grid').last();
     const scheduleDay = scheduleGrid.getByRole('button', { name: selectedDateLabel || '' });
     for (let i = 0; i < 4 && !(await scheduleDay.isVisible().catch(() => false)); i += 1) {
@@ -332,13 +340,13 @@ test.describe('Appointment E2E', () => {
     const appointmentCard = page
       .getByText(reason)
       .locator('xpath=ancestor::*[@data-slot="card"]');
-    await appointmentCard.getByRole('button', { name: 'Edit' }).click();
+    await appointmentCard.getByRole('button', { name: 'Editar' }).click();
     await expect(page.locator('#appointment-patient')).toBeDisabled();
     await expect(page.locator('#appointment-staff')).toBeDisabled();
 
     const editedReason = `${reason} edited`;
     await page.locator('#appointment-reason').fill(editedReason);
-    await page.getByRole('button', { name: '45' }).click();
+    await page.getByRole('button', { name: '60' }).click();
 
     const updateResponsePromise = page.waitForResponse((response) => {
       const request = response.request();
@@ -356,7 +364,7 @@ test.describe('Appointment E2E', () => {
         && request.postDataJSON()?.operationName === 'RescheduleAppointment'
       );
     });
-    await page.getByRole('button', { name: 'Save Changes' }).click();
+    await page.getByRole('button', { name: 'Guardar cambios' }).click();
 
     const [updateResponse, rescheduleResponse] = await Promise.all([
       updateResponsePromise,
@@ -389,20 +397,20 @@ test.describe('Appointment E2E', () => {
       expect.objectContaining({
         startAt: expect.any(String),
         endAt: expect.any(String),
-        durationMinutes: 45,
+        durationMinutes: 60,
       }),
     );
     await expect(page.getByText(editedReason)).toBeVisible({ timeout: 10000 });
   });
 
   test('shows validation error for missing required fields', async ({ page }) => {
-    await page.getByRole('button', { name: 'New Appointment' }).click();
-    await expect(page.getByRole('heading', { name: 'New Appointment' })).toBeVisible();
+    await page.getByRole('button', { name: 'Nueva cita' }).click();
+    await expect(page.getByRole('heading', { name: 'Nueva cita' })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Create Appointment' }).click();
+    await page.getByRole('button', { name: 'Crear cita' }).click();
 
-    await expect(page.getByText('Patient is required')).toBeVisible();
-    await expect(page.getByText('Professional is required')).toBeVisible();
+    await expect(page.getByText('Selecciona un paciente')).toBeVisible();
+    await expect(page.getByText('Selecciona un profesional')).toBeVisible();
   });
 });
 
@@ -606,7 +614,7 @@ test.describe('Clinical record creation E2E', () => {
     await expect(
       page.getByRole('heading', { name: 'Expediente clínico no creado' }),
     ).toHaveCount(0);
-    await expect(page.getByText('Medical History')).toBeVisible({
+    await expect(page.getByText('Antecedentes médicos')).toBeVisible({
       timeout: 10000,
     });
   });
@@ -645,7 +653,7 @@ test.describe('Inventory workflow E2E', () => {
     await seedRoleSession(page, 'inventoryLab');
     await page.goto('/inventory');
 
-    await expect(page.getByRole('heading', { name: 'Inventory' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Inventario' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Nueva categoría' }).click();
     await page.getByLabel('Nombre de categoría *').fill(categoryName);
@@ -712,11 +720,11 @@ test.describe('Inventory workflow E2E', () => {
       .filter({ hasText: itemName })
       .first();
     await expect(itemNameInCard).toBeVisible();
-    await page.getByRole('button', { name: 'Stock In' }).click();
+    await page.getByRole('button', { name: 'Entrada' }).click();
     await page
       .getByLabel('Artículo *')
       .selectOption({ label: `${itemCode} · ${itemName}` });
-    await page.getByLabel('Quantity *').fill('3');
+    await page.getByLabel('Cantidad *').fill('3');
 
     const stockResponsePromise = page.waitForResponse((response) => {
       const request = response.request();
@@ -726,7 +734,7 @@ test.describe('Inventory workflow E2E', () => {
         && request.postDataJSON()?.operationName === 'StockIn'
       );
     });
-    await page.getByRole('button', { name: 'Confirm' }).click();
+    await page.getByRole('button', { name: 'Confirmar' }).click();
     const stockResponse = await stockResponsePromise;
     const stockBody = (await stockResponse.json()) as {
       data?: {
@@ -759,7 +767,7 @@ test.describe('PBAC E2E', () => {
       await page.goto(path);
       await expect(page.getByText('Acceso restringido')).toBeVisible();
       await expect(
-        page.getByText('Tu usuario no tiene permisos para abrir esta seccion.'),
+        page.getByText('Tu usuario no tiene permisos para abrir esta sección.'),
       ).toBeVisible();
     }
   });
@@ -794,22 +802,22 @@ test.describe('PBAC E2E', () => {
 
     await page.goto('/staff');
     await expect(
-      page.getByRole('heading', { name: 'Staff Management' }),
+      page.getByRole('heading', { name: 'Personal' }),
     ).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Add Member' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Deactivate' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Agregar miembro' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Editar' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Desactivar' })).toHaveCount(0);
 
     await page.goto('/settings');
     await expect(
-      page.getByRole('heading', { name: 'Clinic Settings' }),
+      page.getByRole('heading', { name: 'Configuración de la clínica' }),
     ).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Edit Profile' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Modify Schedule' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Deactivate Clinic' })).toHaveCount(0);
-    await expect(page.getByRole('switch', { name: 'SMS Notifications' }))
+    await expect(page.getByRole('button', { name: 'Editar perfil' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Modificar horario' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Desactivar clínica' })).toHaveCount(0);
+    await expect(page.getByRole('switch', { name: 'Notificaciones por SMS' }))
       .toHaveAttribute('aria-disabled', 'true');
-    await expect(page.getByRole('switch', { name: 'Automated Sync' }))
+    await expect(page.getByRole('switch', { name: 'Sincronización automática' }))
       .toHaveAttribute('aria-disabled', 'true');
   });
 });
@@ -832,7 +840,11 @@ test.describe('Session E2E', () => {
     context,
   }) => {
     await loginByRole(page, 'admin');
-    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Tablero' })).toBeVisible();
+
+    await page.reload();
+    await page.waitForURL('**/dashboard', { timeout: 10000 });
+    await expect(page.getByRole('heading', { name: 'Tablero' })).toBeVisible();
 
     const cookies = await context.cookies();
     const refreshCookie = cookies.find((c) => c.name === 'refresh_token');
@@ -843,7 +855,7 @@ test.describe('Session E2E', () => {
     await newPage.goto('/dashboard');
 
     await expect(
-      newPage.getByRole('heading', { name: 'Dashboard' }),
+      newPage.getByRole('heading', { name: 'Tablero' }),
     ).toBeVisible();
 
     await newPage.close();
@@ -853,6 +865,15 @@ test.describe('Session E2E', () => {
     await page.goto('/dashboard');
     await page.waitForURL('**/login', { timeout: 10000 });
     await expect(page.getByText('DentalCore').first()).toBeVisible();
+  });
+
+  test('authenticated visit to / redirects to /dashboard', async ({ page }) => {
+    await loginByRole(page, 'admin');
+
+    await page.goto('/');
+
+    await page.waitForURL('**/dashboard', { timeout: 10000 });
+    await expect(page.getByRole('heading', { name: 'Tablero' })).toBeVisible();
   });
 
   test('unknown routes show a 404 page when authenticated', async ({

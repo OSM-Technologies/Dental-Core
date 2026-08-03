@@ -3,6 +3,7 @@ import { useQuery, useMutation } from '@apollo/client/react';
 import { notifySuccess } from '@/lib/toast';
 import { notifyMutationError } from '@/lib/mutationErrors';
 import type { Page } from '@/types/gql';
+import { useVisiblePolling } from './useVisiblePolling';
 
 export interface InventoryItem {
   id: string; code: string; name: string; description?: string | null;
@@ -139,11 +140,11 @@ export function useInventory(filter?: InventoryFilter) {
   const movements = useQuery<MovementsQueryData>(MOVEMENTS_QUERY, { variables: { filter: {}, skip: 0, take: 10 } });
   const cats = useQuery<CategoriesQueryData>(CATEGORIES_QUERY);
 
-  const [createCategoryMutation] = useMutation<CreateCategoryMutationData>(CREATE_CATEGORY);
-  const [createItemMutation] = useMutation<CreateItemMutationData>(CREATE_ITEM);
-  const [stockIn] = useMutation<MovementMutationResult>(STOCK_IN);
-  const [consume] = useMutation<MovementMutationResult>(CONSUME);
-  const [adjust] = useMutation<MovementMutationResult>(ADJUST);
+  const [createCategoryMutation, createCategoryState] = useMutation<CreateCategoryMutationData>(CREATE_CATEGORY);
+  const [createItemMutation, createItemState] = useMutation<CreateItemMutationData>(CREATE_ITEM);
+  const [stockIn, stockInState] = useMutation<MovementMutationResult>(STOCK_IN);
+  const [consume, consumeState] = useMutation<MovementMutationResult>(CONSUME);
+  const [adjust, adjustState] = useMutation<MovementMutationResult>(ADJUST);
 
   const refetchInventory = async () => {
     await Promise.all([
@@ -154,6 +155,15 @@ export function useInventory(filter?: InventoryFilter) {
       movements.refetch(),
     ]);
   };
+  useVisiblePolling(refetchInventory, {
+    paused: [
+      createCategoryState.loading,
+      createItemState.loading,
+      stockInState.loading,
+      consumeState.loading,
+      adjustState.loading,
+    ].some(Boolean),
+  });
 
   return {
     items: data?.inventoryItems?.items ?? [],

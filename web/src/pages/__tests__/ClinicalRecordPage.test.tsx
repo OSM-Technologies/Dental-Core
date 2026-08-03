@@ -99,7 +99,7 @@ describe('ClinicalRecordPage', () => {
     );
 
     expect(screen.getByText('Elena Rodriguez')).toBeDefined();
-    expect(screen.getByText('35 years')).toBeDefined();
+    expect(screen.getByText('35 años')).toBeDefined();
   });
 
   it('shows allergies', () => {
@@ -227,13 +227,13 @@ describe('ClinicalRecordPage', () => {
     );
 
     expect(screen.queryByRole('link', { name: 'Órdenes lab' })).toBeNull();
-    expect(screen.queryAllByRole('button', { name: 'Add' })).toHaveLength(0);
+    expect(screen.queryAllByRole('button', { name: 'Agregar' })).toHaveLength(0);
 
-    await userEvent.click(screen.getByText('Medical History'));
-    await userEvent.click(screen.getByText('Medications'));
+    await userEvent.click(screen.getByText('Antecedentes médicos'));
+    await userEvent.click(screen.getByText('Medicamentos'));
 
-    expect(screen.queryByRole('button', { name: 'Archive' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'End' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Archivar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Finalizar' })).toBeNull();
   });
 
   it('confirms before archiving a medical history item', async () => {
@@ -246,8 +246,8 @@ describe('ClinicalRecordPage', () => {
       </MemoryRouter>,
     );
 
-    await user.click(screen.getByText('Medical History'));
-    await user.click(screen.getByRole('button', { name: 'Archive' }));
+    await user.click(screen.getByText('Antecedentes médicos'));
+    await user.click(screen.getByRole('button', { name: 'Archivar' }));
 
     expect(mockData.archiveHistoryItem).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog')).toBeDefined();
@@ -268,10 +268,10 @@ describe('ClinicalRecordPage', () => {
     );
 
     await user.click(screen.getByRole('button', { name: 'Seleccionar diente 16' }));
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
 
     expect(await screen.findByText('No se pudo guardar el diente.')).toBeDefined();
-    expect(screen.getByText('Tooth #16')).toBeDefined();
+    expect(screen.getByText('Diente #16')).toBeDefined();
   });
 
   it('associates inline clinical history labels with their controls', async () => {
@@ -284,11 +284,11 @@ describe('ClinicalRecordPage', () => {
       </MemoryRouter>,
     );
 
-    await user.click(screen.getAllByRole('button', { name: 'Add' })[0]);
+    await user.click(screen.getAllByRole('button', { name: 'Agregar' })[0]);
 
-    expect(screen.getByLabelText('Condition *')).toHaveAttribute('id', 'clinical-history-condition');
-    expect(screen.getByLabelText('Description')).toHaveAttribute('id', 'clinical-history-description');
-    expect(screen.getByLabelText('Diagnosed at')).toHaveAttribute('id', 'clinical-history-diagnosed-at');
+    expect(screen.getByLabelText('Condición *')).toHaveAttribute('id', 'clinical-history-condition');
+    expect(screen.getByLabelText('Descripción')).toHaveAttribute('id', 'clinical-history-description');
+    expect(screen.getByLabelText('Fecha de diagnóstico')).toHaveAttribute('id', 'clinical-history-diagnosed-at');
   });
 
   it('limits clinical event dates to today', async () => {
@@ -301,9 +301,9 @@ describe('ClinicalRecordPage', () => {
       </MemoryRouter>,
     );
 
-    await user.click(screen.getAllByRole('button', { name: 'Add' })[0]);
+    await user.click(screen.getAllByRole('button', { name: 'Agregar' })[0]);
 
-    await user.click(screen.getByLabelText('Diagnosed at'));
+    await user.click(screen.getByLabelText('Fecha de diagnóstico'));
 
     const today = new Date();
     const tomorrow = new Date(today);
@@ -327,15 +327,15 @@ describe('ClinicalRecordPage', () => {
       </MemoryRouter>,
     );
 
-    await user.click(screen.getAllByRole('button', { name: 'Add' })[0]);
-    await user.type(screen.getByLabelText('Condition *'), 'Hipertensión');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getAllByRole('button', { name: 'Agregar' })[0]);
+    await user.type(screen.getByLabelText('Condición *'), 'Hipertensión');
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
 
     expect(
       await screen.findByText('No se pudo guardar la información clínica.'),
     ).toBeVisible();
-    expect(screen.getByLabelText('Condition *')).toHaveValue('Hipertensión');
-    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    expect(screen.getByLabelText('Condición *')).toHaveValue('Hipertensión');
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeEnabled();
   });
 
   it('associates tooth editor labels with their controls', async () => {
@@ -350,7 +350,7 @@ describe('ClinicalRecordPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Seleccionar diente 16' }));
 
-    expect(screen.getByLabelText('Condition')).toHaveAttribute('id', 'clinical-tooth-condition');
-    expect(screen.getByLabelText('Notes')).toHaveAttribute('id', 'clinical-tooth-notes');
+    expect(screen.getByLabelText('Condición')).toHaveAttribute('id', 'clinical-tooth-condition');
+    expect(screen.getByLabelText('Notas')).toHaveAttribute('id', 'clinical-tooth-notes');
   });
 });

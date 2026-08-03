@@ -13,8 +13,8 @@ import { Can, hasPermission } from '@/lib/auth';
 import { startOfDayInTz, startOfDateInTz, endOfDayInTz, wallDayInTz, toLocalDateInputValue } from '@/lib/date';
 import { formatCurrencyMXN } from '@/lib/formatters';
 import { DEFAULT_TIMEZONE } from '@/components/clinic-settings/timezones';
+import { APPOINTMENT_STATUS_LABELS, enumLabel } from '@/lib/labels';
 
-function fmtStatus(s: string) { return s.charAt(0) + s.slice(1).toLowerCase(); }
 function fmtTime(iso: string) { return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
 
 function dateRange(days: number): [string, string] {
@@ -61,13 +61,13 @@ interface KpiDefinition {
 }
 
 const KPIS: KpiDefinition[] = [
-  { key: 'totalPatients', label: 'Total Patients', icon: Users },
-  { key: 'newPatients', label: 'New Patients', icon: UserPlus },
-  { key: 'todayAppointments', label: 'Appointments Today', icon: CalendarCheck2 },
-  { key: 'completedAppointments', label: 'Completed', icon: CheckCircle2 },
-  { key: 'cancelledAppointments', label: 'Cancelled', icon: XCircle },
-  { key: 'estimatedRevenue', label: 'Est. Revenue', icon: ArrowUpRight, permission: 'dashboard.revenue.read' },
-  { key: 'confirmedRevenue', label: 'Conf. Revenue', icon: ArrowDownRight, permission: 'dashboard.revenue.read' },
+  { key: 'totalPatients', label: 'Pacientes totales', icon: Users },
+  { key: 'newPatients', label: 'Pacientes nuevos', icon: UserPlus },
+  { key: 'todayAppointments', label: 'Citas de hoy', icon: CalendarCheck2 },
+  { key: 'completedAppointments', label: 'Completadas', icon: CheckCircle2 },
+  { key: 'cancelledAppointments', label: 'Canceladas', icon: XCircle },
+  { key: 'estimatedRevenue', label: 'Ingreso estimado', icon: ArrowUpRight, permission: 'dashboard.revenue.read' },
+  { key: 'confirmedRevenue', label: 'Ingreso confirmado', icon: ArrowDownRight, permission: 'dashboard.revenue.read' },
 ];
 
 export default function DashboardPage() {
@@ -125,7 +125,7 @@ export default function DashboardPage() {
     const start = customStart ?? fallbackStart;
     const end = customEnd ?? fallbackEnd;
     if (start > end) {
-      setRangeError('Start date must be before or equal to end date.');
+      setRangeError('La fecha inicial debe ser anterior o igual a la fecha final.');
       return;
     }
     setRangeError('');
@@ -145,8 +145,8 @@ export default function DashboardPage() {
     );
   }
 
-  if (error) return <div className="min-h-svh flex items-center justify-center bg-background text-destructive">{error}</div>;
-  if (!dashboard) return <div className="min-h-svh flex items-center justify-center bg-background text-muted-foreground">No data available</div>;
+  if (error) return <div className="min-h-svh flex items-center justify-center bg-background text-destructive">No se pudo cargar el tablero.</div>;
+  if (!dashboard) return <div className="min-h-svh flex items-center justify-center bg-background text-muted-foreground">No hay datos disponibles.</div>;
 
   const kpiValues: Record<string, string | number> = {
     totalPatients: dashboard.totalPatients,
@@ -163,15 +163,15 @@ export default function DashboardPage() {
       <div className="max-w-5xl mx-auto p-4 md:p-6">
         <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
           <div>
-            <h1 className="text-2xl font-heading font-bold text-foreground">Dashboard</h1>
-            <p className="text-sm text-muted-foreground">Operational overview</p>
+            <h1 className="text-2xl font-heading font-bold text-foreground">Tablero</h1>
+            <p className="text-sm text-muted-foreground">Resumen operativo</p>
           </div>
           <div className="flex gap-2 flex-wrap">
             <Can permission="patient.create">
-              <Button variant="secondary" onClick={() => navigate('/patients')}><UserPlus className="size-4" /> New Patient</Button>
+              <Button variant="secondary" onClick={() => navigate('/patients')}><UserPlus className="size-4" /> Nuevo paciente</Button>
             </Can>
             <Can permission="appointment.create">
-              <Button variant="default" onClick={() => navigate('/schedule')}><CalendarCheck2 className="size-4" /> New Appointment</Button>
+              <Button variant="default" onClick={() => navigate('/schedule')}><CalendarCheck2 className="size-4" /> Nueva cita</Button>
             </Can>
           </div>
         </div>
@@ -182,7 +182,7 @@ export default function DashboardPage() {
               <TabsList className="min-w-max">
                 {PERIODS.map(p => (
                   <TabsTrigger key={p} value={p}>
-                    {p === 'today' ? 'Today' : p === '7d' ? '7 Days' : p === '30d' ? '30 Days' : p === 'month' ? 'This Month' : 'Custom'}
+                    {p === 'today' ? 'Hoy' : p === '7d' ? '7 días' : p === '30d' ? '30 días' : p === 'month' ? 'Este mes' : 'Personalizado'}
                   </TabsTrigger>
                 ))}
               </TabsList>
@@ -190,9 +190,9 @@ export default function DashboardPage() {
           </div>
           {rangeLabel === 'custom' && (
             <div className="mt-3 flex flex-col items-stretch gap-2 sm:flex-row sm:items-end">
-              <DatePicker ariaLabel="Start date" className="w-full sm:w-40" value={customStart ? new Date(customStart) : null} onChange={(date) => { setCustomStart(new Date(`${toLocalDateInputValue(date)}T00:00:00`).toISOString()); setRangeLabel('custom'); setRangeError(''); }} ariaInvalid={!!rangeError} ariaDescribedby={rangeError ? 'dashboard-date-range-error' : undefined} />
-              <DatePicker ariaLabel="End date" className="w-full sm:w-40" value={customEnd ? new Date(customEnd) : null} onChange={(date) => { setCustomEnd(new Date(`${toLocalDateInputValue(date)}T23:59:59.999`).toISOString()); setRangeLabel('custom'); setRangeError(''); }} ariaInvalid={!!rangeError} ariaDescribedby={rangeError ? 'dashboard-date-range-error' : undefined} />
-              <Button variant="secondary" size="sm" onClick={applyCustomRange}>Apply</Button>
+              <DatePicker ariaLabel="Fecha inicial" className="w-full sm:w-40" value={customStart ? new Date(customStart) : null} onChange={(date) => { setCustomStart(new Date(`${toLocalDateInputValue(date)}T00:00:00`).toISOString()); setRangeLabel('custom'); setRangeError(''); }} ariaInvalid={!!rangeError} ariaDescribedby={rangeError ? 'dashboard-date-range-error' : undefined} />
+              <DatePicker ariaLabel="Fecha final" className="w-full sm:w-40" value={customEnd ? new Date(customEnd) : null} onChange={(date) => { setCustomEnd(new Date(`${toLocalDateInputValue(date)}T23:59:59.999`).toISOString()); setRangeLabel('custom'); setRangeError(''); }} ariaInvalid={!!rangeError} ariaDescribedby={rangeError ? 'dashboard-date-range-error' : undefined} />
+              <Button variant="secondary" size="sm" onClick={applyCustomRange}>Aplicar</Button>
               {rangeError && <p id="dashboard-date-range-error" role="alert" className="text-sm text-destructive sm:col-span-full">{rangeError}</p>}
             </div>
           )}
@@ -210,7 +210,7 @@ export default function DashboardPage() {
           ))}
         </div>
 
-        <h2 className="text-lg font-heading font-bold text-foreground mb-3">Upcoming Appointments</h2>
+        <h2 className="text-lg font-heading font-bold text-foreground mb-3">Próximas citas</h2>
         <div className="space-y-2 mb-6">
           {dashboard.upcomingAppointments.map(a => (
             <Card key={a.id}>
@@ -229,17 +229,17 @@ export default function DashboardPage() {
                   </button>
                   <div className="text-xs text-muted-foreground">{a.staffName}{a.treatmentName ? ` \u00b7 ${a.treatmentName}` : ''}</div>
                 </div>
-                <Badge variant={STATUS_VARIANTS[a.status] || 'outline'}>{fmtStatus(a.status)}</Badge>
+                <Badge variant={STATUS_VARIANTS[a.status] || 'outline'}>{enumLabel(APPOINTMENT_STATUS_LABELS, a.status)}</Badge>
               </CardContent>
             </Card>
           ))}
-          {dashboard.upcomingAppointments.length === 0 && <p className="text-sm text-muted-foreground text-center py-4">No upcoming appointments</p>}
+          {dashboard.upcomingAppointments.length === 0 && <p className="text-sm text-muted-foreground text-center py-4">No hay próximas citas.</p>}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
           <Card>
             <CardContent className="p-4">
-              <h3 className="font-heading font-bold text-foreground mb-3">Dentist Occupancy</h3>
+              <h3 className="font-heading font-bold text-foreground mb-3">Ocupación de odontólogos</h3>
               {dashboard.dentistOccupancy.map(d => (
                 <div key={d.staffId} className="mb-3 last:mb-0">
                   <div className="flex justify-between text-sm mb-1">
@@ -252,36 +252,36 @@ export default function DashboardPage() {
                   <div className="text-xs text-muted-foreground mt-1">{d.occupiedMinutes}/{d.availableMinutes} min</div>
                 </div>
               ))}
-              {dashboard.dentistOccupancy.length === 0 && <p className="text-sm text-muted-foreground">No data</p>}
+              {dashboard.dentistOccupancy.length === 0 && <p className="text-sm text-muted-foreground">No hay datos.</p>}
             </CardContent>
           </Card>
 
           <Card>
             <CardContent className="p-4">
-              <h3 className="font-heading font-bold text-foreground mb-3">Most Used Treatments</h3>
+              <h3 className="font-heading font-bold text-foreground mb-3">Tratamientos más utilizados</h3>
               {dashboard.mostUsedTreatments.map((t) => (
                 <div key={t.treatmentName} className="flex justify-between items-center py-2 border-b border-border last:border-0">
                   <div>
                     <div className="text-sm font-medium">{t.treatmentName}</div>
-                    <div className="text-xs text-muted-foreground">{t.count} appts</div>
+                    <div className="text-xs text-muted-foreground">{t.count} citas</div>
                   </div>
                   {canViewRevenue && <span className="text-sm font-semibold text-secondary">{formatCurrencyMXN(t.revenue)}</span>}
                 </div>
               ))}
-              {dashboard.mostUsedTreatments.length === 0 && <p className="text-sm text-muted-foreground">No treatment data in this period</p>}
+              {dashboard.mostUsedTreatments.length === 0 && <p className="text-sm text-muted-foreground">No hay datos de tratamientos en este periodo.</p>}
             </CardContent>
           </Card>
         </div>
 
         <div className="flex gap-2 flex-wrap">
           <Can permission="appointment.read">
-            <Button variant="outline" onClick={() => navigate('/schedule')}><CalendarCheck2 className="size-4" /> View Schedule</Button>
+            <Button variant="outline" onClick={() => navigate('/schedule')}><CalendarCheck2 className="size-4" /> Ver agenda</Button>
           </Can>
           <Can permission="patient.read">
-            <Button variant="outline" onClick={() => navigate('/patients')}><Users className="size-4" /> View Patients</Button>
+            <Button variant="outline" onClick={() => navigate('/patients')}><Users className="size-4" /> Ver pacientes</Button>
           </Can>
           <Can permission="treatment.read">
-            <Button variant="outline" onClick={() => navigate('/treatments')}><Stethoscope className="size-4" /> View Treatments</Button>
+            <Button variant="outline" onClick={() => navigate('/treatments')}><Stethoscope className="size-4" /> Ver tratamientos</Button>
           </Can>
         </div>
       </div>

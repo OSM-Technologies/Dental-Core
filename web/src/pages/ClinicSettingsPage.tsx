@@ -113,12 +113,12 @@ export default function ClinicSettingsPage() {
     <div className="min-h-svh bg-background p-4 md:p-6">
       <div className="max-w-6xl mx-auto">
         <PageHeader
-          title="Clinic Settings"
-          description="Manage your practice information, staff members, and system preferences."
+          title="Configuración de la clínica"
+          description="Administra la información, el personal y las preferencias de la clínica."
         />
-        {actionError && <ErrorAlert error={actionError} className="mb-4" />}
+        {actionError && <ErrorAlert message={actionError} className="mb-4" />}
 
-        {error && !hasData && <div className="flex items-center justify-center py-16 text-destructive">Error loading settings</div>}
+        {error && !hasData && <div className="flex items-center justify-center py-16 text-destructive">No se pudo cargar la configuración</div>}
 
         {loading && !hasData ? (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -128,7 +128,7 @@ export default function ClinicSettingsPage() {
             <Skeleton className="h-64 rounded-2xl" />
           </div>
         ) : !hasData && !loading ? (
-          <div className="flex items-center justify-center py-16 text-muted-foreground">No clinic configured</div>
+          <div className="flex items-center justify-center py-16 text-muted-foreground">No hay una clínica configurada</div>
         ) : clinic ? (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <div className="lg:col-span-2">

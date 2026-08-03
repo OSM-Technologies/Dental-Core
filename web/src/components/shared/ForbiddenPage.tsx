@@ -6,7 +6,7 @@ export function ForbiddenPage() {
           Acceso restringido
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Tu usuario no tiene permisos para abrir esta seccion.
+          Tu usuario no tiene permisos para abrir esta sección.
         </p>
       </div>
     </div>
