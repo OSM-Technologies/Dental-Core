@@ -5,26 +5,69 @@ on:
 
 jobs:
   setup:
-    name: Install Runner on EC2
+    name: Setup EC2
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
     steps:
-      - name: Install actions-runner on EC2
+      - name: Generate production secrets
+        id: secrets
+        run: |
+          echo "SEED_ADMIN_PASSWORD=$(openssl rand -base64 48)" >> $GITHUB_ENV
+          echo "SEED_DENTIST_PASSWORD=$(openssl rand -base64 48)" >> $GITHUB_ENV
+          echo "SEED_DENTIST2_PASSWORD=$(openssl rand -base64 48)" >> $GITHUB_ENV
+          echo "SEED_DENTIST3_PASSWORD=$(openssl rand -base64 48)" >> $GITHUB_ENV
+          echo "SEED_AUDITOR_PASSWORD=$(openssl rand -base64 48)" >> $GITHUB_ENV
+          echo "SEED_RECEPTION_PASSWORD=$(openssl rand -base64 48)" >> $GITHUB_ENV
+          echo "SEED_ASSISTANT_PASSWORD=$(openssl rand -base64 48)" >> $GITHUB_ENV
+          echo "SEED_INVENTORY_LAB_PASSWORD=$(openssl rand -base64 48)" >> $GITHUB_ENV
+
+      - name: Setup EC2 and update .env
         uses: appleboy/ssh-action@v1
         with:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
+          envs: >
+            SEED_ADMIN_PASSWORD,SEED_DENTIST_PASSWORD,SEED_DENTIST2_PASSWORD,
+            SEED_DENTIST3_PASSWORD,SEED_AUDITOR_PASSWORD,SEED_RECEPTION_PASSWORD,
+            SEED_ASSISTANT_PASSWORD,SEED_INVENTORY_LAB_PASSWORD,RUNNER_TOKEN
           script: |
             set -e
-
-            # Add ubuntu to docker group if needed
-            if ! groups ubuntu | grep -q docker; then
-              sudo usermod -aG docker ubuntu
+            echo "=== Backing up existing .env ==="
+            if [ -f /opt/dental-core/.env ]; then
+              cp /opt/dental-core/.env /opt/dental-core/.env.bak.$(date +%Y%m%d%H%M%S)
             fi
 
-            # Download and install runner if not already
+            echo "=== Removing old CORS/NGINX/SEED keys ==="
+            SELFDIR=$(dirname "/opt/dental-core/.env")
+            cd "$SELFDIR" || true
+            sed -i '/^CORS_ORIGIN=/d; /^NGINX_SERVER_NAME=/d; /^NGINX_ENABLE_HTTPS=/d; /^SEED_/d' .env 2>/dev/null || true
+
+            echo "=== Appending new env vars ==="
+            echo "" >> .env
+            echo "CORS_ORIGIN=https://dentalcore.xyz" >> .env
+            echo "NGINX_SERVER_NAME=dentalcore.xyz" >> .env
+            echo "NGINX_ENABLE_HTTPS=false" >> .env
+            echo "SEED_ADMIN_PASSWORD=$SEED_ADMIN_PASSWORD" >> .env
+            echo "SEED_DENTIST_PASSWORD=$SEED_DENTIST_PASSWORD" >> .env
+            echo "SEED_DENTIST2_PASSWORD=$SEED_DENTIST2_PASSWORD" >> .env
+            echo "SEED_DENTIST3_PASSWORD=$SEED_DENTIST3_PASSWORD" >> .env
+            echo "SEED_AUDITOR_PASSWORD=$SEED_AUDITOR_PASSWORD" >> .env
+            echo "SEED_RECEPTION_PASSWORD=$SEED_RECEPTION_PASSWORD" >> .env
+            echo "SEED_ASSISTANT_PASSWORD=$SEED_ASSISTANT_PASSWORD" >> .env
+            echo "SEED_INVENTORY_LAB_PASSWORD=$SEED_INVENTORY_LAB_PASSWORD" >> .env
+
+            echo "=== .env updated ==="
+
+            echo ""
+            echo "=== Installing self-hosted runner ==="
+
+            if ! groups ubuntu | grep -q docker; then
+              sudo usermod -aG docker ubuntu
+              echo "Added ubuntu to docker group"
+            fi
+
             if [ ! -f /opt/actions-runner/run.sh ]; then
               mkdir -p /opt/actions-runner
               cd /opt/actions-runner
@@ -37,7 +80,6 @@ jobs:
               echo "Runner already installed"
             fi
 
-            # Configure runner (token is one-time; run as ubuntu to get docker access)
             cd /opt/actions-runner
             sudo -u ubuntu ./config.sh --unattended \
               --url https://github.com/KarMa00769/Dental-Core \
@@ -47,9 +89,8 @@ jobs:
               --work _work \
               --replace
 
-            # Install and start as systemd service
             sudo ./svc.sh install ubuntu
             sudo ./svc.sh start
-            echo "Runner installed and started"
+            echo "=== Runner installed and started ==="
         env:
           RUNNER_TOKEN: ${{ secrets.RUNNER_TOKEN }}
