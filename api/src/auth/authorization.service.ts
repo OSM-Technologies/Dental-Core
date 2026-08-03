@@ -104,6 +104,53 @@ export class AuthorizationService {
     );
   }
 
+  /**
+   * Counts active users whose effective permissions include every required
+   * permission. Loads all candidate users in a single query and evaluates
+   * the effective permissions in memory, avoiding N+1 getEffectiveAccess
+   * calls.
+   */
+  async countUsersWithAllPermissions(
+    required: string[],
+    client: AuthorizationClient = this.prisma,
+  ): Promise<number> {
+    if (required.length === 0) return 0;
+    const users = (await client.user.findMany({
+      where: { status: 'ACTIVE', deletedAt: null },
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        status: true,
+        deletedAt: true,
+        userRoles: {
+          include: {
+            role: {
+              include: { rolePermissions: { include: { permission: true } } },
+            },
+          },
+        },
+        directPermissions: { include: { permission: true } },
+        staffMembers: { select: { clinicId: true } },
+      },
+    })) as unknown as UserWithAccessData[];
+
+    let count = 0;
+    for (const user of users) {
+      const access = this.compute(user);
+      if (
+        access.isActive &&
+        required.every((permission) =>
+          access.permissions.includes(permission),
+        )
+      ) {
+        count++;
+      }
+    }
+    return count;
+  }
+
   async revokeActiveSessions(
     userId: string,
     client: AuthorizationClient = this.prisma,

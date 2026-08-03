@@ -9,6 +9,7 @@ jest.mock('../infrastructure/database/prisma/prisma.service', () => ({
 const mockPrisma = {
   user: {
     findUnique: jest.fn(),
+    findMany: jest.fn(),
   },
   session: {
     updateMany: jest.fn(),
@@ -177,5 +178,103 @@ describe('AuthorizationService', () => {
       where: { userId: 'user-1', status: 'ACTIVE' },
       data: { status: 'REVOKED', revokedAt: expect.any(Date) },
     });
+  });
+
+  it('counts users with all required permissions in a single query', async () => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      user({
+        id: 'admin-1',
+        userRoles: [
+          {
+            expiresAt: null,
+            role: {
+              code: 'ADMIN',
+              isActive: true,
+              rolePermissions: [
+                { permission: permission('role.read') },
+                { permission: permission('permission.read') },
+                { permission: permission('user.read') },
+              ],
+            },
+          },
+        ],
+      }),
+      user({ id: 'dentist-1' }),
+      user({
+        id: 'inactive-admin',
+        status: 'DISABLED',
+        userRoles: [
+          {
+            expiresAt: null,
+            role: {
+              code: 'ADMIN',
+              isActive: true,
+              rolePermissions: [
+                { permission: permission('role.read') },
+                { permission: permission('permission.read') },
+                { permission: permission('user.read') },
+              ],
+            },
+          },
+        ],
+      }),
+    ]);
+
+    const count = await service.countUsersWithAllPermissions([
+      'role.read',
+      'permission.read',
+      'user.read',
+    ]);
+
+    expect(count).toBe(1);
+    expect(mockPrisma.user.findMany).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.user.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { status: 'ACTIVE', deletedAt: null },
+      }),
+    );
+  });
+
+  it('returns 0 for empty required permission list', async () => {
+    const count = await service.countUsersWithAllPermissions([]);
+    expect(count).toBe(0);
+    expect(mockPrisma.user.findMany).not.toHaveBeenCalled();
+  });
+
+  it('excludes users whose direct deny revokes a required permission', async () => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      user({
+        id: 'admin-1',
+        userRoles: [
+          {
+            expiresAt: null,
+            role: {
+              code: 'ADMIN',
+              isActive: true,
+              rolePermissions: [
+                { permission: permission('role.read') },
+                { permission: permission('permission.read') },
+                { permission: permission('user.read') },
+              ],
+            },
+          },
+        ],
+        directPermissions: [
+          {
+            allowed: false,
+            expiresAt: null,
+            permission: permission('user.read'),
+          },
+        ],
+      }),
+    ]);
+
+    const count = await service.countUsersWithAllPermissions([
+      'role.read',
+      'permission.read',
+      'user.read',
+    ]);
+
+    expect(count).toBe(0);
   });
 });

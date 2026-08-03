@@ -57,6 +57,7 @@ export class PbacService {
     const roles = await this.prisma.role.findMany({
       include: { rolePermissions: { include: { permission: true } } },
       orderBy: [{ isSystem: 'desc' }, { code: 'asc' }],
+      take: 200,
     });
     return roles.map((role) => this.mapRole(role));
   }
@@ -64,6 +65,7 @@ export class PbacService {
   async listPermissions(): Promise<PbacPermissionPayload[]> {
     const permissions = await this.prisma.permission.findMany({
       orderBy: [{ module: 'asc' }, { action: 'asc' }, { code: 'asc' }],
+      take: 500,
     });
     return permissions.map((permission) => this.mapPermission(permission));
   }
@@ -73,6 +75,7 @@ export class PbacService {
       where: { deletedAt: null },
       include: { userRoles: { include: { role: true } } },
       orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
+      take: 500,
     });
     const now = new Date();
     return users.map((user) => ({
@@ -495,19 +498,10 @@ export class PbacService {
   }
 
   private async countPbacAdmins(tx: TxClient): Promise<number> {
-    const users = await tx.user.findMany({
-      where: { status: 'ACTIVE', deletedAt: null },
-      select: { id: true },
-    });
-    let count = 0;
-    for (const user of users) {
-      const access = await this.authorizationService.getEffectiveAccess(
-        user.id,
-        tx,
-      );
-      if (this.hasMinimumPbacAdminPermissions(access.permissions)) count++;
-    }
-    return count;
+    return this.authorizationService.countUsersWithAllPermissions(
+      PBAC_ADMIN_MINIMUM_PERMISSIONS,
+      tx,
+    );
   }
 
   private hasMinimumPbacAdminPermissions(permissions: string[]): boolean {
