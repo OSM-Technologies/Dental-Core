@@ -33,7 +33,7 @@ export default defineConfig({
       timeout: 60000,
     },
     {
-      command: `VITE_API_URL=${graphqlURL} npm --prefix web run dev -- --host 0.0.0.0 --port ${webPort}`,
+      command: `VITE_API_URL=${graphqlURL} VITE_PUBLIC_SITE_URL=${baseURL} npm --prefix web run dev -- --host 0.0.0.0 --port ${webPort}`,
       url: baseURL,
       reuseExistingServer: false,
       timeout: 60000,

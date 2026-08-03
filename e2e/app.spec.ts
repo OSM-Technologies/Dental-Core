@@ -35,6 +35,76 @@ test.describe('Authentication E2E', () => {
     ).toBeVisible();
   });
 
+  test('publishes DentalCore brand metadata and share assets', async ({
+    page,
+    request,
+  }) => {
+    const siteOrigin = new URL(page.url()).origin;
+
+    await expect(page).toHaveTitle('DentalCore');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es-MX');
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+      'content',
+      'Gestión clínica dental',
+    );
+    await expect(page.locator('link[rel="icon"][type="image/svg+xml"]')).toHaveAttribute(
+      'href',
+      '/favicon.svg',
+    );
+    await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute(
+      'href',
+      '/apple-touch-icon.png',
+    );
+    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
+      'content',
+      'DentalCore',
+    );
+    await expect(page.locator('meta[property="og:description"]')).toHaveAttribute(
+      'content',
+      'Gestión clínica dental',
+    );
+    await expect(page.locator('meta[property="og:url"]')).toHaveAttribute(
+      'content',
+      siteOrigin,
+    );
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+      'content',
+      `${siteOrigin}/og-image.png`,
+    );
+    await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
+      'content',
+      'summary_large_image',
+    );
+
+    for (const asset of [
+      '/favicon.svg',
+      '/favicon-32x32.png',
+      '/apple-touch-icon.png',
+      '/og-image.png',
+    ]) {
+      const response = await request.get(asset);
+      expect(response.ok(), `${asset} should be publicly available`).toBe(true);
+    }
+
+    const dimensions = await page.evaluate(async () => {
+      const loadImage = (source: string) =>
+        new Promise<{ width: number; height: number }>((resolve, reject) => {
+          const image = new Image();
+          image.onload = () =>
+            resolve({ width: image.naturalWidth, height: image.naturalHeight });
+          image.onerror = reject;
+          image.src = source;
+        });
+      return {
+        apple: await loadImage('/apple-touch-icon.png'),
+        social: await loadImage('/og-image.png'),
+      };
+    });
+
+    expect(dimensions.apple).toEqual({ width: 180, height: 180 });
+    expect(dimensions.social).toEqual({ width: 1200, height: 630 });
+  });
+
   test('shows validation error when submitting empty form', async ({ page }) => {
     await page.getByRole('button', { name: 'Iniciar sesión' }).click();
     await expect(page.getByText('Todos los campos son requeridos.')).toBeVisible();

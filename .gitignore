@@ -30,6 +30,8 @@ build/
 AUDITORIA_DENTALCORE.md
 UI_UX_AUDIT_DENTALCORE.md
 docs/audit-log-coverage.md
+QA_BUGFIX_PLAN.md
+reporte-bugs-seed.md
 
 # Skills locales de agentes
 .agents/
