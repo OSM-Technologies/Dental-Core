@@ -21,6 +21,7 @@ import { NativeSelect } from '@/components/ui/select';
 import { PatientCombobox } from '@/components/shared/PatientCombobox';
 import { DatePicker } from '@/components/shared/DatePicker';
 import { isCalendarDateBefore, toLocalDateInputValue } from '@/lib/date';
+import { getGraphQLErrorMessage } from '@/lib/mutationErrors';
 
 const PLANS_QUERY = gql`
   query PatientPlansForLab($patientId: String!) {
@@ -231,8 +232,8 @@ export default function LaboratoryOrderFormPage() {
         const id = result.data?.createLaboratoryOrder?.id;
         navigate(id ? `/lab/${id}` : '/lab');
       }
-    } catch {
-      setSubmitError('No se pudo guardar la orden de laboratorio.');
+    } catch (error) {
+      setSubmitError(getGraphQLErrorMessage(error, 'No se pudo guardar la orden de laboratorio.'));
     } finally {
       setSaving(false);
     }
