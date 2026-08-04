@@ -96,7 +96,7 @@ export default function LaboratoryOrderFormPage() {
   const { order, loading: orderLoading } = useLaboratoryOrder(orderId || '');
   const { createOrder, updateOrder } = useLaboratoryOrderMutations();
   const { laboratories } = useLaboratories({ isActive: true });
-  const { treatments } = useTreatments();
+  const { treatments, loading: treatmentsLoading, error: treatmentsError } = useTreatments();
   const { staff } = useStaff({ status: 'ACTIVE' });
 
   const defaultForm: LaboratoryOrderFormState = {
@@ -301,10 +301,11 @@ export default function LaboratoryOrderFormPage() {
               </FormField>
               <FormField>
                 <Label htmlFor="lab-order-treatment">Tratamiento</Label>
-                <NativeSelect id="lab-order-treatment" value={form.treatmentId} onChange={(e) => set('treatmentId', e.target.value)} disabled={saving}>
-                  <option value="">Sin tratamiento</option>
+                <NativeSelect id="lab-order-treatment" value={form.treatmentId} onChange={(e) => set('treatmentId', e.target.value)} disabled={saving || treatmentsLoading}>
+                  <option value="">{treatmentsLoading ? 'Cargando tratamientos...' : 'Sin tratamiento'}</option>
                   {treatments.filter((t) => t.isActive).map((treatment) => <option key={treatment.id} value={treatment.id}>{treatment.name}</option>)}
                 </NativeSelect>
+                {treatmentsError && <FormMessage id="lab-order-treatment-error">{treatmentsError}</FormMessage>}
               </FormField>
               <FormField>
                 <Label htmlFor="lab-order-plan">Plan de tratamiento</Label>
