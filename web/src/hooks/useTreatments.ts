@@ -68,7 +68,10 @@ const REACTIVATE_MUTATION = gql`
 
 // ─── Hook ───
 export function useTreatments() {
-  const { data, loading, error, refetch } = useQuery<{ treatments: Treatment[] }>(TREATMENTS_QUERY);
+  const { data, loading, error, refetch } = useQuery<{ treatments: Treatment[] }>(
+    TREATMENTS_QUERY,
+    { fetchPolicy: 'cache-and-network' },
+  );
   const [createMutation, { loading: creating }] = useMutation(CREATE_MUTATION);
   const [updateMutation, { loading: updating }] = useMutation(UPDATE_MUTATION);
   const [deactivateMutation] = useMutation(DEACTIVATE_MUTATION);
