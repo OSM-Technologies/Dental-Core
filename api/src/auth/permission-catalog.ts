@@ -1048,6 +1048,7 @@ const INVENTORY_LAB_MANAGER_PERMISSIONS = [
   'inventory.location.create',
   'inventory.cost.read',
   'inventory.alert.read',
+  'treatment_plan.read',
   'laboratory.read',
   'laboratory.create',
   'laboratory.update',
